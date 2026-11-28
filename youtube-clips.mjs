@@ -55,14 +55,17 @@ export function tagMatches(hit, words) {
 }
 
 // One round trip through the query models (Groq first, then Gemini). Returns
-// the parsed JSON object, or null. A parse failure falls through to the next
-// model, exactly as the inline code did before.
+// the first reply that passes isValid, or null. A reply that is missing,
+// unparseable or unusable falls through to the next model — the behavior the
+// inline code always had. (An early version of the 11-28 refactor returned any
+// parsed object, which silently skipped the second model for Shorts too.)
 function parseQueryJson(text) {
   if (!text) return null;
   const obj = JSON.parse(text.replace(/^```json\s*/, '').replace(/```$/, '').trim());
   return obj && typeof obj === 'object' ? obj : null;
 }
-async function askQueryModel(prompt) {
+const hasUsableQuery = (o) => typeof o?.clip_query === 'string' && /^[\w\s-]{3,40}$/.test(o.clip_query);
+async function askQueryModel(prompt, isValid = hasUsableQuery) {
   // 1. Try Groq (fastest)
   const groqKey = envOf('GROQ_API_KEY');
   if (groqKey) {
@@ -79,7 +82,10 @@ async function askQueryModel(prompt) {
           response_format: { type: 'json_object' }
         })
       });
-      if (res.ok) return parseQueryJson((await res.json()).choices?.[0]?.message?.content);
+      if (res.ok) {
+        const obj = parseQueryJson((await res.json()).choices?.[0]?.message?.content);
+        if (isValid(obj)) return obj;
+      }
     } catch { }
   }
 
@@ -98,7 +104,10 @@ async function askQueryModel(prompt) {
             generationConfig: { temperature: 0.4, responseMimeType: 'application/json' }
           })
         });
-        if (res.ok) return parseQueryJson((await res.json()).candidates?.[0]?.content?.parts?.[0]?.text);
+        if (res.ok) {
+          const obj = parseQueryJson((await res.json()).candidates?.[0]?.content?.parts?.[0]?.text);
+          if (isValid(obj)) return obj;
+        }
       } catch { }
     }
   }
@@ -107,7 +116,7 @@ async function askQueryModel(prompt) {
 }
 
 // Shorts: a dark, moody scenery query for the text overlay.
-async function geminiClipQuery(postData, brandQueryHint = 'stoic motivation') {
+export async function geminiClipQuery(postData, brandQueryHint = 'stoic motivation') {
   const prompt = `You choose dark, moody, atmospheric cinematic b-roll search queries for a motivational video with white text overlays.
 Headline: "${postData?.headline || ''}"
 Context: "${(postData?.insight_body || '').slice(0, 160)}" (${brandQueryHint} theme)
@@ -116,7 +125,7 @@ RULES:
 - NEVER pick food, cooking, kitchen, chopping, bright apartment buildings, classrooms, office clutter, medical/science gadgets, cartoons, or text-heavy screens.
 Reply with ONLY a JSON object: {"clip_query": "<2-3 word dark cinematic b-roll search phrase>"}`;
   const q = (await askQueryModel(prompt))?.clip_query;
-  return q && /^[\w\s-]{3,40}$/.test(q) ? q.trim() : null;
+  return q ? q.trim() : null;
 }
 
 // Documentary: a literal search phrase PLUS the key words a relevant clip's
@@ -138,13 +147,12 @@ RULES:
 - Plain English words only, no names.
 Reply with ONLY a JSON object: {"clip_query": "<search phrase>", "key_tags": ["noun", "noun", "noun"]}`;
   const obj = await askQueryModel(prompt);
-  const q = obj?.clip_query;
-  if (!(q && /^[\w\s-]{3,40}$/.test(q))) return null;
+  if (!obj) return null;
   const keyTags = (Array.isArray(obj.key_tags) ? obj.key_tags : [])
     .flatMap((t) => String(t || '').toLowerCase().split(/[^a-z]+/))
     .filter((w) => w.length >= 3 && !WEAK_KEY_TAGS.has(w))
     .slice(0, 6);
-  return { q: q.trim(), keyTags };
+  return { q: obj.clip_query.trim(), keyTags };
 }
 
 function loadUsed() {
