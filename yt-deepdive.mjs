@@ -18,7 +18,10 @@ import { EMBEDDED_FONTS_CSS } from './typography-poster-engine.mjs';
 import { getTopicClip } from './youtube-clips.mjs';
 import { pickApprovedTrack } from './music-engine.mjs';
 const APPROVED_MUSIC = JSON.parse(fs.readFileSync(new URL('./yt-brands/approved-music.json', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'), 'utf8'));
-import { renderYouTubeThumbnail, callScriptBrain } from './youtube-engine.mjs';
+import { renderYouTubeThumbnail, callScriptBrain, wrapTextToLines } from './youtube-engine.mjs';
+import {
+  cleanIntro, splitBeats, frameSplit, segmentArgs, clipCount, thumbHeadlineFor, fitsNiche, finishAudio, titleOverlaySvg,
+} from './lib/doc-format.mjs';
 import { bySlug } from './yt-brands/brands.mjs';
 const { recentUploadTitles, findDup } = await import('./lib/dup-gate.mjs');
 const { resolveBrand } = await import('./lib/brand-resolve.mjs');
@@ -76,8 +79,11 @@ async function llmScript(prompt) {
 }
 
 const LONG_PROMPT = (b, theme) => `You write premium long-form YouTube documentary episodes for "${b.label}" (Niche: ${b.niche}), in the style of top ${b.authority} channels for a US audience.
-Episode theme: ${theme}.
-STRICT RULES: every chapter delivers concrete, specific ${b.niches[0]} insight — stories, mechanisms, numbers, mistakes, consequences. NO generic motivation, NO repetition between chapters. Documentary storytelling: each chapter opens a tension and closes a payoff.
+Episode theme: ${theme}
+The theme's source video is only a loose subject hint. Never mention that video, its creator, or any living person, brand, app or channel by name.
+STRICT RULES: every chapter delivers concrete, specific ${b.niches[0]} insight — stories, mechanisms, habits, mistakes, consequences. NO generic motivation, NO repetition between chapters. Documentary storytelling: each chapter opens a tension and closes a payoff.
+FACT RULE (obey exactly): never invent people, quotes, studies, numbers or events, and never describe unnamed people ("a Silicon Valley founder", "a Navy SEAL") with specific figures. Draw only on well-known, real material: the documented lives and writings of the ancient Stoics (Marcus Aurelius, Seneca, Epictetus, Musonius Rufus, Zeno, Cicero) and everyday situations the viewer recognises. If a figure, quote or study cannot be named precisely, leave it out.
+OPENING RULE (the first 15 seconds decide whether viewers stay): the intro plays over live footage. Its first sentence must be a concrete, surprising or uncomfortable line about the viewer's own situation. BANNED in the intro: "In this episode", "Today we", "In this video", "Have you ever wondered", "Let's", any greeting, and any sentence describing what the video will do or cover.
 TITLE RULES (critical for search ranking & CTR — obey ALL):
 • Must use a search-driven curiosity gap or psychological pain-point pattern:
   - "Why [Habit/Trap] Is Secretly Destroying You (Stoic Truth)"
@@ -88,10 +94,11 @@ TITLE RULES (critical for search ranking & CTR — obey ALL):
 Return ONLY valid JSON:
 {
   "title": "search-driven curiosity title <=65 chars",
+  "thumb_headline": "3-5 words in ALL CAPS, max 30 characters: the most striking phrase for the thumbnail",
   "description_hook": "3-4 punchy sentences opening the description that hook the searcher, state the psychological trap, and preview the Stoic solution with high-search keywords.",
   "tags": ["6-8 specific keywords directly relevant to this documentary theme"],
   "pinned_comment": "Brief 1-2 sentence discussion question or poll for viewers to answer in the comments. PURELY for engagement — do NOT ask to subscribe, follow, or like.",
-  "intro": "2 sentence cold-open that sets stakes",
+  "intro": "2-3 sentences spoken over opening footage, starting with the hook line",
   "chapters": [{"title": "<=40 chars", "text": "120-150 words of spoken-style narration"}],
   "outro": "2 sentences with a natural subscribe push"
 }
@@ -170,6 +177,27 @@ async function endCard() {
   await sharp(Buffer.from(frameSvg(inner))).png().toFile(f);
   return f;
 }
+// 2026-11-28 COLD OPEN TITLE: transparent overlay for the opening footage —
+// the full title, placed high enough to leave room for burned-in captions
+// between it and the brand band.
+async function introOverlay(title) {
+  const svg = titleOverlaySvg({ title, eyebrow: b.eyebrow, accent: b.accent, label: b.label, tagline: b.tagline, fontsCss: EMBEDDED_FONTS_CSS, wrapCenter });
+  const f = `demos/deepdive-${slug}/card-open.png`;
+  await sharp(Buffer.from(svg)).png().toFile(f);
+  return f;
+}
+// Burned-in captions from the narration's word timings. skipWords drops the
+// spoken chapter title, which the lower-third already displays.
+function writeCaptionAss(name, skipWords) {
+  try {
+    const meta = JSON.parse(fs.readFileSync(path.join(work, `narr-${name}.mp3.meta.json`), 'utf8'));
+    const words = (meta.words || []).slice(skipWords || 0);
+    if (!words.length) return null;
+    const file = path.join(work, `cap-${name}.ass`).replace(/\\/g, '/');
+    fs.writeFileSync(file, buildAssCaptions(words, { w: 1920, h: 1080, y: 760, size: 68 }), 'utf8');
+    return file;
+  } catch { return null; }
+}
 async function renderCard(cardPng, audioFile, outFile, dur) {
   sh(['-y', '-loop', '1', '-i', cardPng, '-i', audioFile,
     '-filter_complex', `[0:v]scale=1920:1080,fps=30,setpts=N/(30*TB),format=yuv420p,fade=t=in:st=0:d=0.5,fade=t=out:st=${Math.max(0, dur - 0.6).toFixed(2)}:d=0.6[v]`,
@@ -195,75 +223,42 @@ function narrate(text, num) {
   return audio;
 }
 function segment(cardPng, clips, audioFile, outFile, dur, assFile = null) {
-  // Normalize clips: array of { file, dur } or null/empty
-  const clipList = Array.isArray(clips)
-    ? clips.filter(c => c && c.file)
+  // clips: array of { file, frames? }, a single { file }, or a path string
+  const given = Array.isArray(clips)
+    ? clips.filter((c) => c && c.file)
     : (clips ? [{ file: typeof clips === 'string' ? clips : clips.file, dur }] : []);
+  // caption paths stay relative — a Windows drive colon breaks the filtergraph parser
+  const caption = assFile ? assFile.replace(/\\/g, '/') : null;
 
-  // optional karaoke caption burn: relative ass path only (Windows colon breaks filtergraph)
-  const assChain = assFile ? `;[v]ass=${assFile.replace(/\\/g, '/')}[vc]` : '';
-
-  if (clipList.length >= 2) {
-    // 2026-11-11 MULTI-CLIP ASSEMBLY: When a clip is shorter than chapter duration,
-    // transition seamlessly between two clips instead of looping a short clip over and over.
-    // Centered 16:9 crop with zero integer-pixel judder/lag.
-    const c0 = clipList[0];
-    const c1 = clipList[1];
-    const dur0 = Math.max(5, Math.min(c0.dur, dur - 5));
-    const dur1 = dur - dur0;
-    const filter = `[0:v]trim=duration=${dur0.toFixed(2)},scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080:(in_w-1920)/2:(in_h-1080)/2,fps=fps=30:round=near,setpts=PTS-STARTPTS,format=yuv420p[v0];` +
-      `[1:v]trim=duration=${dur1.toFixed(2)},scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080:(in_w-1920)/2:(in_h-1080)/2,fps=fps=30:round=near,setpts=PTS-STARTPTS,format=yuv420p[v1];` +
-      `[v0][v1]concat=n=2:v=1:a=0[bg];` +
-      `[bg][3:v]overlay=0:0[v]${assChain}`;
-
-    sh([
-      '-y',
-      '-i', c0.file,
-      '-i', c1.file,
-      '-i', audioFile,
-      '-i', cardPng,
-      '-filter_complex', filter,
-      '-map', assFile ? '[vc]' : '[v]', '-map', '2:a',
-      '-t', String(dur),
-      '-r', '30', '-fps_mode', 'cfr',
-      '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21',
-      '-c:a', 'aac', '-b:a', '160k', '-ar', '44100', '-ac', '2',
-      '-video_track_timescale', '15360', outFile
-    ]);
-  } else if (clipList.length === 1) {
-    // Single clip: centered 16:9, native 30fps CFR, zero artificial integer-pixel judder
-    const c = clipList[0];
-    const filter = `[0:v]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080:(in_w-1920)/2:(in_h-1080)/2,fps=fps=30:round=near,setpts=PTS-STARTPTS,format=yuv420p[bg];[bg][2:v]overlay=0:0[v]${assChain}`;
-    sh([
-      '-y',
-      '-stream_loop', '-1', '-i', c.file,
-      '-i', audioFile,
-      '-i', cardPng,
-      '-filter_complex', filter,
-      '-map', assFile ? '[vc]' : '[v]', '-map', '1:a',
-      '-t', String(dur),
-      '-r', '30', '-fps_mode', 'cfr',
-      '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21',
-      '-c:a', 'aac', '-b:a', '160k', '-ar', '44100', '-ac', '2',
-      '-video_track_timescale', '15360', outFile
-    ]);
-  } else {
-    // Dark color fallback
-    const filter = `[0:v]fps=30,setpts=PTS-STARTPTS,format=yuv420p[bg];[bg][2:v]overlay=0:0[v]${assChain}`;
-    sh([
-      '-y',
-      '-f', 'lavfi', '-i', 'color=c=0x0c0c0e:s=1920x1080:r=30',
-      '-i', audioFile,
-      '-i', cardPng,
-      '-filter_complex', filter,
-      '-map', assFile ? '[vc]' : '[v]', '-map', '1:a',
-      '-t', String(dur),
-      '-r', '30', '-fps_mode', 'cfr',
-      '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21',
-      '-c:a', 'aac', '-b:a', '160k', '-ar', '44100', '-ac', '2',
-      '-video_track_timescale', '15360', outFile
-    ]);
+  if (given.length) {
+    // 2026-11-28: one frame-exact assembly for every segment, so a chapter can
+    // change footage every ~12s instead of holding one clip, and the picture
+    // can never drift against the narration at a cut. Clips are looped inputs,
+    // so a clip shorter than its share never ends the picture early.
+    const even = frameSplit(dur, 30, given.length);
+    sh(segmentArgs({
+      clips: given.map((c, i) => ({ file: c.file, frames: c.frames || even[i] })),
+      audio: audioFile, overlay: cardPng, assFile: caption, outFile, dur,
+    }));
+    return;
   }
+
+  // Dark color fallback
+  const assChain = caption ? `;[v]ass=${caption}:fontsdir=image-tools/fonts[vc]` : '';
+  const filter = `[0:v]fps=30,setpts=PTS-STARTPTS,format=yuv420p[bg];[bg][2:v]overlay=0:0[v]${assChain}`;
+  sh([
+    '-y',
+    '-f', 'lavfi', '-i', 'color=c=0x0c0c0e:s=1920x1080:r=30',
+    '-i', audioFile,
+    '-i', cardPng,
+    '-filter_complex', filter,
+    '-map', caption ? '[vc]' : '[v]', '-map', '1:a',
+    '-t', String(dur),
+    '-r', '30', '-fps_mode', 'cfr',
+    '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21',
+    '-c:a', 'aac', '-b:a', '160k', '-ar', '44100', '-ac', '2',
+    '-video_track_timescale', '15360', outFile
+  ]);
 }
 
 // ---------- main ----------
@@ -307,7 +302,12 @@ try {
   oauthLong.setCredentials({ refresh_token: tokLong.refresh_token });
   const trend = await researchTrend(slug, oauthLong, [...b.niches, ...b.tags.slice(0, 2)]);
   const usedLong = Array.isArray(state[slug]?.usedLongSeeds) ? state[slug].usedLongSeeds : [];
-  longSeed = trend.videos.find((v) => !usedLong.includes(v.title)) || trend.videos[0] || null;
+  // 2026-11-28 TOPIC GUARD: skip trend videos that are off-niche or not in
+  // English. The Nov 22 episode was built around a regional viral video and
+  // absorbed "Khan Sir's brain hack" at 1:28. With no usable source video the
+  // episode falls back to the evergreen angle below.
+  const onNiche = (trend.videos || []).filter((v) => v?.title && fitsNiche(v.title));
+  longSeed = onNiche.find((v) => !usedLong.includes(v.title)) || onNiche[0] || null;
   if (longSeed) {
     theme = `Build today's documentary around the THEME of this proven viral video in the niche: "${longSeed.title}" (${longSeed.views.toLocaleString('en-US')} views in the last 14 days). Reimagine it as a deep, original ${b.label} episode — do NOT copy its title or content; go much deeper with a fresh angle. What is working right now: ${trend.hotKeywords.slice(0, 8).join(', ')}.`;
   }
@@ -316,23 +316,72 @@ if (!theme) {
   // Last-resort evergreen angle (not a static list — derived from the niche).
   theme = `The most searched, most argued-about question in ${b.niche} right now, told as a story-driven documentary for ${b.label}.`;
 }
-const script = await llmScript(LONG_PROMPT(b, theme));
+let script = await llmScript(LONG_PROMPT(b, theme));
+// 2026-11-28 NICHE GUARD: same intent as the Shorts lane (yt-daily OFF_NICHE).
+// Two regenerations at most; an episode that still drifts goes out with a
+// warning rather than not at all.
+for (let t = 0; t < 2 && !fitsNiche(JSON.stringify(script)); t++) {
+  console.log('[long] off-niche drift in the episode script — regenerating');
+  script = await llmScript(LONG_PROMPT(b, theme));
+}
+if (!fitsNiche(JSON.stringify(script))) console.log('[long] WARNING: episode script still contains off-niche material');
 
 fs.mkdirSync(`demos/deepdive-${slug}`, { recursive: true });
 const work = `demos/deepdive-${slug}`;
 const segs = [];
 let total = 0;
+const episodeUsedIds = [];
 
-// intro: title card with cold-open narration
-const introNarr = narrate(script.intro, 'intro');
+// 2026-11-28 FOOTAGE: one on-topic clip search per beat of the narration, and
+// a cut about every maxLen seconds. Before, a chapter demanded a single 4K
+// clip as long as itself (40-70s); almost nothing that long is on-topic, so
+// episodes played drinks, skylines and office blocks under the narration.
+async function planClips(postData, dur, maxLen) {
+  const n = clipCount(dur, maxLen);
+  const beats = splitBeats(postData.insight_body, n);
+  const found = [];
+  for (let i = 0; i < n; i++) {
+    let clip = null;
+    try {
+      clip = await getTopicClip(clipPage, { headline: postData.headline, insight_body: beats[i] || postData.insight_body }, 10, episodeUsedIds, { documentary: true });
+    } catch (e) {
+      console.log(`  [broll] scene ${i + 1}/${n} search failed: ${String(e?.message || e).slice(0, 80)}`);
+    }
+    if (clip?.file) {
+      episodeUsedIds.push(clip.id);
+      found.push(clip);
+    }
+  }
+  // longer clips take a larger share so none has to loop
+  const weights = found.map((c) => Math.min(14, Math.max(6, c.duration || 12)));
+  const frames = frameSplit(dur, 30, weights);
+  return found.map((c, i) => ({ ...c, frames: frames[i], dur: frames[i] / 30 }));
+}
+
+// intro: cold open on footage with the title overlaid.
+// 2026-11-28: was a still title card for the whole intro — the Nov 15/22
+// episodes opened on 12 frozen seconds while the voice announced the episode.
+const introText = cleanIntro(script.intro);
+if (introText !== String(script.intro || '').trim()) console.log('[long] intro: announcement sentence removed');
+const introNarr = narrate(introText, 'intro');
 const introDur = Math.max(6, probeDur(introNarr) + 0.8);
-await renderCard(await introCard(script.title), introNarr, `${work}/seg-00.mp4`, introDur);
+let introClips = [];
+try {
+  introClips = await planClips({ headline: script.thumb_headline || script.title, insight_body: introText }, introDur, 10);
+} catch (e) {
+  console.log(`  [broll] opening search failed: ${String(e?.message || e).slice(0, 80)} — title card instead`);
+}
+if (introClips.length) {
+  console.log(`  [broll] opening footage: ${introClips.map((c) => path.basename(c.file)).join(', ')}`);
+  // on screen, drop a bracketed aside ("(And How to Reclaim It)") so it cannot
+  // split across lines; the full title is still the video title
+  const displayTitle = String(script.title || '').replace(/\s*\([^)]*\)/g, '').trim() || script.title;
+  segment(await introOverlay(displayTitle), introClips, introNarr, `${work}/seg-00.mp4`, introDur, writeCaptionAss('intro', 0));
+} else {
+  await renderCard(await introCard(script.title), introNarr, `${work}/seg-00.mp4`, introDur);
+}
 segs.push({ file: `${work}/seg-00.mp4`, dur: introDur });
 total += introDur;
-
-// chapters: b-roll + lower-third + karaoke captions + narration
-const episodeUsedIds = [];
-const episodeClips = [];
 
 for (let i = 0; i < script.chapters.length; i++) {
   const ch = script.chapters[i];
@@ -344,86 +393,40 @@ for (let i = 0; i < script.chapters.length; i++) {
   const dur = Math.max(14, probeDur(narr) + 1.4);
   const seg = `${work}/seg-${String(i + 1).padStart(2, '0')}.mp4`;
 
-  // 2026-11-11 CLIP SELECTION: Request primary clip matched to chapter title & body,
-  // strictly excluding any clips already used in this episode to guarantee uniqueness.
-  let clip1 = null;
+  // 2026-11-28 FOOTAGE: on-topic clips changing about every 13s (planClips).
+  // The old selection required ONE 4K clip as long as the whole chapter.
+  let clips = [];
   try {
-    clip1 = await getTopicClip(clipPage, { headline: ch.title, insight_body: ch.text }, Math.ceil(dur) + 1, episodeUsedIds);
+    clips = await planClips({ headline: ch.title, insight_body: ch.text }, dur, 13);
   } catch (e) {
-    console.log(`  [broll] clip fetch failed: ${String(e?.message || e).slice(0, 90)} — trying pool fallback`);
+    console.log(`  [broll] clip search failed: ${String(e?.message || e).slice(0, 90)} — trying pool fallback`);
   }
-  if (!clip1?.file) {
+  if (clips.length) {
+    console.log(`  [broll] ${clips.length} clips: ${clips.map((c) => path.basename(c.file)).join(', ')}`);
+  } else {
+    // nothing on-topic: fall back to a brand pool clip, then any local clip
+    let fallback = null;
     try {
       const { ensurePoolClip } = await import('./cinematic-engine.mjs');
-      clip1 = await ensurePoolClip(slug);
+      fallback = await ensurePoolClip(slug);
     } catch {}
-  }
-  if (!clip1?.file) {
-    try {
-      const existing = fs.readdirSync('pixabay-pool').filter(f => f.endsWith('.mp4') && !episodeUsedIds.includes(f));
-      if (existing.length) {
-        const pick = existing[Math.floor(Math.random() * existing.length)];
-        clip1 = { file: path.join('pixabay-pool', pick), id: pick, duration: 25 };
-      }
-    } catch {}
-  }
-
-  const clips = [];
-  if (clip1?.file) {
-    episodeUsedIds.push(clip1.id);
-    episodeClips.push(clip1);
-    const c1Dur = clip1.duration || 0;
-
-    // Check if clip1 covers the chapter duration without repeating
-    if (c1Dur >= dur - 2) {
-      clips.push({ file: clip1.file, dur });
-      console.log(`  [broll] b-roll (full cover): ${path.basename(clip1.file)} (${dur.toFixed(1)}s)`);
-    } else {
-      // 2026-11-11 NO-LOOP MULTI-CLIP: If clip1 is shorter than the chapter, do NOT loop it!
-      // Split duration: clip1 plays for half, fetch a second unique clip for the remainder.
-      const dur1 = Math.max(8, Math.min(Math.floor(c1Dur), Math.floor(dur / 2)));
-      const dur2 = dur - dur1;
-      clips.push({ file: clip1.file, dur: dur1 });
-
-      let clip2 = null;
+    if (!fallback?.file) {
       try {
-        clip2 = await getTopicClip(clipPage, { headline: ch.title, insight_body: ch.text }, Math.ceil(dur2) + 1, episodeUsedIds);
-      } catch {}
-
-      if (!clip2?.file) {
-        // Fallback: If unique clip2 not found, reuse an older chapter's clip (e.g. Chapter 1, never the current clip!)
-        const older = episodeClips.filter(c => c.id !== clip1.id);
-        if (older.length) {
-          clip2 = older[0]; // oldest used clip from earlier in the episode
-          console.log(`  [broll] reusing older chapter clip for second half: ${path.basename(clip2.file)}`);
+        const existing = fs.readdirSync('pixabay-pool').filter(f => f.endsWith('.mp4'));
+        if (existing.length) {
+          const pick = existing[Math.floor(Math.random() * existing.length)];
+          fallback = { file: path.join('pixabay-pool', pick), id: pick, duration: 25 };
         }
-      }
-
-      if (clip2?.file) {
-        if (!episodeUsedIds.includes(clip2.id)) episodeUsedIds.push(clip2.id);
-        episodeClips.push(clip2);
-        clips.push({ file: clip2.file, dur: dur2 });
-        console.log(`  [broll] b-roll (multi-clip no-loop): ${path.basename(clip1.file)} (${dur1}s) + ${path.basename(clip2.file)} (${dur2.toFixed(1)}s)`);
-      } else {
-        clips[0].dur = dur;
-        console.log(`  [broll] b-roll (single clip extended): ${path.basename(clip1.file)}`);
-      }
+      } catch {}
     }
-  } else {
-    console.log(`  [broll] no clip found anywhere — dark fallback`);
+    if (fallback?.file) clips = [{ file: fallback.file, dur }];
+    else console.log(`  [broll] no clip found anywhere — dark fallback`);
   }
 
-  // 2026-11-10 CAPTIONS: burn word-synced captions (same engine as Shorts).
-  let assFile = null;
-  try {
-    const metaWords = JSON.parse(fs.readFileSync(path.join(work, `narr-${i + 1}.mp3.meta.json`), 'utf8')).words || [];
-    const titleWordCount = String(ch.title || '').split(/\s+/).filter(Boolean).length;
-    const capWords = metaWords.slice(titleWordCount);
-    if (capWords.length) {
-      assFile = path.join(work, `cap-${i + 1}.ass`);
-      fs.writeFileSync(assFile, buildAssCaptions(capWords, { w: 1920, h: 1080, y: 760, size: 68 }), 'utf8');
-    }
-  } catch { assFile = null; }
+  // burned-in captions from the narration's word timings; the spoken chapter
+  // title is skipped because the lower-third already displays it
+  const titleWordCount = String(ch.title || '').split(/\s+/).filter(Boolean).length;
+  const assFile = writeCaptionAss(String(i + 1), titleWordCount);
 
   const lt = await chapterLowerThird(i + 1, ch.title);
   segment(lt, clips, narr, seg, dur, assFile);
@@ -473,19 +476,30 @@ sh(['-y', ...segInputs,
   '-c:a', 'aac', '-b:a', '160k', '-ar', '44100', '-ac', '2',
   '-video_track_timescale', '15360', joined]);
 let music = null;
-// 10-03: channel's own approved pool only. The -stream_loop -1 below already
-// restarts THIS track when it ends — never a second track (user rule).
+// 10-03: channel's own approved pool only. One track, looped by finishAudio.
 try { music = await pickApprovedTrack(APPROVED_MUSIC[slug] || []); } catch { }
 const final = `${work}/episode.mp4`;
-if (music) {
-  sh(['-y', '-i', joined, '-stream_loop', '-1', '-i', music.file, '-filter_complex',
-    `[1:a]volume=0.09[m];[0:a][m]amix=inputs=2:duration=first:dropout_transition=0[a]`,
-    '-map', '0:v', '-map', '[a]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', final]);
-} else { fs.copyFileSync(joined, final); }
+// 2026-11-28 LOUDNESS: the Nov 22 episode went out at -26.6 LUFS, about 12 dB
+// under YouTube's reference, and YouTube never turns quiet audio up. The mix
+// is now normalized to -14 LUFS whether or not a music bed was found.
+finishAudio(FF, joined, final, music);
 
-// premium thumbnail from a mid-episode frame
-sh(['-y', '-v', 'error', '-ss', String(Math.round(total * 0.35)), '-i', final, '-frames:v', '1', `${work}/frame.jpg`]);
-const thumb = await renderYouTubeThumbnail(script.title, `${work}/frame.jpg`, { accent: b.accent, eyebrow: b.eyebrow });
+// premium thumbnail: a short headline of its own over a CLEAN frame of the
+// opening footage. Before, the full title was cut to three lines ("…KILLING
+// YOUR") over a mid-episode frame that carried burned-in captions and the
+// chapter label.
+const headline = thumbHeadlineFor(script, wrapTextToLines);
+const thumbFrame = `${work}/frame.jpg`;
+let haveBackdrop = false;
+for (const off of introClips[0]?.file ? [2, 1, 0] : []) {
+  try {
+    sh(['-y', '-v', 'error', '-ss', String(off), '-i', introClips[0].file, '-frames:v', '1', thumbFrame]);
+    haveBackdrop = fs.existsSync(thumbFrame) && fs.statSync(thumbFrame).size > 0;
+  } catch { haveBackdrop = false; }
+  if (haveBackdrop) break;
+}
+if (!haveBackdrop) sh(['-y', '-v', 'error', '-ss', String(Math.round(total * 0.35)), '-i', final, '-frames:v', '1', thumbFrame]);
+const thumb = await renderYouTubeThumbnail(headline, thumbFrame, { accent: b.accent, eyebrow: b.eyebrow });
 
 console.log(`[long] ✅ episode rendered: ${final} (${(total / 60).toFixed(1)} min)`);
 

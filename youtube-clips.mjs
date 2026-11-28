@@ -35,15 +35,34 @@ export function isMoodCleanHit(hit) {
   return !BAD_CLIP_TAGS.test(String(hit?.tags || ''));
 }
 
-async function geminiClipQuery(postData, brandQueryHint = 'stoic motivation') {
-  const prompt = `You choose dark, moody, atmospheric cinematic b-roll search queries for a motivational video with white text overlays.
-Headline: "${postData?.headline || ''}"
-Context: "${(postData?.insight_body || '').slice(0, 160)}" (${brandQueryHint} theme)
-RULES:
-- Pick dark, dramatic, atmospheric scenery (e.g. misty mountain peak, dark storm clouds, ocean waves twilight, moody foggy forest, lone silhouette sunset, ancient stone statue, burning embers).
-- NEVER pick food, cooking, kitchen, chopping, bright apartment buildings, classrooms, office clutter, medical/science gadgets, cartoons, or text-heavy screens.
-Reply with ONLY a JSON object: {"clip_query": "<2-3 word dark cinematic b-roll search phrase>"}`;
+// 2026-11-28 DOCUMENTARY CLIP MODE (opt-in: getTopicClip(..., { documentary: true })).
+// A narrated episode needs footage that shows the SUBJECT of the narration, and
+// must never fall through to off-tone clips. The Nov 22 episode held a glass of
+// lime water under "The Brain-Hack Blueprint" and a swimwear clip under a line
+// about Marcus Aurelius, because the mood filter fell back to "any hit" when a
+// search returned nothing clean. The Shorts lane is unchanged.
+const DOC_EXTRA_BAD_TAGS = /\b(drink|drinks|drinking|cocktail|beverage|lemon|lime|juice|soda|beer|wine|alcohol|cafe|coffee|bikini|swimwear|swimsuit|swimming|sexy|lingerie|sensual|erotic|kiss|dancing|party|nightclub|carnival)\b/i;
+export function isDocSafeHit(hit) {
+  const tags = String(hit?.tags || '');
+  return !BAD_CLIP_TAGS.test(tags) && !DOC_EXTRA_BAD_TAGS.test(tags);
+}
 
+// True when any of the given words appears as a whole word in a clip's tags
+// ("phone" matches "mobile phone, smart phone" but not "phonesickness").
+export function tagMatches(hit, words) {
+  const tags = ' ' + String(hit?.tags || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ') + ' ';
+  return (words || []).some((w) => tags.includes(' ' + w + ' '));
+}
+
+// One round trip through the query models (Groq first, then Gemini). Returns
+// the parsed JSON object, or null. A parse failure falls through to the next
+// model, exactly as the inline code did before.
+function parseQueryJson(text) {
+  if (!text) return null;
+  const obj = JSON.parse(text.replace(/^```json\s*/, '').replace(/```$/, '').trim());
+  return obj && typeof obj === 'object' ? obj : null;
+}
+async function askQueryModel(prompt) {
   // 1. Try Groq (fastest)
   const groqKey = envOf('GROQ_API_KEY');
   if (groqKey) {
@@ -60,12 +79,7 @@ Reply with ONLY a JSON object: {"clip_query": "<2-3 word dark cinematic b-roll s
           response_format: { type: 'json_object' }
         })
       });
-      if (res.ok) {
-        const j = await res.json();
-        const text = j.choices?.[0]?.message?.content;
-        const q = text ? JSON.parse(text.replace(/^```json\s*/, '').replace(/```$/, '').trim()).clip_query : null;
-        if (q && /^[\w\s-]{3,40}$/.test(q)) return q.trim();
-      }
+      if (res.ok) return parseQueryJson((await res.json()).choices?.[0]?.message?.content);
     } catch { }
   }
 
@@ -84,17 +98,53 @@ Reply with ONLY a JSON object: {"clip_query": "<2-3 word dark cinematic b-roll s
             generationConfig: { temperature: 0.4, responseMimeType: 'application/json' }
           })
         });
-        if (res.ok) {
-          const data = await res.json();
-          const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-          const q = text ? JSON.parse(text.replace(/^```json\s*/, '').replace(/```$/, '').trim()).clip_query : null;
-          if (q && /^[\w\s-]{3,40}$/.test(q)) return q.trim();
-        }
+        if (res.ok) return parseQueryJson((await res.json()).candidates?.[0]?.content?.parts?.[0]?.text);
       } catch { }
     }
   }
 
   return null;
+}
+
+// Shorts: a dark, moody scenery query for the text overlay.
+async function geminiClipQuery(postData, brandQueryHint = 'stoic motivation') {
+  const prompt = `You choose dark, moody, atmospheric cinematic b-roll search queries for a motivational video with white text overlays.
+Headline: "${postData?.headline || ''}"
+Context: "${(postData?.insight_body || '').slice(0, 160)}" (${brandQueryHint} theme)
+RULES:
+- Pick dark, dramatic, atmospheric scenery (e.g. misty mountain peak, dark storm clouds, ocean waves twilight, moody foggy forest, lone silhouette sunset, ancient stone statue, burning embers).
+- NEVER pick food, cooking, kitchen, chopping, bright apartment buildings, classrooms, office clutter, medical/science gadgets, cartoons, or text-heavy screens.
+Reply with ONLY a JSON object: {"clip_query": "<2-3 word dark cinematic b-roll search phrase>"}`;
+  const q = (await askQueryModel(prompt))?.clip_query;
+  return q && /^[\w\s-]{3,40}$/.test(q) ? q.trim() : null;
+}
+
+// Documentary: a literal search phrase PLUS the key words a relevant clip's
+// tags will contain. Stock search is fuzzy — "person taking cold shower"
+// returns snow, penguins and rain — so results are checked against the words.
+// The words must NAME the subject: an adjective like "cold" would let the snow
+// through, so generic descriptors are dropped here even if the model returns them.
+const WEAK_KEY_TAGS = new Set('person people man men woman women human male female adult child cold hot warm cool dark light night day morning evening black white old young close closeup using real time video film cinematic slow motion nature landscape'.split(' '));
+export async function documentaryClipQuery(postData) {
+  const prompt = `You choose the stock footage search phrase for one short scene of a narrated documentary.
+Scene headline: "${postData?.headline || ''}"
+Narration in this scene: "${(postData?.insight_body || '').slice(0, 220)}"
+RULES:
+- clip_query: a 2-4 word phrase that literally shows what the narration is about: the person doing it, the object, or the place (e.g. "man using smartphone night", "writing in a journal", "cold water shower", "walking alone in fog").
+- key_tags: 2-4 single NOUNS that name the SUBJECT itself and would appear in the tags of a clip that genuinely shows it. List synonyms of that subject (e.g. a phone scene: "phone", "smartphone", "texting"; a shower scene: "shower", "bath", "bathroom"; a journal scene: "journal", "notebook", "diary").
+- key_tags must NOT contain adjectives, weather, mood, time of day, or generic words such as person, man, woman, cold, dark, night.
+- When the narration is about a person's behaviour, prefer live-action footage of a real person in that situation.
+- Never food, drinks, parties, swimwear, romance, cartoons, or screens full of text.
+- Plain English words only, no names.
+Reply with ONLY a JSON object: {"clip_query": "<search phrase>", "key_tags": ["noun", "noun", "noun"]}`;
+  const obj = await askQueryModel(prompt);
+  const q = obj?.clip_query;
+  if (!(q && /^[\w\s-]{3,40}$/.test(q))) return null;
+  const keyTags = (Array.isArray(obj.key_tags) ? obj.key_tags : [])
+    .flatMap((t) => String(t || '').toLowerCase().split(/[^a-z]+/))
+    .filter((w) => w.length >= 3 && !WEAK_KEY_TAGS.has(w))
+    .slice(0, 6);
+  return { q: q.trim(), keyTags };
 }
 
 function loadUsed() {
@@ -124,10 +174,21 @@ async function downloadAndReturnClip(hit, q, videoUrl, minDur, used) {
 export async function getTopicClip(page, postData, minDur = 12, excludeIds = [], opts = {}) {
   if (!KEY) throw new Error('PIXABAY_API_KEY missing');
   const brandQ = brandQueries(page?.ytBrand);
+  // documentary mode: literal-subject queries, stricter tag filter, no "take any hit" fallback
+  const doc = opts.documentary === true;
+  const isClean = doc ? isDocSafeHit : isMoodCleanHit;
   const queries = [];
+  // documentary mode: the topical query comes with key words that a relevant
+  // result must carry (see documentaryClipQuery)
+  let keyTags = [];
   if (!opts.preferBrandQuery) {
-    const geminiQ = await geminiClipQuery(postData, (brandQ[0] || '').split(' ')[0]);
-    if (geminiQ) queries.push(geminiQ);
+    if (doc) {
+      const topical = await documentaryClipQuery(postData);
+      if (topical) { queries.push(topical.q); keyTags = topical.keyTags; }
+    } else {
+      const geminiQ = await geminiClipQuery(postData, (brandQ[0] || '').split(' ')[0]);
+      if (geminiQ) queries.push(geminiQ);
+    }
   }
   const offset = Math.floor(Math.random() * brandQ.length);
   for (let i = 0; i < brandQ.length; i++) {
@@ -148,8 +209,22 @@ export async function getTopicClip(page, postData, minDur = 12, excludeIds = [],
       const res = await fetch(`https://pixabay.com/api/videos/?key=${KEY}&q=${encodeURIComponent(q)}&per_page=50&video_type=film`);
       const hits = (await res.json()).hits || [];
       if (!hits.length) continue;
-      const cleanHits = hits.filter(isMoodCleanHit);
-      const pool = cleanHits.length ? cleanHits : hits;
+      const cleanHits = hits.filter(isClean);
+      // Shorts keep the old fallback (any hit when nothing is clean); a
+      // documentary scene would rather try the next query than show a drink.
+      let pool = cleanHits.length ? cleanHits : (doc ? [] : hits);
+      if (!pool.length) continue;
+      // Stock search is fuzzy ("person taking cold shower" returns snow and
+      // penguins): a documentary's topical query keeps only results whose tags
+      // confirm the subject — here, before they are saved for pass 2 as well.
+      if (doc && q === queries[0] && keyTags.length) {
+        const onTopic = pool.filter((h) => tagMatches(h, keyTags));
+        if (!onTopic.length) {
+          console.log(`[YT Clips] "${q}": search returned nothing on-topic (wanted: ${keyTags.join(', ')}) — trying a broader query`);
+          continue;
+        }
+        pool = onTopic;
+      }
       allHits.push({ query: q, hits: pool });
 
       // Tier 1: 4K (width >= 3500), duration >= minDur, unused & not excluded
@@ -181,6 +256,8 @@ export async function getTopicClip(page, postData, minDur = 12, excludeIds = [],
 
   // PASS 2: If ALL queries exhausted without an unused clip, allow older used clips
   // BUT STRICTLY exclude clips in exclude (current episode) and pick oldest-used first
+  // PASS 2 re-reads the pools collected above, so documentary mode's filtered
+  // pools carry over untouched.
   for (const { query: q, hits } of allHits) {
     const cands = hits.filter((h) => (h.videos?.large?.url || h.videos?.medium?.url) && (h.duration || 0) >= 10 && !exclude.has(String(h.id)));
     if (cands.length) {

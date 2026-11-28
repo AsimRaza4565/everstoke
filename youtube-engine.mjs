@@ -51,7 +51,9 @@ const ASS_WHITE = '&HFFFFFF&';
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-function wrapTextToLines(text, maxChars) {
+// exported 2026-11-28 so the documentary lane can check that a thumbnail
+// headline fits this same wrapping before rendering it
+export function wrapTextToLines(text, maxChars) {
   const words = String(text || '').trim().split(/\s+/).filter(Boolean);
   const lines = [];
   let current = '';
