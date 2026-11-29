@@ -47,6 +47,21 @@ export function isDocSafeHit(hit) {
   return !BAD_CLIP_TAGS.test(tags) && !DOC_EXTRA_BAD_TAGS.test(tags);
 }
 
+// 2026-11-29 STRICT SCENERY (opt-in: getTopicClip(..., { strictTone: true })).
+// Used for the extra Shorts shots, which come straight from the channel's
+// scenery list. The stock site answers even a moody search ("dark ocean storm
+// waves", "foggy pine forest") with sunny holiday beaches, street markets and
+// fireworks. Those clips are popular, so they sit in the top three the renderer
+// picks from, and none of BAD_CLIP_TAGS matches them: on 2026-11-29 all 66
+// top-ranked results of the eleven scenery searches passed the mood filter.
+// Holiday, crowd and celebration tags reject them. "romantic" and "holiday" are
+// deliberately absent — moody sunsets and camp fires carry them too.
+const OFF_MOOD_TAGS = /\b(tourism|tourists?|vacation|summer|crowds?|markets?|fireworks|festivals?|couples?|happy|colorful|celebrations?|carnival|part(y|ies)|dancing|ships?|ferries|fountains?|ornaments?)\b/i;
+export function isSceneryHit(hit) {
+  const tags = String(hit?.tags || '');
+  return !BAD_CLIP_TAGS.test(tags) && !OFF_MOOD_TAGS.test(tags);
+}
+
 // True when any of the given words appears as a whole word in a clip's tags
 // ("phone" matches "mobile phone, smart phone" but not "phonesickness").
 export function tagMatches(hit, words) {
@@ -184,7 +199,11 @@ export async function getTopicClip(page, postData, minDur = 12, excludeIds = [],
   const brandQ = brandQueries(page?.ytBrand);
   // documentary mode: literal-subject queries, stricter tag filter, no "take any hit" fallback
   const doc = opts.documentary === true;
-  const isClean = doc ? isDocSafeHit : isMoodCleanHit;
+  // strictTone (opt-in): reject off-tone results (isSceneryHit) instead of
+  // falling back to "any hit" or to a random local pool clip. Returns null
+  // when nothing clean is found, so the caller can keep its previous shot.
+  const strictTone = opts.strictTone === true;
+  const isClean = doc ? isDocSafeHit : strictTone ? isSceneryHit : isMoodCleanHit;
   const queries = [];
   // documentary mode: the topical query comes with key words that a relevant
   // result must carry (see documentaryClipQuery)
@@ -219,8 +238,9 @@ export async function getTopicClip(page, postData, minDur = 12, excludeIds = [],
       if (!hits.length) continue;
       const cleanHits = hits.filter(isClean);
       // Shorts keep the old fallback (any hit when nothing is clean); a
-      // documentary scene would rather try the next query than show a drink.
-      let pool = cleanHits.length ? cleanHits : (doc ? [] : hits);
+      // documentary scene or a strict-tone caller would rather end up with no
+      // clip than show a drink or a chopped mushroom.
+      let pool = cleanHits.length ? cleanHits : (doc || strictTone ? [] : hits);
       if (!pool.length) continue;
       // Stock search is fuzzy ("person taking cold shower" returns snow and
       // penguins): a documentary's topical query keeps only results whose tags
@@ -279,8 +299,9 @@ export async function getTopicClip(page, postData, minDur = 12, excludeIds = [],
     }
   }
 
-  // Local pool fallback
-  try {
+  // Local pool fallback (skipped under strictTone: the pool holds clips from
+  // the "any hit" era, so a random one is not guaranteed to be on-tone)
+  if (!strictTone) try {
     const existing = fs.readdirSync(POOL_DIR).filter(f => f.startsWith('yt-clip-') && f.endsWith('.mp4') && !exclude.has(f.replace('yt-clip-', '').replace('.mp4', '')));
     if (existing.length) {
       const pick = existing[Math.floor(Math.random() * existing.length)];

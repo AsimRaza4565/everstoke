@@ -15,6 +15,7 @@ import sharp from 'sharp';
 import { EMBEDDED_FONTS_CSS } from './typography-poster-engine.mjs';
 import { ensurePoolClip } from './cinematic-engine.mjs';
 import { getTopicClip } from './youtube-clips.mjs';
+import { planShortShots, sceneryClipCount } from './lib/shorts-shots.mjs';
 import { routeAndCall } from './lib/ai-adapter.mjs';
 import { capabilityProviders } from './studio/lib/provider-catalog.js';
 
@@ -724,30 +725,41 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
   const scrimFile = `${POOL_DIR}/yt-script-scrim-${page.id}.png`;
   await sharp(Buffer.from(scrimSvg)).png().toFile(scrimFile);
 
-  // 2026-11-27 COHESIVE B-ROLL (max 2 moody clips, zero random point chaos):
-  // Fetching 6 literal per-point queries pulled jarring off-mood footage (chopped
-  // mushrooms, gray apartments) that drove early swipes. Now:
-  //   1. First half (Hook + Points 1-2 + Thumbnail) uses the topic-matched clip.
-  //   2. Second half uses 1 complementary curated atmospheric clip (excluding baseClip).
+  // 2026-11-29 FOUR CURATED SHOTS (owner go). Replaces the 11-27 two-clip
+  // layout, which held each clip for about 20 seconds:
+  //   1. Hook + point 1 keep the topic-matched clip — the opening that decides
+  //      swipe-away, and the thumbnail frame. Unchanged.
+  //   2. Points 2-4 each take a different clip from the channel's own scenery
+  //      list (fetched the way the old second clip was), never a literal
+  //      per-point AI search: that is where the off-mood footage came from.
+  //   3. The closing continues the last shot.
+  // strictTone rejects junk, holiday and crowd clips; a failed fetch keeps the
+  // previous shot, so the video always renders.
   const baseClip = (await getTopicClip(page, { headline: script.thumbHeadline, insight_body: script.hook }, 15)) || await ensurePoolClip(page.id);
-  let secondClip = baseClip;
-  try {
-    const alt = await getTopicClip(
-      page,
-      { headline: script.thumbHeadline, insight_body: brand.niche },
-      15,
-      baseClip?.id ? [baseClip.id] : [],
-      { preferBrandQuery: true },
-    );
-    if (alt) {
-      console.log(`  [broll] cohesive half-2 clip ready (${alt.file})`);
-      secondClip = alt;
+  const scenery = [];
+  const taken = baseClip?.id ? [baseClip.id] : [];
+  for (let k = 0; k < sceneryClipCount(sections.length); k++) {
+    let clip = null;
+    try {
+      clip = await getTopicClip(
+        page,
+        { headline: script.thumbHeadline, insight_body: brand.niche },
+        15,
+        taken,
+        { preferBrandQuery: true, strictTone: true },
+      );
+    } catch (e) {
+      console.log(`  [broll] scenery clip ${k + 1} fetch failed: ${String(e?.message || e).slice(0, 80)} — keeping the previous shot`);
     }
-  } catch (e) {
-    console.log(`  [broll] half-2 fetch failed: ${String(e?.message || e).slice(0, 80)} — using base clip`);
+    if (clip?.file) {
+      taken.push(clip.id);
+      console.log(`  [broll] scenery clip ${k + 1} ready: "${clip.query || ''}" ${clip.file}`);
+    } else {
+      console.log(`  [broll] scenery clip ${k + 1}: nothing suitable — keeping the previous shot`);
+    }
+    scenery.push(clip?.file ? clip : null);
   }
-  const midSplit = Math.ceil(sections.length / 2);
-  const sectionClips = sections.map((_, i) => (i < midSplit ? baseClip : secondClip));
+  const sectionClips = planShortShots({ sectionCount: sections.length, baseClip, extraClips: scenery });
 
   const buildDir = `${POOL_DIR}/yt-script-build`;
   fs.rmSync(buildDir, { recursive: true, force: true });
