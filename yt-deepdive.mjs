@@ -20,7 +20,7 @@ import { pickApprovedTrack } from './music-engine.mjs';
 const APPROVED_MUSIC = JSON.parse(fs.readFileSync(new URL('./yt-brands/approved-music.json', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'), 'utf8'));
 import { renderYouTubeThumbnail, callScriptBrain, wrapTextToLines } from './youtube-engine.mjs';
 import {
-  cleanIntro, splitBeats, frameSplit, segmentArgs, clipCount, thumbHeadlineFor, fitsNiche, finishAudio, titleOverlaySvg,
+  cleanIntro, splitBeats, frameSplit, segmentArgs, clipCount, thumbHeadlineFor, balancedLines, fitsNiche, finishAudio, titleOverlaySvg,
 } from './lib/doc-format.mjs';
 import { bySlug } from './yt-brands/brands.mjs';
 const { recentUploadTitles, findDup } = await import('./lib/dup-gate.mjs');
@@ -488,6 +488,9 @@ finishAudio(FF, joined, final, music);
 // opening footage. Before, the full title was cut to three lines ("…KILLING
 // YOUR") over a mid-episode frame that carried burned-in captions and the
 // chapter label.
+// 2026-11-29 (owner-approved look): no channel label — its bar sat 18px above
+// the title and the title's shadow closed the gap — the title centred, and
+// broken into even lines instead of stranding a last word.
 const headline = thumbHeadlineFor(script, wrapTextToLines);
 const thumbFrame = `${work}/frame.jpg`;
 let haveBackdrop = false;
@@ -499,7 +502,7 @@ for (const off of introClips[0]?.file ? [2, 1, 0] : []) {
   if (haveBackdrop) break;
 }
 if (!haveBackdrop) sh(['-y', '-v', 'error', '-ss', String(Math.round(total * 0.35)), '-i', final, '-frames:v', '1', thumbFrame]);
-const thumb = await renderYouTubeThumbnail(headline, thumbFrame, { accent: b.accent, eyebrow: b.eyebrow });
+const thumb = await renderYouTubeThumbnail(headline, thumbFrame, { accent: b.accent, label: false, lines: balancedLines(headline, wrapTextToLines) });
 
 console.log(`[long] ✅ episode rendered: ${final} (${(total / 60).toFixed(1)} min)`);
 

@@ -272,12 +272,22 @@ export function buildThumbnailSvg(headline, imageB64 = '', opts = {}) {
   const accent = opts.accent || '#F5E31C';
   const eyebrow = opts.eyebrow || 'QUOTE QUARRY';
   const vertical = Boolean(opts.vertical);
+  // label: false (landscape only): no eyebrow text and no bar under it — the
+  // title alone, centred top to bottom. Documentaries use it (owner-approved
+  // look, 11-29: the bar sat 18px above the title and the title's shadow
+  // closed the gap). Shorts and the default landscape layout keep the label.
+  const labelled = vertical || opts.label !== false;
   const W = vertical ? 1080 : 1280;
   const H = vertical ? 1920 : 720;
 
   const raw = String(headline || 'DAILY MOTIVATION')
     .replace(/#[\w]+/g, '').replace(/[—|].*$/, '').trim().toUpperCase();
-  const lines = wrapTextToLines(raw, vertical ? 11 : 13).slice(0, vertical ? 4 : 3);
+  // opts.lines: a headline the caller has already broken (documentaries break
+  // it evenly, see balancedLines), cleaned the same way as a plain headline
+  const given = (Array.isArray(opts.lines) ? opts.lines : [])
+    .map((l) => String(l || '').replace(/#[\w]+/g, '').replace(/[—|].*$/, '').replace(/\s+/g, ' ').trim().toUpperCase())
+    .filter(Boolean);
+  const lines = (given.length ? given : wrapTextToLines(raw, vertical ? 11 : 13)).slice(0, vertical ? 4 : 3);
   let size, eyeY, barY, step, startY;
   if (vertical) {
     // 9:16 Shorts thumbnail: centered inside YouTube Shorts mobile/Studio safe zone.
@@ -290,16 +300,24 @@ export function buildThumbnailSvg(headline, imageB64 = '', opts = {}) {
   } else {
     // 2026-11-11 THUMB BUMP: bigger title type (search/shelf/channel-grid clicks)
     // — fits 720px: 3 lines @150 → baselines 300/464/628; 2 @175 → 300/487; 1 @210.
-    size = lines.some((l) => l.length > 10) ? 150 : 175;
+    // Without the label the title has the full height and is centred, so lines
+    // up to 12 characters keep the larger size (12 characters ≈ 1000 of 1280).
+    size = lines.some((l) => l.length > (labelled ? 10 : 12)) ? 150 : 175;
     if (lines.length === 1 && lines[0].length <= 8) size = 210;
     eyeY = 120;
     barY = 150;
     step = size + 12;
-    startY = 300;
+    // centred on the cap height of a line (Anton caps ≈ 0.714 em)
+    const blockH = (lines.length - 1) * step + Math.round(size * 0.714);
+    startY = labelled ? 300 : Math.round((H - blockH) / 2 + size * 0.714);
   }
   const accentWord = lines.join(' ').split(/\s+/).filter((w) => w.length > 3).sort((a, b) => b.length - a.length)[0] || null;
   const esc = accentWord ? accentWord.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : null;
   const cx = W / 2;
+  // (landscape without a label: nothing between the gradient and the title)
+  const labelBlock = labelled
+    ? `  <text text-anchor="middle" x="${cx}" y="${eyeY}" font-family="'Oswald', 'Arial Narrow', sans-serif" font-weight="600" font-size="34" letter-spacing="10" fill="${accent}">${escapeXml(eyebrow)}</text>\n  <rect x="${cx - 80}" y="${barY}" width="160" height="7" rx="3.5" fill="${accent}"/>\n`
+    : '';
   const lineEls = lines.map((line, i) => {
     let inner = escapeXml(line);
     if (esc && line.includes(accentWord)) {
@@ -321,9 +339,7 @@ export function buildThumbnailSvg(headline, imageB64 = '', opts = {}) {
   </defs>
   <image href="data:image/jpeg;base64,${imageB64}" x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="xMidYMid slice"/>
   <rect width="${W}" height="${H}" fill="url(#vg)"/>
-  <text text-anchor="middle" x="${cx}" y="${eyeY}" font-family="'Oswald', 'Arial Narrow', sans-serif" font-weight="600" font-size="34" letter-spacing="10" fill="${accent}">${escapeXml(eyebrow)}</text>
-  <rect x="${cx - 80}" y="${barY}" width="160" height="7" rx="3.5" fill="${accent}"/>
-  ${lineEls}
+${labelBlock}  ${lineEls}
 </svg>`;
 }
 

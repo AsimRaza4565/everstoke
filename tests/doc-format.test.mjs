@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import {
-  cleanIntro, splitBeats, frameSplit, segmentArgs, clipCount, thumbHeadlineFor, fitsNiche,
+  cleanIntro, splitBeats, frameSplit, segmentArgs, clipCount, thumbHeadlineFor, balancedLines, fitsNiche,
 } from '../lib/doc-format.mjs';
 import { isDocSafeHit, isMoodCleanHit, tagMatches } from '../youtube-clips.mjs';
 import { wrapTextToLines } from '../youtube-engine.mjs';
@@ -112,6 +113,38 @@ test('thumbHeadlineFor: a long documentary title is shortened to what fits (Nov 
 test('thumbHeadlineFor: a title that already fits is kept whole', () => {
   assert.equal(thumbHeadlineFor({ title: 'The Stoic Cure For Anxiety' }, wrapTextToLines), 'The Stoic Cure For Anxiety');
   assert.equal(thumbHeadlineFor({}, wrapTextToLines), 'DAILY DISCIPLINE');
+});
+
+// ---- thumbnail line breaks ----
+
+test('balancedLines: the Nov 29 headline breaks evenly instead of stranding "YOU" (owner-approved thumbnail)', () => {
+  assert.deepEqual(balancedLines('Avoiding Hard Work Destroys You', wrapTextToLines), ['Avoiding', 'Hard Work', 'Destroys You']);
+  assert.deepEqual(balancedLines('Why Avoiding Hard Work Is Secretly', wrapTextToLines), ['Why Avoiding', 'Hard Work', 'Is Secretly']);
+  assert.deepEqual(balancedLines('The Cost Of Avoiding Hard Work', wrapTextToLines), ['The Cost', 'Of Avoiding', 'Hard Work']);
+});
+
+test('balancedLines: same line count as the plain wrap, same words in order, never wider than the line', () => {
+  for (const text of ['The Stoic Cure For Anxiety', 'Hard Work', 'Your Phone Is Killing Focus', '5 Principles That Separate You From 99', 'One Two Three Four Five Six Seven Eight', 'Extraordinarily Hard Work', 'A']) {
+    const plain = wrapTextToLines(text.toUpperCase(), 13);
+    const even = balancedLines(text, wrapTextToLines);
+    assert.equal(even.length, plain.length, `"${text}": line count`);
+    assert.equal(even.join(' ').toUpperCase(), plain.join(' '), `"${text}": same words, same order`);
+    for (const line of even) assert.ok(line.length <= 13 || !line.includes(' '), `"${text}": "${line}" fits`);
+  }
+  // more than three lines is left to the plain wrap, as before
+  const long = 'The Ancient Blueprint For Unshakeable Self-Discipline';
+  assert.deepEqual(balancedLines(long, wrapTextToLines), wrapTextToLines(long, 13));
+  assert.deepEqual(balancedLines('', wrapTextToLines), []);
+  assert.deepEqual(balancedLines('Focus', wrapTextToLines), ['Focus']);
+});
+
+test('yt-deepdive renders its thumbnail without the channel label and with evenly broken lines', () => {
+  const src = fs.readFileSync(new URL('../yt-deepdive.mjs', import.meta.url), 'utf8');
+  const at = src.indexOf('renderYouTubeThumbnail(headline, thumbFrame');
+  const call = src.slice(at, at + 260);
+  assert.ok(call.includes('label: false'), 'no channel label');
+  assert.ok(call.includes('balancedLines('), 'even line breaks');
+  assert.ok(!call.includes('eyebrow'), 'the label text is not passed');
 });
 
 // ---- topic guard ----

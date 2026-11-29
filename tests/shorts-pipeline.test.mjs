@@ -78,6 +78,33 @@ test('buildThumbnailSvg builds 9:16 1080x1920 for Shorts and keeps 16:9 1280x720
   assert.ok(wideSvg.includes('width="1280" height="720" viewBox="0 0 1280 720"'), 'Long-form thumbnail remains 16:9 1280x720');
 });
 
+test('buildThumbnailSvg: label false (documentary look, owner-approved 11-29) drops the label and bar and centres the title', () => {
+  const svg = buildThumbnailSvg('AVOIDING HARD WORK DESTROYS YOU', 'AAAA', { accent: '#FF6B1A', eyebrow: 'DAILY DISCIPLINE // EVERSTOKE', label: false, lines: ['AVOIDING', 'HARD WORK', 'DESTROYS YOU'] });
+  assert.ok(!svg.includes('DAILY DISCIPLINE'), 'no channel label');
+  assert.ok(!svg.includes('width="160" height="7"'), 'no bar under the label');
+  assert.ok(svg.includes('font-size="175"') && !svg.includes('font-size="150"'), 'lines up to 12 characters keep the large size');
+  // three lines at 175: block = 2 x 187 + 125 = 499, centred in 720 -> first baseline 235
+  assert.ok(svg.includes('y="235"') && svg.includes('y="422"') && svg.includes('y="609"'), 'title centred: baselines 235/422/609');
+  assert.ok(svg.includes('<tspan fill="#FF6B1A">AVOIDING</tspan>'), 'the longest word keeps the accent colour');
+});
+
+test('buildThumbnailSvg: without the label a 13-character line still drops to 150, a lone short line gets 210', () => {
+  const long = buildThumbnailSvg('x', 'AAAA', { label: false, lines: ['AVOIDING HARD', 'WORK', 'NOW'] });
+  assert.ok(long.includes('font-size="150"'), '13 characters is the limit for the large size');
+  assert.ok(long.includes('y="252"') && long.includes('y="414"') && long.includes('y="576"'), 'centred: baselines 252/414/576');
+  const one = buildThumbnailSvg('x', 'AAAA', { label: false, lines: ['FOCUS'] });
+  assert.ok(one.includes('font-size="210"') && one.includes('y="435"'), 'a lone short line: 210, baseline 435');
+});
+
+test('buildThumbnailSvg: the label stays for the default landscape layout and for Shorts', () => {
+  const wide = buildThumbnailSvg('MARCUS AURELIUS DAILY RULE', 'AAAA', { eyebrow: 'DAILY DISCIPLINE // EVERSTOKE' });
+  assert.ok(wide.includes('DAILY DISCIPLINE // EVERSTOKE'), 'landscape default keeps the label');
+  assert.ok(wide.includes('x="560" y="150"'), 'landscape default keeps the bar');
+  assert.ok(wide.includes('y="300"'), 'landscape default: title still starts at 300');
+  const short = buildThumbnailSvg("SAMURAI'S CODE", 'AAAA', { eyebrow: 'DAILY DISCIPLINE // EVERSTOKE', vertical: true, label: false });
+  assert.ok(short.includes('y="420"') && short.includes('y="455"'), 'Shorts keep the label even when label false is passed');
+});
+
 test('buildSectionCardSvg scales down long hooks instead of slicing off the final punchline word', () => {
   const svg1 = buildSectionCardSvg('#FF6B1A', { kicker: 'WATCH TILL THE END', big: 'What If Your Biggest Failure Is Actually Your Launchpad?' }, '@everstoke-a5h', 'motivation');
   assert.ok(svg1.includes('LAUNCHPAD?'), 'long hook must retain final word instead of truncating at 4 lines');
