@@ -1,10 +1,10 @@
 {
   "everstoke": {
     "uploadsToday": {
-      "date": "2026-11-28",
+      "date": "2026-11-29",
       "count": 1
     },
-    "lastRunDate": "2026-11-28",
+    "lastRunDate": "2026-11-30",
     "usedTrendSeeds": [
       "5 Lessons From History's Greatest Warriors💀 #mindset",
       "La Disciplina Humana (Marco Aurelio)",
@@ -35,7 +35,8 @@
       "Everyone Starts at Day 1 🧗#motivation #discipline #animation",
       "5 Things You Must STOP Doing After Turning 60 | Stoicism",
       "8 reglas para volverte inquebrantable | Estoicismo 🔩 #estoicismo #filosofia",
-      "The Emperor's Hidden Morning Ritual | Stoic Discipline"
+      "The Emperor's Hidden Morning Ritual | Stoic Discipline",
+      "4 hour dopamine detox playlist to get your focus back."
     ],
     "cooldownSeeds": [
       "#Stoicism#StoicQuotes #SelfRespect#Mentaliy #Philosophy#InnerPeace #Discipline#Wisdom #StoicMindset",
@@ -48,8 +49,8 @@
     ],
     "todayTopics": [
       {
-        "at": "2026-11-28",
-        "topic": "The Emperor's Hidden Morning Ritual | Stoic Discipline"
+        "at": "2026-11-30",
+        "topic": "4 hour dopamine detox playlist to get your focus back."
       }
     ],
     "titleHistory": [
@@ -152,13 +153,17 @@
       {
         "t": "Marcus' Morning Cure | Discipline & Stoicism",
         "at": "2026-11-28T22:35:00Z"
+      },
+      {
+        "t": "Marcus' Focus Reboot | Discipline & Stoicism",
+        "at": "2026-11-30T22:35:00Z"
       }
     ],
     "lastVideos": [
       {
-        "videoId": "HqlekR9DkB8",
-        "publishAt": "2026-11-28T22:35:00Z",
-        "title": "Marcus' Morning Cure | Discipline & Stoicism"
+        "videoId": "m9fG4Gp8bFE",
+        "publishAt": "2026-11-30T22:35:00Z",
+        "title": "Marcus' Focus Reboot | Discipline & Stoicism"
       }
     ],
     "deepdiveDate": "2026-11-29",
