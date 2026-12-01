@@ -5,6 +5,7 @@
 // so every day / slot targets a distinct content pillar instead of repeating static topics.
 import fs from 'node:fs';
 import { google } from 'googleapis';
+import { SHARED_OFF_NICHE_WORDS } from './lib/niche-guard.mjs';
 
 const STOP = new Set(['the', 'a', 'an', 'and', 'or', 'of', 'to', 'in', 'for', 'your', 'you', 'this', 'that', 'with', 'how', 'why', 'what', 'is', 'are', 'on', 'my', 'it', 'be', 'not', 'do', 'dont', 'if', 'they', 'their', 'from', 'at', 'as', 'was', 'will', 'no', 'ever', 'best', 'top', 'vs', 'new', '2024', '2025', '2026']);
 
@@ -14,22 +15,17 @@ const STOP = new Set(['the', 'a', 'an', 'and', 'or', 'of', 'to', 'in', 'for', 'y
 // to cooking/gaming audiences who swiped away instantly (13-31 views).
 // This blocklist catches the most common contaminants observed in production.
 const OFF_NICHE = new Set([
-  // cooking / food
-  'cooking', 'recipe', 'recipes', 'kimchi', 'korean', 'food', 'foodie', 'chef',
-  'baking', 'mukbang', 'asmr', 'eating', 'kitchen', 'omelette',
-  // gaming / entertainment / animation noise
-  'roblox', 'minecraft', 'fortnite', 'gaming', 'gamer', 'gameplay', 'xbox',
-  'playstation', 'twitch', 'streaming', 'anime', 'manga', 'cosplay',
+  ...SHARED_OFF_NICHE_WORDS,
+  // cooking / gaming / animation / meme extras
+  'eating', 'kitchen', 'gameplay', 'xbox', 'playstation', 'twitch', 'streaming', 'manga', 'cosplay',
   'animation', 'animated', 'cartoon', 'cartoons', 'stickman', 'meme', 'memes',
   'status', 'whatsapp',
   // foreign-language / regional (mismatched audience)
-  'telugu', 'malayalam', 'tamil', 'hindi', 'kannada', 'marathi', 'bengali',
-  'bhakti', 'devotional', 'patalu', 'minutos', 'primeros', 'bitos',
+  'hindi', 'kannada', 'marathi', 'bengali', 'minutos', 'primeros', 'bitos',
   'kasadara', 'shamani', 'karka', 'biblia', 'estoicismo', 'disciplina',
   'dopamina', 'azmaik',
   // music / instruments (unless actually niche-relevant)
-  'bansuri', 'flute', 'songs', 'song', 'singer', 'album', 'concert',
-  'playlist', 'spotify', 'ambient',
+  'songs', 'song', 'singer', 'album', 'concert', 'playlist', 'spotify', 'ambient',
   // vlogs / lifestyle noise
   'vlog', 'vlogging', 'haul', 'grwm', 'ootd', 'unboxing', 'review',
   'travel', 'tourism', 'hotel',

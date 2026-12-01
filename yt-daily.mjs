@@ -31,6 +31,7 @@ const { archiveUpload } = await import('./yt-archive.mjs');
 const { recentUploadTitles, findDup } = await import('./lib/dup-gate.mjs');
 const { shouldSuppressNext, resolveLastRunDate } = await import('./lib/schedule.mjs');
 import { nextCounter } from './lib/quota-ledger.mjs';
+import { resolveShortsOffNiche, hasOffNicheScript, filterOnNicheSeeds } from './lib/niche-guard.mjs';
 
 const slug = process.argv[2];
 const FORCE = process.argv.includes('--force');
@@ -189,7 +190,9 @@ if (RUN_SHORTS) {
   const rejectedSeeds = []; // dup-gate rejections cool their trend source (#91)
   const usedSeeds = Array.isArray(state[slug]?.usedTrendSeeds) ? state[slug].usedTrendSeeds : [];
   const dayIdx = Math.floor(Date.now() / 86400000);
-  const waves = page.trend?.videos || [];
+  const OFF_NICHE = resolveShortsOffNiche(slug, Boolean(b.fromRegistry));
+  const rawWaves = page.trend?.videos || [];
+  const waves = filterOnNicheSeeds(rawWaves, OFF_NICHE);
   const themesToday = [];
   // 10-05 PHASE B — TOPIC DESK: user-approved topics (Studio → Topic Desk,
   // stored in yt-mcp/topics-<slug>.json) are consumed FIRST — one per slot.
@@ -241,14 +244,6 @@ if (RUN_SHORTS) {
     }
   }
   console.log(`[topics] ${themesToday.map(t => '← ' + (t.subNiche ? `[${t.subNiche}] ` : '') + t.seed.slice(0, 40)).join(' | ') || 'none — research unavailable'}`);
-  // off-niche drift guard prevents stoicism words leaking into pure finance channels
-  // 2026-11-23: ALSO catch food/cooking/gaming/foreign-language content leaking
-  // INTO Everstoke (observed in production: kimchi omelette recipes, Telugu mantras,
-  // bansuri flute instructions scored 13-31 views by confusing YouTube's audience).
-  const OFF_NICHE_EVERSTOKE = /\b(kimchi|omelette|recipe|cooking|bansuri|flute|telugu|malayalam|tamil|bhakti|devotional|patalu|roblox|minecraft|fortnite|gaming|anime|mukbang|asmr)\b/i;
-  const OFF_NICHE = (slug === 'quotequarry' || b.fromRegistry) ? null
-    : slug === 'everstoke' ? OFF_NICHE_EVERSTOKE
-    : /\bstoic\w*|manipulat\w*|toxic|calm your mind|dark psychology\b/i;
 
   const slotLimit = TOPUP_N > 0 ? Math.min(TOPUP_N, b.slots.length) : b.slots.length;
   let slotErrors = 0; // #35: a mid-loop throw used to kill the whole run silently
@@ -287,7 +282,7 @@ if (RUN_SHORTS) {
       console.log(`  GATE (attempt ${attempt}/3): "${candTitle}" ≈ "${dup}" — cooling seed, rotating topic, banning title`);
       bannedTitles.push(candTitle);
       if (themesToday[i]?.seed) rejectedSeeds.push(themesToday[i].seed);
-      const waves2 = (page.trend?.videos || []);
+      const waves2 = filterOnNicheSeeds(page.trend?.videos || [], OFF_NICHE);
       const alt = waves2.find((v) => v.title && !usedSeeds.includes(v.title) && !themesToday.some((x) => x.seed === v.title) && !rejectedSeeds.includes(v.title));
       if (!alt) { console.log('  no unused trend topics left — giving up this slot'); break; }
       // 2026-11-26 ROOT-CAUSE FIX: all 3 attempts generated the SAME title
@@ -310,7 +305,7 @@ EXISTING VIDEO TITLES on this channel — your thumb_headline MUST NOT duplicate
       results.push({ videoId: null, publishAt, title: 'GATE-EXHAUSTED', gateRejected: true });
       continue;
     }
-    for (let t = 0; OFF_NICHE && t < 2 && OFF_NICHE.test(JSON.stringify(script.points)); t++) {
+    for (let t = 0; OFF_NICHE && t < 2 && hasOffNicheScript(script, OFF_NICHE); t++) {
       console.log('  off-niche drift — regenerating');
       script = await generateYouTubeScript(page, themesToday[i].topic);
     }

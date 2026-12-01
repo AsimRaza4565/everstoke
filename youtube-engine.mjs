@@ -16,6 +16,7 @@ import { EMBEDDED_FONTS_CSS } from './typography-poster-engine.mjs';
 import { ensurePoolClip } from './cinematic-engine.mjs';
 import { getTopicClip } from './youtube-clips.mjs';
 import { planShortShots, sceneryClipCount } from './lib/shorts-shots.mjs';
+import { OFF_NICHE_TAG_RE } from './lib/niche-guard.mjs';
 import { routeAndCall } from './lib/ai-adapter.mjs';
 import { capabilityProviders } from './studio/lib/provider-catalog.js';
 
@@ -874,10 +875,9 @@ export function buildScriptMeta(page, script, musicLabel = '') {
   // Trend keywords fill the remaining slots (up to 12) but are filtered for
   // off-niche contaminants that derailed audience matching (cooking, gaming,
   // foreign-language tags from scraped viral videos).
-  const OFF_NICHE_TAGS = /^(cooking|recipe|kimchi|korean|food|chef|baking|mukbang|asmr|roblox|minecraft|fortnite|gaming|gamer|anime|animation|animated|cartoon|cartoons|stickman|meme|memes|status|whatsapp|telugu|malayalam|tamil|hindi|kannada|bhakti|devotional|patalu|minutos|primeros|bitos|kasadara|shamani|karka|biblia|estoicismo|disciplina|dopamina|azmaik|bansuri|flute|songs?|singer|album|playlist|spotify|ambient|vlog|haul|grwm|unboxing|travel|quibi|airlines|kingfisher|nokia|upsc)$/i;
   const brandTags = (brand.tags || []).filter(Boolean);
   const trendTags = (page.trend?.hotKeywords || [])
-    .filter(t => !OFF_NICHE_TAGS.test(t) && !brandTags.includes(t));
+    .filter(t => !OFF_NICHE_TAG_RE.test(t) && !brandTags.includes(t));
   const tags = [...brandTags, ...trendTags, 'life lessons']
     .filter((t, i, a) => a.indexOf(t) === i).slice(0, 12);
   return { title, description, tags, format: 'script', keyword: brand.keyword };

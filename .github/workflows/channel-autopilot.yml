@@ -152,6 +152,9 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: node channel-pipeline.mjs "$SLUG" ${{ inputs.topup && format('--topup={0}', inputs.topup) || '' }} ${{ inputs.no_upload == 'true' && '--no-upload' || '' }}
 
+      - name: 🧹 Drop landscape episodes before caching IG reels
+        run: rm -f "fb-outbox/${SLUG}/ep-"* 2>/dev/null || true
+
       - name: 📦 Keep reels for IG slot poster
         if: ${{ hashFiles(format('fb-outbox/{0}/*.json*', matrix.slug.slug)) != '' }}
         uses: actions/cache/save@v4

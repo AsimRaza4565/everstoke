@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { hostImagePublicly } from './threads-publisher.mjs';
+import { buildIgCaption, isIgReelEligible } from './lib/ig-format.mjs';
 
 import { loadEnv } from './lib/env.mjs';
 loadEnv();
@@ -47,8 +48,7 @@ async function getPageToken(pageId) {
 }
 
 function seoCaption(meta) {
-  const hash = HASHTAGS[meta.slug] || '#motivation #mindset #success';
-  return `${meta.title}\n\n${String(meta.description || '').slice(0, 800)}\n\nFollow for daily content. ${hash}`.slice(0, 2100);
+  return buildIgCaption(meta, HASHTAGS[meta.slug] || '#motivation #mindset #success');
 }
 
 async function postIgReel(slug, videoBuffer, meta) {
@@ -121,12 +121,24 @@ if (process.argv.includes('--one')) {
       .filter(f => (f.endsWith('.json') || f.endsWith('.fb-done')) && !f.endsWith('.done'))
       .filter(f => !posted.has(f.replace(/\.json.*$/, '')))
       .sort(); // stamps are Date.now() based → oldest first
-    const metaFile = pending[0] ? path.join(d, pending[0]) : null;
+    let metaFile = null, stampKey = null, meta = null, videoPath = null;
+    for (const candidate of pending) {
+      const mf = path.join(d, candidate);
+      const m = JSON.parse(fs.readFileSync(mf, 'utf8'));
+      const vp = path.resolve(m.videoFile);
+      const bytes = fs.existsSync(vp) ? fs.statSync(vp).size : 0;
+      if (!isIgReelEligible({ filename: candidate, meta: m, fileBytes: bytes })) {
+        console.log(`[ig] ${dir}: skipped non-reel/oversized (${candidate})`);
+        continue;
+      }
+      if (!fs.existsSync(vp)) { console.log(`[ig] ${dir}: missing video for ${candidate} — skipped`); continue; }
+      metaFile = mf;
+      stampKey = candidate.replace(/\.json.*$/, '');
+      meta = m;
+      videoPath = vp;
+      break;
+    }
     if (!metaFile) { console.log(`[ig] ${dir}: nothing pending for this slot`); continue; }
-    const stampKey = pending[0].replace(/\.json.*$/, '');
-    const meta = JSON.parse(fs.readFileSync(metaFile, 'utf8'));
-    const videoPath = path.resolve(meta.videoFile);
-    if (!fs.existsSync(videoPath)) { console.log(`[ig] ${dir}: missing video for ${stampKey} — skipped`); continue; }
     let id = null;
     // #62 idempotency: a lost media_publish response or a crash between post
     // and mark must not double-publish — recent IG media captions are checked
@@ -183,6 +195,11 @@ for (const metaFile of jobs) {
   const meta = JSON.parse(fs.readFileSync(metaFile, 'utf8'));
   const videoPath = path.resolve(meta.videoFile);
   if (!fs.existsSync(videoPath)) continue;
+  const fileBytes = fs.statSync(videoPath).size;
+  if (!isIgReelEligible({ filename: metaFile, meta, fileBytes })) {
+    console.log(`[ig] skipped non-reel/oversized (${path.basename(metaFile)})`);
+    continue;
+  }
   let id = null;
   for (let a = 1; a <= 2 && !id; a++) {
     try {

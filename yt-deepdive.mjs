@@ -22,6 +22,7 @@ import { renderYouTubeThumbnail, callScriptBrain, wrapTextToLines } from './yout
 import {
   cleanIntro, splitBeats, frameSplit, segmentArgs, clipCount, thumbHeadlineFor, balancedLines, fitsNiche, finishAudio, titleOverlaySvg,
 } from './lib/doc-format.mjs';
+import { OFF_NICHE_TAG_RE } from './lib/niche-guard.mjs';
 import { bySlug } from './yt-brands/brands.mjs';
 const { recentUploadTitles, findDup } = await import('./lib/dup-gate.mjs');
 const { resolveBrand } = await import('./lib/brand-resolve.mjs');
@@ -575,10 +576,9 @@ if (docDup) {
 // 2026-11-23 UNIQUE EPISODE TAGS:
 // Combine episode-specific keywords from the AI with core brand tags,
 // filtered for off-niche contaminants so each doc ranks for its unique topic.
-const OFF_NICHE_TAGS = /^(cooking|recipe|kimchi|korean|food|roblox|gaming|telugu|malayalam|bhakti|devotional|patalu|minutos|primeros|vlog)$/i;
 const episodeTags = (Array.isArray(script.tags) ? script.tags : [])
   .map(t => String(t || '').trim().toLowerCase())
-  .filter(t => t.length > 2 && !OFF_NICHE_TAGS.test(t));
+  .filter(t => t.length > 2 && !OFF_NICHE_TAG_RE.test(t));
 const docTags = [...episodeTags, ...(b.tags || [])]
   .filter((t, i, a) => a.indexOf(t) === i)
   .slice(0, 15);
