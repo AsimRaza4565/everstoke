@@ -27,6 +27,23 @@ KOKORO_SPEED = float(os.environ.get("YT_KOKORO_SPEED", "1.0"))
 # path (YT_KOKORO_VOICE); the edge fallback never borrows them.
 EDGE_VOICE_DEFAULT = "en-US-BrianMultilingualNeural"
 EDGE_VOICE_RE = re.compile(r"^[a-z]{2}-[A-Z]{2}-\w+")
+HYPHENS_RE = re.compile(r"[\u2010\u2011\u2012\u2212\uFE63\uFF0D]|(?<=\w)\u2013(?=\w)")
+ACRONYMS = {"AI", "IQ", "EQ", "AM", "PM", "USA", "UK", "EU", "TV", "CEO", "FBI", "CIA", "NASA", "VIP", "DNA", "GDP", "ROI", "ADHD", "PTSD", "OK", "ID"}
+
+
+def clean_tts(text):
+    """Replace Unicode hyphens (U+2011) and lowercase non-acronym ALL-CAPS words so Edge-TTS won't spell them out."""
+    s = HYPHENS_RE.sub("-", " ".join(str(text or "").split()))
+    s = re.sub(r"\b(\d+-)([A-Z]{2,})\b", lambda m: m.group(1) + m.group(2).lower(), s)
+
+    def fix_word(m):
+        w = m.group(0)
+        if w in ACRONYMS:
+            return w
+        at_start = m.start() == 0 or s[:m.start()].rstrip().endswith((".", "!", "?"))
+        return (w[0] + w[1:].lower()) if at_start else w.lower()
+
+    return re.sub(r"\b[A-Z]{2,}(?:['’][A-Z]+)?\b", fix_word, s)
 NARRATOR_INSTRUCTIONS = (
     "You are a calm, confident documentary narrator with quiet intensity. "
     "Speak slightly slower than normal with deliberate short pauses between "
@@ -148,7 +165,7 @@ async def _edge(text, mp3_path):
 def main():
     txt_path, mp3_path, words_path = sys.argv[1:4]
     with open(txt_path, encoding="utf-8") as f:
-        text = " ".join(f.read().split())
+        text = clean_tts(f.read())
 
     meta = {"engine": "edge", "audio": mp3_path, "words": []}
     key = os.environ.get("OPENAI_API_KEY", "").strip()

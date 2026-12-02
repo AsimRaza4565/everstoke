@@ -73,7 +73,7 @@ export function wrapTextToLines(text, maxChars) {
 
 const escapeXml = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const titleCase = (s) => String(s || '').toLowerCase().replace(/(?<!['’])\b([a-z])/g, (m, p) => p.toUpperCase());
-const stripPunct = (s) => String(s || '').replace(/[.,!?;:"'’"“”—–-]/g, '').trim();
+const stripPunct = (s) => String(s || '').replace(/[.,!?;:"'’"“”—–\u2010\u2011\u2012\u2212-]/g, '').trim();
 
 // ---------------------------------------------------------------------------
 // Spoken script — written FOR the voice: contractions, short sentences, a
