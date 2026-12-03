@@ -860,16 +860,21 @@ export function buildScriptMeta(page, script, musicLabel = '') {
   const authority = brand.authority || `${brand.niche || 'Daily'} Wisdom`;
   const title = `${titleCase(script.thumbHeadline)} | ${authority}`.replace(/\s+/g, ' ').slice(0, 95);
   const visibleTags = (brand.tags?.length ? brand.tags : [brand.niche || 'shorts']).slice(0, 3).map((t) => '#' + String(t).replace(/\s+/g, '').replace(/[^a-zA-Z0-9]/g, ''));
-  const descCore = [
-    `${titleCase(script.hook)}.`,
+  const musicSuffix = musicLabel ? `\n🎵 ${musicLabel}` : '';
+  const maxCoreLen = Math.max(0, 4900 - musicSuffix.length);
+  const rawCore = [
+    `${titleCase(script.hook)}.`.replace(/([?!])\.+$/, '$1'),
     '',
     ...script.points.map((p, i) => `${i + 1}. ${titleCase(p.title)} — ${p.line}`),
     '',
     String(script.closing || ''),
     `Follow ${brand.followName || brand.label || 'us'} for daily ${brand.kwShort || 'insights'}.`,
     visibleTags.join(' ')
-  ].join('\n').slice(0, 480);
-  const description = musicLabel ? `${descCore}\n🎵 ${musicLabel}`.slice(0, 4900) : descCore;
+  ].join('\n');
+  const descCore = rawCore.length <= maxCoreLen
+    ? rawCore
+    : rawCore.slice(0, maxCoreLen).replace(/\s+\S*$/, '').trim();
+  const description = (descCore + musicSuffix).slice(0, 4900);
   // 2026-11-23 TAG PRIORITY FIX: brand tags FIRST (stoicism, discipline, etc.)
   // so YouTube's initial test pool matches the channel's actual audience.
   // Trend keywords fill the remaining slots (up to 12) but are filtered for

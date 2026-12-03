@@ -99,36 +99,78 @@ async function getThreadsToken() {
 }
 
 // ---------------------------------------------------------------------------
-// Public media hosting — the Threads AND Instagram Graph APIs only accept
-// public media URLs (no multipart upload), both locally and in GitHub Actions.
-// uguu.se needs no API key, serves raw bytes with a proper image content-type
-// (tmpfiles.org "direct" links redirect to an HTML viewer — Meta rejects them),
-// and files live ~3 hours: plenty, since Meta fetches the media when the
-// container is created, before publish.
-// Exported for reuse by run-content-machine.mjs for Instagram posting.
+// Public media hosting — Threads, Pinterest, and Instagram video_url accept
+// public media URLs. Uses multiple temporary/direct hosts so a single host
+// DNS outage (e.g. uguu.se ENOTFOUND) does not drop uploads across platforms.
+// Exported for reuse by ig-crosspost.mjs and pinterest-publisher.mjs.
 // ---------------------------------------------------------------------------
-export async function hostImagePublicly(buffer, mime, filename) {
-  for (let attempt = 0; attempt < 3; attempt++) {
-    try {
-      const form = new FormData();
-      form.append('files[]', new Blob([buffer], { type: mime }), filename);
-      const res = await fetch('https://uguu.se/upload', {
-        method: 'POST',
-        body: form,
-        signal: AbortSignal.timeout(45000)
-      });
-      if (!res.ok) continue;
-      const data = await res.json();
-      const url = data?.files?.[0]?.url;
-      if (!url) continue;
+async function postPublicUpload(fetchFn, url, fields, parseUrl) {
+  const form = new FormData();
+  for (const [k, v] of fields) {
+    if (Array.isArray(v)) form.append(k, v[0], v[1]);
+    else form.append(k, v);
+  }
+  const res = await fetchFn(url, { method: 'POST', body: form, signal: AbortSignal.timeout(45000) });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return parseUrl(res);
+}
 
-      // Verify the link serves the actual bytes with an image/video content-type
-      const check = await fetch(url, { signal: AbortSignal.timeout(20000) });
-      const ctype = check.headers.get('content-type') || '';
-      if (check.ok && (ctype.startsWith('image/') || ctype.startsWith('video/'))) return url;
-    } catch (e) {
-      await sleep(2000);
+const PUBLIC_HOSTS = [
+  {
+    name: 'uguu.se',
+    url: 'https://uguu.se/upload',
+    fields: (blob, filename) => [['files[]', [blob, filename]]],
+    parse: async (res) => (await res.json())?.files?.[0]?.url || null
+  },
+  {
+    name: 'catbox.moe',
+    url: 'https://catbox.moe/user/api.php',
+    fields: (blob, filename) => [['reqtype', 'fileupload'], ['fileToUpload', [blob, filename]]],
+    parse: async (res) => { const t = (await res.text()).trim(); return t.startsWith('http') ? t : null; }
+  },
+  {
+    name: 'x0.at',
+    url: 'https://x0.at/',
+    fields: (blob, filename) => [['file', [blob, filename]]],
+    parse: async (res) => { const t = (await res.text()).trim(); return t.startsWith('http') ? t : null; }
+  }
+];
+
+async function verifyPublicMediaUrl(fetchFn, url) {
+  let check = await fetchFn(url, { method: 'HEAD', signal: AbortSignal.timeout(8000) });
+  if (check.status === 405 || check.status === 501) {
+    check = await fetchFn(url, {
+      headers: { Range: 'bytes=0-0' },
+      signal: AbortSignal.timeout(8000)
+    });
+  }
+  const ctype = (check.headers.get('content-type') || '').toLowerCase();
+  if (!check.ok || (!ctype.startsWith('image/') && !ctype.startsWith('video/'))) {
+    throw new Error(`verify status=${check.status} ctype=${ctype || 'none'}`);
+  }
+  return url;
+}
+
+export async function hostImagePublicly(buffer, mime, filename, {
+  fetchFn = fetch,
+  sleepFn = sleep,
+  hosts = PUBLIC_HOSTS,
+  rounds = 2
+} = {}) {
+  for (let round = 0; round < rounds; round++) {
+    for (const host of hosts) {
+      try {
+        const url = host.upload
+          ? await host.upload(fetchFn, buffer, mime, filename)
+          : await postPublicUpload(fetchFn, host.url, host.fields(new Blob([buffer], { type: mime }), filename), host.parse);
+        if (!url) throw new Error('empty url');
+        return await verifyPublicMediaUrl(fetchFn, url);
+      } catch (e) {
+        const reason = e?.cause?.code || e?.message || 'unknown error';
+        console.warn(`  [host] ${host.name} failed (${reason})`);
+      }
     }
+    if (round + 1 < rounds) await sleepFn(1500);
   }
   return null;
 }

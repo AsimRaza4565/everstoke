@@ -9,6 +9,7 @@ import {
 } from '../lib/niche-guard.mjs';
 import { buildScriptMeta } from '../youtube-engine.mjs';
 import { buildIgCaption, isIgReelEligible, MAX_IG_HOST_BYTES } from '../lib/ig-format.mjs';
+import { hostImagePublicly } from '../threads-publisher.mjs';
 
 test('resolveShortsOffNiche enforces Everstoke guard even when fromRegistry is true', () => {
   const re = resolveShortsOffNiche('everstoke', true);
@@ -112,4 +113,59 @@ test('isIgReelEligible skips landscape documentary episodes and >100 MB files', 
   assert.equal(isIgReelEligible({ filename: '1796001000-s0.json', meta: { slug: 'everstoke' }, fileBytes: MAX_IG_HOST_BYTES + 1 }), false);
   assert.equal(isIgReelEligible({ filename: '1796001000-s0.json', meta: { slug: 'everstoke' }, fileBytes: 29_700_000 }), true);
   assert.equal(isIgReelEligible({ filename: 'clip-123.json', meta: { slug: 'quotequarry' }, fileBytes: 15_000_000 }), true);
+});
+
+test('buildScriptMeta + buildIgCaption keep complete >480-char script closing for Instagram Reels', () => {
+  const meta = buildScriptMeta(
+    { id: 'everstoke', slug: 'everstoke' },
+    {
+      thumbHeadline: 'CONTROL YOUR MIND',
+      hook: 'What happens when you refuse to react?',
+      points: [
+        { title: 'Rule One', line: 'Stop defending your boundaries to people who profit from crossing them every day.' },
+        { title: 'Rule Two', line: 'Reserve your energy for difficult work that compounds silently while others argue.' },
+        { title: 'Rule Three', line: 'Walk away calmly before anger tricks you into saying something permanent.' },
+      ],
+      closing: 'Will you wield calm precision when chaos tests you tonight?',
+    },
+    'Aftermath — Kevin MacLeod',
+  );
+  const caption = buildIgCaption({ slug: 'everstoke', ...meta }, '#motivation #discipline #stoicism #mindset #selfimprovement');
+  assert.ok(caption.includes('Will you wield calm precision when chaos tests you tonight?'));
+  assert.ok(!caption.includes('?.'));
+  assert.ok(caption.includes('Follow @everstoke_a5h for daily discipline.'));
+});
+
+test('hostImagePublicly falls back past ENOTFOUND/blocked hosts and verifies via HEAD or Range', async () => {
+  const calls = [];
+  const mockFetch = async (url, init = {}) => {
+    calls.push(`${init.method || 'GET'} ${url}`);
+    if (url.includes('uguu.se')) throw Object.assign(new Error('fetch failed'), { cause: { code: 'ENOTFOUND' } });
+    if (url.includes('catbox.moe/user/api.php')) return new Response('https://files.catbox.moe/abc123.mp4', { status: 200 });
+    if (url.includes('files.catbox.moe')) throw new Error('connect timeout');
+    if (url === 'https://x0.at/') return new Response('https://x0.at/ok99.mp4\n', { status: 200 });
+    if (url === 'https://x0.at/ok99.mp4' && init.method === 'HEAD') return new Response(null, { status: 405 });
+    if (url === 'https://x0.at/ok99.mp4' && init.headers?.Range) {
+      return new Response('x', { status: 206, headers: { 'content-type': 'video/mp4' } });
+    }
+    return new Response('<html>viewer</html>', { status: 200, headers: { 'content-type': 'text/html' } });
+  };
+
+  const url = await hostImagePublicly(Buffer.from('mp4bytes'), 'video/mp4', 'reel.mp4', {
+    fetchFn: mockFetch,
+    sleepFn: async () => {},
+  });
+  assert.equal(url, 'https://x0.at/ok99.mp4');
+  assert.ok(calls.includes('HEAD https://x0.at/ok99.mp4'));
+  assert.ok(calls.some((c) => c === 'GET https://x0.at/ok99.mp4'));
+
+  const htmlOnly = await hostImagePublicly(Buffer.from('mp4bytes'), 'video/mp4', 'reel.mp4', {
+    fetchFn: async (u, init = {}) => (init.method === 'POST'
+      ? new Response('https://tmpfiles.org/dl/1/reel.mp4', { status: 200 })
+      : new Response('<!doctype html>', { status: 200, headers: { 'content-type': 'text/html' } })),
+    sleepFn: async () => {},
+    hosts: [{ name: 'html-host', upload: async () => 'https://tmpfiles.org/dl/1/reel.mp4' }],
+    rounds: 1,
+  });
+  assert.equal(htmlOnly, null);
 });

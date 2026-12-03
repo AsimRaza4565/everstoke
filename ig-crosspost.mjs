@@ -1,5 +1,5 @@
 // Cross-posts produced Shorts to the mapped Instagram accounts as Reels.
-// Chain: uguu.se public hosting -> IG media container (REELS) -> publish.
+// Chain: public host (uguu/catbox/x0.at) -> IG media container (fallback: resumable upload) -> publish.
 // Usage: node ig-crosspost.mjs                       # scan fb-outbox/
 //        node ig-crosspost.mjs <video.mp4> <slug>    # post one file now
 import fs from 'node:fs';
@@ -51,32 +51,97 @@ function seoCaption(meta) {
   return buildIgCaption(meta, HASHTAGS[meta.slug] || '#motivation #mindset #success');
 }
 
+async function createIgContainer(igId, pageToken, payload) {
+  const res = await fetch(`https://graph.facebook.com/v21.0/${igId}/media?access_token=${encodeURIComponent(pageToken)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json();
+  if (!data.id) {
+    console.log('  ✗ IG container failed:', JSON.stringify(data).slice(0, 140));
+    return null;
+  }
+  return data;
+}
+
+async function waitForIgContainer(pageToken, creationId) {
+  let status = 'IN_PROGRESS';
+  for (let i = 0; i < 60; i++) { // #64: 6 min — longer encodes were dropped for the slot at 3 min
+    await new Promise(r => setTimeout(r, 6000));
+    const stRes = await fetch(`https://graph.facebook.com/v21.0/${creationId}?fields=status_code,status&access_token=${encodeURIComponent(pageToken)}`);
+    const stData = await stRes.json();
+    status = stData.status_code;
+    if (status === 'FINISHED') return true;
+    if (status === 'ERROR') {
+      console.log('  ✗ IG container ERROR:', JSON.stringify(stData.status || stData).slice(0, 160));
+      return false;
+    }
+    console.log(`  [ig] processing... (${status})`);
+  }
+  console.log('  ✗ IG: container not FINISHED —', status);
+  return false;
+}
+
+async function createResumableReelContainer(igId, pageToken, videoBuffer, mediaType, caption) {
+  console.log('  [ig] trying Meta resumable upload fallback...');
+  const init = await createIgContainer(igId, pageToken, {
+    media_type: mediaType,
+    upload_type: 'resumable',
+    caption,
+    share_to_feed: true
+  });
+  if (!init?.id) return null;
+
+  const uploadUrl = init.uri || `https://rupload.facebook.com/ig-api-upload/v21.0/${init.id}`;
+  const upRes = await fetch(uploadUrl, {
+    method: 'POST',
+    headers: {
+      Authorization: `OAuth ${pageToken}`,
+      offset: '0',
+      file_size: String(videoBuffer.length),
+      'Content-Type': 'application/octet-stream'
+    },
+    body: videoBuffer,
+    signal: AbortSignal.timeout(120000)
+  });
+  if (!upRes.ok) {
+    const errTxt = (await upRes.text()).slice(0, 160);
+    console.log(`  ✗ IG resumable upload failed (HTTP ${upRes.status}): ${errTxt}`);
+    return null;
+  }
+  return (await waitForIgContainer(pageToken, init.id)) ? init.id : null;
+}
+
 async function postIgReel(slug, videoBuffer, meta) {
   const pageId = PAGE_MAP[slug];
   const { token: pageToken, igId } = await getPageToken(pageId);
   if (!pageToken || !igId) { console.log(`  ✗ IG: no linked account for ${slug}`); return null; }
 
+  const mediaType = meta.kind === 'episode' ? 'VIDEO' : 'REELS';
+  const caption = seoCaption(meta);
+  let creationId = null;
+
   console.log('  [ig] hosting video publicly...');
   const hosted = await hostImagePublicly(videoBuffer, 'video/mp4', 'reel.mp4');
-  if (!hosted) { console.log('  ✗ IG: hosting failed'); return null; }
-
-  const createRes = await fetch(`https://graph.facebook.com/v21.0/${igId}/media?access_token=${encodeURIComponent(pageToken)}`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ media_type: meta.kind === 'episode' ? 'VIDEO' : 'REELS', video_url: hosted, caption: seoCaption(meta), share_to_feed: true })
-  });
-  const createData = await createRes.json();
-  if (!createData.id) { console.log('  ✗ IG container failed:', JSON.stringify(createData).slice(0, 140)); return null; }
-  const creationId = createData.id;
-
-  let status = 'IN_PROGRESS';
-  for (let i = 0; i < 60; i++) { // #64: 6 min — longer encodes were dropped for the slot at 3 min
-    await new Promise(r => setTimeout(r, 6000));
-    const stRes = await fetch(`https://graph.facebook.com/v21.0/${creationId}?fields=status_code&access_token=${encodeURIComponent(pageToken)}`);
-    status = (await stRes.json()).status_code;
-    if (status === 'FINISHED' || status === 'ERROR') break;
-    console.log(`  [ig] processing... (${status})`);
+  if (hosted) {
+    const created = await createIgContainer(igId, pageToken, {
+      media_type: mediaType,
+      video_url: hosted,
+      caption,
+      share_to_feed: true
+    });
+    if (created?.id && await waitForIgContainer(pageToken, created.id)) {
+      creationId = created.id;
+    }
+  } else {
+    console.log('  ✗ IG: public hosting unavailable');
   }
-  if (status !== 'FINISHED') { console.log('  ✗ IG: container not FINISHED —', status); return null; }
+
+  if (!creationId) {
+    creationId = await createResumableReelContainer(igId, pageToken, videoBuffer, mediaType, caption);
+  }
+  if (!creationId) return null;
 
   const pubRes = await fetch(`https://graph.facebook.com/v21.0/${igId}/media_publish?creation_id=${creationId}&access_token=${encodeURIComponent(pageToken)}`, { method: 'POST' });
   let pubData = await pubRes.json();

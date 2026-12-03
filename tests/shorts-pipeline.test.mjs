@@ -128,3 +128,33 @@ test('isMoodCleanHit rejects food/cooking/cartoon tags and everstoke exposes moo
   assert.equal(meta.tags.includes('stickman'), false, 'filters off-niche stickman tag');
   assert.ok(meta.tags.includes('stoicism'), 'preserves core brand stoicism tag');
 });
+
+test('buildScriptMeta preserves full >480 char descriptions without mid-word cutoff or ?. punctuation', () => {
+  const longScript = {
+    thumbHeadline: 'SILENCE IS POWER',
+    hook: 'Will you master your reaction before tomorrow?',
+    points: [
+      { title: 'Guard Attention', line: 'Every wasted argument leaks focus you needed for your craft.' },
+      { title: 'Delay Reply', line: 'Pause for ten deliberate breaths before answering any insult.' },
+      { title: 'Own Outcomes', line: 'Blame hands your steering wheel to the people who hurt you.' },
+      { title: 'Build Armor', line: 'Keep private standards higher than public applause demands.' }
+    ],
+    closing: 'Choose deliberate calm when the room demands panic today.'
+  };
+  const meta = buildScriptMeta({ id: 'everstoke', slug: 'everstoke' }, longScript, 'Track — Artist');
+  assert.ok(meta.description.length > 480, 'should not clip realistic Shorts descriptions at 480 chars');
+  assert.ok(meta.description.includes('Tomorrow?'), 'retains question mark without trailing period');
+  assert.ok(!meta.description.includes('?.'), 'must not append period after question mark');
+  assert.ok(meta.description.includes(longScript.closing), 'keeps complete closing sentence');
+  assert.ok(meta.description.includes('#motivation #discipline #stoicism'), 'keeps full visible hashtags');
+  assert.ok(meta.description.includes('🎵 Track — Artist'), 'keeps full music attribution');
+
+  const hugeScript = {
+    ...longScript,
+    closing: Array.from({ length: 700 }, (_, i) => `word${i}`).join(' ')
+  };
+  const capped = buildScriptMeta({ id: 'everstoke', slug: 'everstoke' }, hugeScript, 'Track — Artist');
+  assert.ok(capped.description.length <= 4900, 'respects YouTube 4900-char safe cap');
+  const beforeMusic = capped.description.split('\n🎵 ')[0];
+  assert.match(beforeMusic, /word\d+$/, 'oversized descriptions clip on whole word boundaries');
+});
