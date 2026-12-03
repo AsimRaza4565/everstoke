@@ -152,8 +152,19 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: node channel-pipeline.mjs "$SLUG" ${{ inputs.topup && format('--topup={0}', inputs.topup) || '' }} ${{ inputs.no_upload == 'true' && '--no-upload' || '' }}
 
-      - name: 🧹 Drop landscape episodes before caching IG reels
-        run: rm -f "fb-outbox/${SLUG}/ep-"* 2>/dev/null || true
+      - name: ♻️ Merge prior unposted IG reels before saving queue
+        if: ${{ hashFiles(format('fb-outbox/{0}/*.json*', matrix.slug.slug)) != '' }}
+        uses: actions/cache/restore@v4
+        with:
+          path: fb-outbox/${{ matrix.slug.slug }}
+          key: ig-outbox-restore-${{ matrix.slug.slug }}-${{ github.run_id }}
+          restore-keys: |
+            ig-outbox-${{ matrix.slug.slug }}-
+            ig-outbox-${{ matrix.slug.slug }}-sweep-
+
+      - name: 🧹 Prune episodes and already-posted IG reels
+        if: ${{ hashFiles(format('fb-outbox/{0}/*', matrix.slug.slug)) != '' }}
+        run: node ig-crosspost.mjs --prune
 
       - name: 📦 Keep reels for IG slot poster
         if: ${{ hashFiles(format('fb-outbox/{0}/*.json*', matrix.slug.slug)) != '' }}

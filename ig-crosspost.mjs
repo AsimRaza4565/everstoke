@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { hostImagePublicly } from './threads-publisher.mjs';
-import { buildIgCaption, isIgReelEligible } from './lib/ig-format.mjs';
+import { buildIgCaption, isIgReelEligible, selectNextIgSlot } from './lib/ig-format.mjs';
 
 import { loadEnv } from './lib/env.mjs';
 loadEnv();
@@ -176,34 +176,71 @@ const SLOT_STATE_FILE = 'yt-mcp/ig-state.json';
 const loadSlotState = () => { try { return JSON.parse(fs.readFileSync(SLOT_STATE_FILE, 'utf8')); } catch { return {}; } };
 const saveSlotState = (s) => { fs.mkdirSync(path.dirname(SLOT_STATE_FILE), { recursive: true }); fs.writeFileSync(SLOT_STATE_FILE, JSON.stringify(s, null, 2)); };
 
+function pruneOutboxQueue(outboxRoot = 'fb-outbox', state = loadSlotState()) {
+  if (!fs.existsSync(outboxRoot)) return;
+  for (const dir of fs.readdirSync(outboxRoot)) {
+    const d = path.join(outboxRoot, dir);
+    if (!fs.statSync(d).isDirectory()) continue;
+    const posted = new Set(state[dir]?.posted || []);
+    const activeVideos = new Set();
+    const files = fs.readdirSync(d);
+
+    for (const f of files) {
+      if ((!f.endsWith('.json') && !f.endsWith('.fb-done')) || f.endsWith('.done')) continue;
+      const full = path.join(d, f);
+      let meta = null;
+      try { meta = JSON.parse(fs.readFileSync(full, 'utf8')); } catch { }
+      const stampKey = f.replace(/\.json.*$/, '');
+      const drop = posted.has(stampKey) || (meta && !isIgReelEligible({ filename: f, meta }));
+      if (drop) {
+        try { fs.unlinkSync(full); } catch { }
+      } else if (meta?.videoFile) {
+        activeVideos.add(path.resolve(meta.videoFile));
+      }
+    }
+
+    for (const f of fs.readdirSync(d)) {
+      const full = path.join(d, f);
+      if (f.endsWith('.done') || f.startsWith('ep-')) {
+        try { fs.unlinkSync(full); } catch { }
+      } else if (f.endsWith('.mp4') && !activeVideos.has(path.resolve(full))) {
+        try { fs.unlinkSync(full); } catch { }
+      }
+    }
+  }
+}
+
+if (process.argv.includes('--prune')) {
+  pruneOutboxQueue();
+  console.log('[ig] pruned posted/ineligible outbox entries');
+  process.exit(0);
+}
+
 if (process.argv.includes('--one')) {
   const st = loadSlotState();
+  const forceSlot = process.argv.includes('--force');
   for (const dir of fs.existsSync('fb-outbox') ? fs.readdirSync('fb-outbox') : []) {
     const d = path.join('fb-outbox', dir);
     if (!fs.statSync(d).isDirectory()) continue;
     const posted = new Set(st[dir]?.posted || []);
-    const pending = fs.readdirSync(d)
+    const entries = fs.readdirSync(d)
       .filter(f => (f.endsWith('.json') || f.endsWith('.fb-done')) && !f.endsWith('.done'))
-      .filter(f => !posted.has(f.replace(/\.json.*$/, '')))
-      .sort(); // stamps are Date.now() based → oldest first
-    let metaFile = null, stampKey = null, meta = null, videoPath = null;
-    for (const candidate of pending) {
-      const mf = path.join(d, candidate);
-      const m = JSON.parse(fs.readFileSync(mf, 'utf8'));
-      const vp = path.resolve(m.videoFile);
-      const bytes = fs.existsSync(vp) ? fs.statSync(vp).size : 0;
-      if (!isIgReelEligible({ filename: candidate, meta: m, fileBytes: bytes })) {
-        console.log(`[ig] ${dir}: skipped non-reel/oversized (${candidate})`);
-        continue;
-      }
-      if (!fs.existsSync(vp)) { console.log(`[ig] ${dir}: missing video for ${candidate} — skipped`); continue; }
-      metaFile = mf;
-      stampKey = candidate.replace(/\.json.*$/, '');
-      meta = m;
-      videoPath = vp;
-      break;
-    }
-    if (!metaFile) { console.log(`[ig] ${dir}: nothing pending for this slot`); continue; }
+      .map(f => {
+        const mf = path.join(d, f);
+        const m = JSON.parse(fs.readFileSync(mf, 'utf8'));
+        const vp = path.resolve(m.videoFile);
+        const videoExists = fs.existsSync(vp);
+        const fileBytes = videoExists ? fs.statSync(vp).size : 0;
+        return { filename: f, metaFile: mf, meta: m, videoPath: vp, videoExists, fileBytes };
+      });
+
+    const { chosen, skippedIneligible, missingVideo, deferred } = selectNextIgSlot(entries, posted, { force: forceSlot });
+    for (const f of skippedIneligible) console.log(`[ig] ${dir}: skipped non-reel/oversized (${f})`);
+    for (const f of missingVideo) console.log(`[ig] ${dir}: missing video for ${f} — skipped`);
+    for (const item of deferred) console.log(`[ig] ${dir}: deferred early reel (${item.filename}, scheduled ${item.publishAt})`);
+
+    if (!chosen) { console.log(`[ig] ${dir}: nothing pending for this slot`); continue; }
+    const { metaFile, stampKey, meta, videoPath } = chosen;
     let id = null;
     // #62 idempotency: a lost media_publish response or a crash between post
     // and mark must not double-publish — recent IG media captions are checked

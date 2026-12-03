@@ -91,6 +91,20 @@ jobs:
             node sweeper.mjs
           fi
 
+      - name: ♻️ Merge prior unposted IG reels (everstoke)
+        if: ${{ hashFiles('fb-outbox/everstoke/*.json*') != '' }}
+        uses: actions/cache/restore@v4
+        with:
+          path: fb-outbox/everstoke
+          key: ig-outbox-restore-everstoke-${{ github.run_id }}
+          restore-keys: |
+            ig-outbox-everstoke-
+            ig-outbox-everstoke-sweep-
+
+      - name: 🧹 Prune episodes and already-posted IG reels
+        if: ${{ hashFiles('fb-outbox/*/*') != '' }}
+        run: node ig-crosspost.mjs --prune
+
       - name: 📦 Keep healed reels for IG slot poster (everstoke)
         if: ${{ hashFiles('fb-outbox/everstoke/*.json*') != '' }}
         uses: actions/cache/save@v4

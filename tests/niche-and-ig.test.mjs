@@ -8,7 +8,13 @@ import {
   OFF_NICHE_TAG_RE,
 } from '../lib/niche-guard.mjs';
 import { buildScriptMeta } from '../youtube-engine.mjs';
-import { buildIgCaption, isIgReelEligible, MAX_IG_HOST_BYTES } from '../lib/ig-format.mjs';
+import {
+  buildIgCaption,
+  isIgReelEligible,
+  isReadyForIgSlot,
+  selectNextIgSlot,
+  MAX_IG_HOST_BYTES,
+} from '../lib/ig-format.mjs';
 import { hostImagePublicly } from '../threads-publisher.mjs';
 
 test('resolveShortsOffNiche enforces Everstoke guard even when fromRegistry is true', () => {
@@ -168,4 +174,47 @@ test('hostImagePublicly falls back past ENOTFOUND/blocked hosts and verifies via
     rounds: 1,
   });
   assert.equal(htmlOnly, null);
+});
+
+test('isReadyForIgSlot and selectNextIgSlot defer future YT Shorts and pick oldest due reel', () => {
+  const manualRunAt = Date.parse('2026-12-03T06:21:00Z'); // 11:21 AM PKT
+  const slotRunAt = Date.parse('2026-12-03T22:20:00Z'); // 3:20 AM next-day PKT (15m before YT publishAt)
+
+  const todayMissed = {
+    filename: '1796190000000-s0.json',
+    meta: { slug: 'everstoke', publishAt: '2026-12-02T22:35:00Z', title: 'Today Missed' },
+    fileBytes: 12_000_000,
+    videoExists: true,
+  };
+  const tomorrowScheduled = {
+    filename: '1796260272639-s0.json',
+    meta: { slug: 'everstoke', publishAt: '2026-12-03T22:35:00Z', title: 'Tomorrow Scheduled' },
+    fileBytes: 27_000_000,
+    videoExists: true,
+  };
+
+  assert.equal(isReadyForIgSlot(todayMissed.meta, manualRunAt), true);
+  assert.equal(isReadyForIgSlot(tomorrowScheduled.meta, manualRunAt), false);
+  assert.equal(isReadyForIgSlot(tomorrowScheduled.meta, slotRunAt), true);
+  assert.equal(isReadyForIgSlot({ title: 'No publishAt' }, manualRunAt), true);
+
+  // When both missed today and tomorrow's scheduled reel exist, daytime run picks today and defers tomorrow
+  const res1 = selectNextIgSlot([tomorrowScheduled, todayMissed], new Set(), { nowMs: manualRunAt });
+  assert.equal(res1.chosen?.filename, '1796190000000-s0.json');
+  assert.equal(res1.deferred.length, 1);
+  assert.equal(res1.deferred[0].filename, '1796260272639-s0.json');
+
+  // When only tomorrow's video exists during daytime, nothing leaks early
+  const res2 = selectNextIgSlot([tomorrowScheduled], new Set(), { nowMs: manualRunAt });
+  assert.equal(res2.chosen, null);
+  assert.equal(res2.deferred.length, 1);
+
+  // At the scheduled 22:20 UTC (3:20 AM PKT) slot, tomorrow's video is within 2h and posts cleanly
+  const res3 = selectNextIgSlot([tomorrowScheduled], new Set(), { nowMs: slotRunAt });
+  assert.equal(res3.chosen?.filename, '1796260272639-s0.json');
+  assert.equal(res3.deferred.length, 0);
+
+  // Explicit --force overrides early deferral when needed
+  const res4 = selectNextIgSlot([tomorrowScheduled], new Set(), { nowMs: manualRunAt, force: true });
+  assert.equal(res4.chosen?.filename, '1796260272639-s0.json');
 });
