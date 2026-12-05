@@ -108,7 +108,7 @@ async function textCard(lines) {
 async function introCard(weekLabel) {
   return textCard([
     `<text text-anchor="middle" x="960" y="420" font-family="'Anton', 'Impact', 'Arial Black', sans-serif" font-size="120" fill="#FFFFFF">${escapeXml(weekLabel)}</text>`,
-    `<text text-anchor="middle" x="960" y="520" font-family="'Oswald', 'Arial Narrow', sans-serif" font-weight="500" font-size="44" letter-spacing="6" fill="${ACCENT}">THE WEEK'S BEST QUOTES • QUOTE QUARRY</text>`
+    `<text text-anchor="middle" x="960" y="520" font-family="'Oswald', 'Arial Narrow', sans-serif" font-weight="500" font-size="44" letter-spacing="6" fill="${ACCENT}">THE WEEK'S BEST QUOTES • EVERSTOKE</text>`
   ]);
 }
 
@@ -132,7 +132,7 @@ async function quoteCard(postData) {
 async function outroCard() {
   return textCard([
     `<text text-anchor="middle" x="960" y="450" font-family="'Anton', 'Impact', 'Arial Black', sans-serif" font-size="110" fill="#FFFFFF">SUBSCRIBE FOR DAILY QUOTES</text>`,
-    `<text text-anchor="middle" x="960" y="560" font-family="'Oswald', 'Arial Narrow', sans-serif" font-weight="500" font-size="46" letter-spacing="5" fill="${ACCENT}">@quotequarry302 • NEW SHORTS EVERY DAY</text>`
+    `<text text-anchor="middle" x="960" y="560" font-family="'Oswald', 'Arial Narrow', sans-serif" font-weight="500" font-size="46" letter-spacing="5" fill="${ACCENT}">@everstoke-a5h • NEW SHORTS EVERY DAY</text>`
   ]);
 }
 
@@ -296,7 +296,7 @@ const description = [
   '⏱ CHAPTERS:',
   ...chapters.map((c) => `${c.t} ${c.title}`),
   '',
-  'Subscribe to Quote Quarry for daily motivational Shorts.',
+  'Subscribe to Everstoke for daily motivational Shorts.',
   `#${'motivation'} #mindset #quotes`,
   music ? `🎵 ${music.title} — ${music.credit}` : ''
 ].filter(Boolean).join('\n').slice(0, 4900);

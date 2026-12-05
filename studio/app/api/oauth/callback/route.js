@@ -13,7 +13,7 @@ import { readRegistry, upsertChannel, writeTokenSecret, writeLocalTokenFile, has
 
 export const dynamic = 'force-dynamic';
 
-const LIVE_SLUGS = ['quotequarry', 'investors-compass', 'money-rulebook', 'debt-free-doctrine'];
+const LIVE_SLUGS = []; // registry slugs are added to the taken set below
 
 function fail(req, msg) {
   const origin = new URL(req.url).origin;

@@ -3,7 +3,14 @@
 // Creates a health report and GitHub issue if problems found.
 import fs from 'node:fs';
 import { google } from 'googleapis';
-import { LEGACY_SLUGS as SLUGS } from './lib/registry.mjs';
+// 12-05: checks the owner's live channels (registry entries that are active
+// with their token secret saved) — it used to check the previous owner's 4.
+const SLUGS = (() => {
+  try {
+    const reg = JSON.parse(fs.readFileSync('yt-mcp/studio-channels.json', 'utf8'));
+    return (reg.channels || []).filter((c) => c.active !== false && c.tokenSecretSaved).map((c) => c.slug);
+  } catch { return []; }
+})();
 import { asciiHeaderValue } from './lib/ntfy-alert.mjs';
 import { loadEnv } from './lib/env.mjs';
 

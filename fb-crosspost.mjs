@@ -22,10 +22,8 @@ const FB_PAGE_TOKEN = process.env.FB_PAGE_TOKEN || '';
 // (was duplicated 3× with drift; see issue #38)
 const PAGE_MAP = new Proxy({}, { get: (_t, slug) => registryFbPageId(String(slug)) });
 const HASHTAGS = {
-  'quotequarry': '#Stoicism #DailyWisdom #Mindset',
-  'investors-compass': '#InvestingPsychology #StockMarket #WealthBuilding',
-  'money-rulebook': '#MoneyRules #PersonalFinance #FinancialFreedom',
-  'debt-free-doctrine': '#DebtFree #FinancialFreedom #MoneyTips'
+  'everstoke': '#Motivation #Discipline #Stoicism',
+  'ankahi-tareekh': '#Tareekh #History #Urdu'
 };
 
 function graphPostForm(pageId, fields, fileBuf) {

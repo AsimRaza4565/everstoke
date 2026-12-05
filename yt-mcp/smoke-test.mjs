@@ -4,7 +4,7 @@
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 
-const tokenPath = path.resolve(process.argv[2] || 'channels/quotequarry/token.json');
+const tokenPath = path.resolve(process.argv[2] || 'channels/everstoke/token.json');
 const credPath = path.resolve(import.meta.dirname, 'client_secret.json');
 
 const YUTU_EXE = 'C:\\Users\\Revnix\\AppData\\Roaming\\npm\\node_modules\\@eat-pray-ai\\yutu\\node_modules\\@eat-pray-ai\\yutu-win32-x64\\bin\\yutu.exe';

@@ -33,7 +33,13 @@ const OFF_NICHE = new Set([
   'quibi', 'billion', 'airlines', 'kingfisher', 'nokia', 'upsc',
 ]);
 
-export async function researchTrend(slug, auth, seeds, cacheDays = 1) {
+// 12-05: opts lets a channel research its own market (the Urdu channel:
+// regionCode PK, relevanceLanguage ur, its own query suffixes). Defaults keep
+// the original US/English behavior for every other caller.
+export async function researchTrend(slug, auth, seeds, cacheDays = 1, opts = {}) {
+  const regionCode = opts.regionCode || 'US';
+  const relevanceLanguage = opts.relevanceLanguage || 'en';
+  const suffixes = Array.isArray(opts.suffixes) && opts.suffixes.length ? opts.suffixes : ['', ' explained', ' rules', ' habits'];
   const file = `yt-mcp/trends-${slug}.json`;
   try {
     const c = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -54,10 +60,7 @@ export async function researchTrend(slug, auth, seeds, cacheDays = 1) {
 
   for (let i = 0; i < rawSubNiches.length; i++) {
     const sn = rawSubNiches[(startIdx + i) % rawSubNiches.length];
-    queries.push(sn);
-    queries.push(`${sn} explained`);
-    queries.push(`${sn} rules`);
-    queries.push(`${sn} habits`);
+    for (const sfx of suffixes) queries.push(`${sn}${sfx}`);
   }
 
   let ids = null;
@@ -67,7 +70,7 @@ export async function researchTrend(slug, auth, seeds, cacheDays = 1) {
     try {
       const search = await yt.search.list({
         part: 'snippet', q, order: 'viewCount', publishedAfter: after,
-        maxResults: 10, type: 'video', regionCode: 'US', relevanceLanguage: 'en'
+        maxResults: 10, type: 'video', regionCode, relevanceLanguage
       });
       const found = search.data.items.map(i => i.id.videoId).filter(Boolean);
       if (found.length >= 3) { ids = found; usedQuery = q; break; }

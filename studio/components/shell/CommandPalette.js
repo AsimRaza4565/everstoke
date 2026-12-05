@@ -36,10 +36,8 @@ const PAGE_ICONS = {
 };
 
 const RUN_ACTIONS = [
-  { id: 'run-qq', label: 'Run QQ Shorts now', action: 'yt-daily', slug: 'quotequarry' },
-  { id: 'run-ic', label: 'Run IC Shorts now', action: 'yt-daily', slug: 'investors-compass' },
-  { id: 'run-mr', label: 'Run MR Shorts now', action: 'yt-daily', slug: 'money-rulebook' },
-  { id: 'run-dfd', label: 'Run DFD Shorts now', action: 'yt-daily', slug: 'debt-free-doctrine' },
+  { id: 'run-es', label: 'Run Everstoke Shorts now', action: 'yt-daily', slug: 'everstoke' },
+  { id: 'run-at', label: 'Run Ankahi Tareekh Shorts now', action: 'yt-daily', slug: 'ankahi-tareekh' },
   { id: 'run-fb', label: 'Run FB reels cross-post', action: 'fb-crosspost' },
   { id: 'run-ig', label: 'Run IG reels cross-post', action: 'ig-crosspost' },
   { id: 'run-posters', label: 'Run FB brand posters', action: 'fb-images' },

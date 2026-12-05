@@ -2,8 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { resolveBrand, registryToKit } from '../lib/brand-resolve.mjs';
 
-test('resolveBrand resolves all 4 primary channels with required keys', async () => {
-  const primarySlugs = ['quotequarry', 'investors-compass', 'money-rulebook', 'debt-free-doctrine'];
+test('resolveBrand resolves the owner channels with required keys', async () => {
+  const primarySlugs = ['everstoke', 'ankahi-tareekh'];
 
   for (const slug of primarySlugs) {
     const brand = await resolveBrand(slug);
@@ -42,21 +42,17 @@ test('registryToKit produces a valid engine-compatible brand kit', () => {
 
 test('resolveBrand returns null for unknown slug (no silent substitution — issue #72)', async () => {
   const fallback = await resolveBrand('non-existent-channel-12345');
-  assert.equal(fallback, undefined, 'unknown slugs must NOT silently resolve to quotequarry');
+  assert.equal(fallback, undefined, 'unknown slugs must NOT silently resolve to a real channel');
 });
 
-test('#101 IC authority: registry niche fabricates the authority now that the mirror carries real kit data', async () => {
+test('#101 registry kit authority wins the legacy merge (everstoke)', async () => {
   // DEPENDENCY: reads the live mirror yt-mcp/studio-channels.json (resolveBrand
-  // has no fixture seam). d72c495 (E2E prep) gave investors-compass a real
-  // niche + kit.niches, so the row is no longer the connect-first skeleton the
-  // original assertion assumed: registryToKit now legitimately fabricates
-  // "<niche> Wisdom" and the merge (registry wins) makes it the authority —
-  // replacing the legacy kit's 'Market Wisdom'. The skeleton fall-through half
-  // of the original #101 intent is covered by the pure-fixture test below
-  // (registryToKit fabricates authority only from a real niche/theme) —
-  // immune to future real-data backfills.
-  const ic = await resolveBrand('investors-compass');
-  assert.equal(ic.authority, 'Investing psychology & market wisdom Wisdom', `mirror niche must fabricate the authority, got "${ic.authority}"`);
+  // has no fixture seam). Everstoke has both a legacy kit and a registry row;
+  // the registry kit's explicit authority must win the merge. (The original
+  // #101 case used a previous-owner channel, removed 12-05; the skeleton
+  // fall-through half is covered by the pure-fixture test below.)
+  const es = await resolveBrand('everstoke');
+  assert.equal(es.authority, 'Discipline & Stoicism', `registry authority must win, got "${es.authority}"`);
 });
 
 test('#101 registryToKit fabricates authority only from a real niche/theme', () => {

@@ -19,11 +19,13 @@ const SANS = "Inter, Arial, sans-serif";
 const SERIF = "'Playfair Display', Georgia, serif";
 const IMG = (name: string) => staticFile(`tl/${name}.jpg`);
 
+// 12-05: four colour skins (keys kept); all branded Everstoke since the
+// previous owner's channels were removed.
 const CH = {
-  ic: { accent: "#E8C15A", bg: "#0B1128", brand: "INVESTOR'S COMPASS" },
-  mr: { accent: "#C1272D", bg: "#12080A", brand: "MONEY RULEBOOK" },
-  dfd: { accent: "#4ADE80", bg: "#07120C", brand: "DEBT-FREE DOCTRINE" },
-  qq: { accent: "#F5E31C", bg: "#0A0A0A", brand: "QUOTE QUARRY" },
+  ic: { accent: "#E8C15A", bg: "#0B1128", brand: "EVERSTOKE" },
+  mr: { accent: "#C1272D", bg: "#12080A", brand: "EVERSTOKE" },
+  dfd: { accent: "#4ADE80", bg: "#07120C", brand: "EVERSTOKE" },
+  qq: { accent: "#F5E31C", bg: "#0A0A0A", brand: "EVERSTOKE" },
 };
 
 const Badge: React.FC<{ v: string }> = ({ v }) => (

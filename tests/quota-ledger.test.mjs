@@ -15,10 +15,10 @@ test('ptDate converts UTC instants to America/Los_Angeles calendar dates', () =>
 
 test('evaluate sums only counters matching today\'s PT date across channels', () => {
   const states = {
-    'quotequarry': { uploadsToday: { date: '2026-10-20', count: 2 } },
-    'investors-compass': { uploadsToday: { date: '2026-10-20', count: 1 } },
-    'money-rulebook': { uploadsToday: { date: '2026-10-19', count: 9 } }, // stale day ignored
-    'debt-free-doctrine': {}, // no counter yet
+    'chan-a': { uploadsToday: { date: '2026-10-20', count: 2 } },
+    'chan-b': { uploadsToday: { date: '2026-10-20', count: 1 } },
+    'chan-c': { uploadsToday: { date: '2026-10-19', count: 9 } }, // stale day ignored
+    'chan-d': {}, // no counter yet
   };
   const r = evaluate(states, { now: new Date('2026-10-20T18:00:00Z') });
   assert.equal(r.uploadsToday, 3);

@@ -33,7 +33,7 @@ const REGISTRY_META_FIXTURE = { 'finance-explainer': META_V120 };
 // Channel registry entry (yt-mcp/studio-channels.json entry shape — the same
 // shape the Studio assign route validated against at save time).
 const CHANNEL_ENTRY = {
-  slug: 'money-rulebook',
+  slug: 'test-channel',
   niche: 'personal finance',
   kit: { niches: ['personal finance'], longSlot: null },
 };
@@ -43,7 +43,7 @@ const CHANNEL_ENTRY = {
 const CAPS = { 'script-gen': true, 'tts': true };
 
 const ASSIGNMENT_ROW = {
-  channel_id: 'money-rulebook',
+  channel_id: 'test-channel',
   family_id: 'finance-explainer',
   pinned_major: 1,
   pinned_version: '1.1.0',
@@ -63,7 +63,7 @@ function stubDb(rows, opts = {}) {
 }
 
 const run = (db, over = {}) => runPreflight({
-  channelId: 'money-rulebook',
+  channelId: 'test-channel',
   registryDb: db,
   catalog: CATALOG,
   meta: REGISTRY_META_FIXTURE,
@@ -79,7 +79,7 @@ test('preflight: no active assignment -> legacy mode with null verdict', async (
   const db = stubDb([]);
   const pre = await run(db);
   assert.deepEqual(pre, { mode: 'legacy', verdict: null });
-  assert.deepEqual(db.calls, ['money-rulebook'], 'looks up by the passed channelId');
+  assert.deepEqual(db.calls, ['test-channel'], 'looks up by the passed channelId');
 });
 
 // ---------------------------------------------------------------------------
@@ -114,7 +114,7 @@ test('preflight: renderer mirrored like the assign route -> not renderer_unavail
 test('preflight: assigned + blocked -> ok:false verdict carrying reason codes', async () => {
   const pre = await run(stubDb([ASSIGNMENT_ROW]), {
     capabilityMap: { 'script-gen': true }, // tts missing
-    channelEntry: { slug: 'money-rulebook', niche: 'history', kit: { niches: ['history'] } },
+    channelEntry: { slug: 'test-channel', niche: 'history', kit: { niches: ['history'] } },
   });
   assert.equal(pre.mode, 'enforce');
   assert.equal(pre.verdict.ok, false);
@@ -154,7 +154,7 @@ test('preflight: DB error -> legacy + warning, never a throw', async () => {
 test('preflight: missing channelId / registryDb still throw (caller bug, not infra)', () => {
   const base = { catalog: CATALOG, meta: REGISTRY_META_FIXTURE, channelEntry: CHANNEL_ENTRY, capabilityMap: CAPS };
   assert.rejects(() => runPreflight({ ...base, channelId: '', registryDb: stubDb([]) }), /channelId/);
-  assert.rejects(() => runPreflight({ ...base, channelId: 'money-rulebook', registryDb: null }), /registryDb/);
+  assert.rejects(() => runPreflight({ ...base, channelId: 'test-channel', registryDb: null }), /registryDb/);
 });
 
 // ---------------------------------------------------------------------------

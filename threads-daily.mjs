@@ -1,6 +1,6 @@
 // Threads daily (09-20): Threads posting died silently on Sep 15 when the old
 // content-machine workflow was deleted and nobody called threads-publisher
-// anymore. This posts ONE Quote Quarry reel per day to Threads (@quotequarry8)
+// anymore. This posts ONE Everstoke reel per day to Threads
 // from the FB/IG outbox. Runs inside ig-slot-poster (3x/day schedule; the
 // date-guard makes it post once per day, first slot after content exists).
 import fs from 'node:fs';
@@ -22,10 +22,10 @@ if (tstate.lastPostDate === today && !DRY) {
   process.exit(0);
 }
 
-const dir = 'fb-outbox/quotequarry';
+const dir = 'fb-outbox/everstoke';
 const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => f.endsWith('.mp4')).sort() : [];
 if (!files.length) {
-  console.log('[threads] no Quote Quarry reel in the outbox — skip');
+  console.log('[threads] no Everstoke reel in the outbox — skip');
   process.exit(0);
 }
 // newest reel wins; skip files already posted in earlier days if any remain

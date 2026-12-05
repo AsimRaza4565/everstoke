@@ -208,7 +208,12 @@ export async function getTopicClip(page, postData, minDur = 12, excludeIds = [],
   // documentary mode: the topical query comes with key words that a relevant
   // result must carry (see documentaryClipQuery)
   let keyTags = [];
-  if (!opts.preferBrandQuery) {
+  // 12-05 (Urdu Shorts): a caller that already has a story-specific English
+  // query (opts.query) searches it first, as-is; the moody-scenery rewrite
+  // below turned "ancient road" into "misty mountain peak". Absent = unchanged.
+  if (typeof opts.query === 'string' && /^[\w\s-]{3,40}$/.test(opts.query.trim())) {
+    queries.push(opts.query.trim());
+  } else if (!opts.preferBrandQuery) {
     if (doc) {
       const topical = await documentaryClipQuery(postData);
       if (topical) { queries.push(topical.q); keyTags = topical.keyTags; }

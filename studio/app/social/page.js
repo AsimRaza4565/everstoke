@@ -130,7 +130,7 @@ export default function Social() {
                   </div>
                   <div className="inset-tile p-3">
                     <p className="overline mb-1">Branding</p>
-                    <p className="text-[12px] text-muted">“Quote Quarry” naming pending in the app</p>
+                    <p className="text-[12px] text-muted">Channel naming pending in the app</p>
                   </div>
                 </div>
               </div>
@@ -143,8 +143,8 @@ export default function Social() {
                     <AtSign size={20} />
                   </span>
                   <div className="min-w-0">
-                    <p className="text-[13.5px] font-bold text-ink">@quotequarry8</p>
-                    <p className="text-[11.5px] text-faint">1 QQ reel per day · restored Sep 20</p>
+                    <p className="text-[13.5px] font-bold text-ink">Not connected</p>
+                    <p className="text-[11.5px] text-faint">1 Everstoke reel per day (when connected)</p>
                   </div>
                   <Chip tone="warn" dot>token expiring</Chip>
                 </div>

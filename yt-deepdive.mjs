@@ -583,10 +583,13 @@ const docTags = [...episodeTags, ...(b.tags || [])]
   .filter((t, i, a) => a.indexOf(t) === i)
   .slice(0, 15);
 
+// 12-05: titleSuffix:false kits skip the fixed " | authority" ending (templated
+// endings on every title are a mass-produced signal to YouTube's reviewers).
+const docTitle = (b.titleSuffix === false ? String(script.title) : `${script.title} | ${b.authority}`).slice(0, 95);
 const res = await yt.videos.insert({
   part: ['snippet', 'status'],
   requestBody: {
-    snippet: { title: `${script.title} | ${b.authority}`.slice(0, 95), description, tags: docTags, categoryId: '27', defaultLanguage: 'en', defaultAudioLanguage: 'en' },
+    snippet: { title: docTitle, description, tags: docTags, categoryId: '27', defaultLanguage: 'en', defaultAudioLanguage: 'en' },
     status: { privacyStatus: 'private', publishAt, selfDeclaredMadeForKids: false }
   },
   media: { body: Readable.from(fs.readFileSync(final)) }
@@ -608,7 +611,7 @@ if (longSeed) {
   st[slug].usedLongSeeds = [...(st[slug].usedLongSeeds || []), longSeed.title].slice(-40);
   st[slug].todayTopic = { at: today(), topic: longSeed.title };
 }
-st[slug].deepdiveVideo = { videoId: res.data.id, publishAt, title: `${script.title} | ${b.authority}`, comment: commentText };
+st[slug].deepdiveVideo = { videoId: res.data.id, publishAt, title: docTitle, comment: commentText };
 // #99 shared-pool ledger: count this successful upload against the daily budget
 st[slug].uploadsToday = nextCounter(st[slug].uploadsToday);
 saveChannelState(slug, st[slug]);
@@ -618,7 +621,7 @@ saveChannelState(slug, st[slug]);
 fs.mkdirSync(`fb-outbox/${slug}`, { recursive: true });
 const stamp = `ep-${Date.now()}`;
 fs.copyFileSync(final, `fb-outbox/${slug}/${stamp}.mp4`);
-fs.writeFileSync(`fb-outbox/${slug}/${stamp}.json`, JSON.stringify({ videoFile: `fb-outbox/${slug}/${stamp}.mp4`, publishAt, title: `${script.title} | ${b.authority}`, description, slug, kind: 'episode' }, null, 2));
+fs.writeFileSync(`fb-outbox/${slug}/${stamp}.json`, JSON.stringify({ videoFile: `fb-outbox/${slug}/${stamp}.mp4`, publishAt, title: docTitle, description, slug, kind: 'episode' }, null, 2));
 
 fs.rmSync(`${work}/joined.mp4`, { force: true });
 for (const s of segs) fs.rmSync(s.file, { force: true });

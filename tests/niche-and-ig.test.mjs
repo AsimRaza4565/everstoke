@@ -24,9 +24,8 @@ test('resolveShortsOffNiche enforces Everstoke guard even when fromRegistry is t
   assert.equal(re.test('Play 432Hz sitar and flute'), true);
   assert.equal(re.test('repeat Aurelius mantra daily'), false);
 
-  assert.equal(resolveShortsOffNiche('quotequarry', false), null);
   assert.equal(resolveShortsOffNiche('custom-studio-channel', true), null);
-  assert.ok(resolveShortsOffNiche('investors-compass', false)?.test('stoic discipline'));
+  assert.ok(resolveShortsOffNiche('legacy-finance-kit', false)?.test('stoic discipline'));
 });
 
 test('hasOffNicheScript catches leaked devotional and flute copy without blocking Stoic mantra', () => {
@@ -118,7 +117,7 @@ test('isIgReelEligible skips landscape documentary episodes and >100 MB files', 
   assert.equal(isIgReelEligible({ filename: '1796001000-s0.json', meta: { kind: 'episode' }, fileBytes: 20_000_000 }), false);
   assert.equal(isIgReelEligible({ filename: '1796001000-s0.json', meta: { slug: 'everstoke' }, fileBytes: MAX_IG_HOST_BYTES + 1 }), false);
   assert.equal(isIgReelEligible({ filename: '1796001000-s0.json', meta: { slug: 'everstoke' }, fileBytes: 29_700_000 }), true);
-  assert.equal(isIgReelEligible({ filename: 'clip-123.json', meta: { slug: 'quotequarry' }, fileBytes: 15_000_000 }), true);
+  assert.equal(isIgReelEligible({ filename: 'clip-123.json', meta: { slug: 'ankahi-tareekh' }, fileBytes: 15_000_000 }), true);
 });
 
 test('buildScriptMeta + buildIgCaption keep complete >480-char script closing for Instagram Reels', () => {

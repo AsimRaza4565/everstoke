@@ -22,14 +22,12 @@ const SCOPES = [
   'https://www.googleapis.com/auth/youtube.force-ssl',
   'https://www.googleapis.com/auth/yt-analytics.readonly'
 ];
-const NEEDED = 4;
+const NEEDED = 2; // everstoke + ankahi-tareekh
 
 // slug → matching hints (customUrl OR channel title, lowercased)
 const MATCH = {
-  'quotequarry': ['quotequarry'],
-  'investors-compass': ['investorscompass', "investor's compass", 'investors compass'],
-  'money-rulebook': ['moneyrulebook', 'money rulebook'],
-  'debt-free-doctrine': ['debtfreedoctrine', 'debt-free doctrine', 'debt free doctrine'],
+  'everstoke': ['everstoke'],
+  'ankahi-tareekh': ['ankahi-tareekh', 'ankahi tareekh'],
 };
 
 const oAuth2 = new google.auth.OAuth2(CLIENT_ID, CLIENT_SECRET, REDIRECT);

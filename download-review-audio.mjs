@@ -1,6 +1,6 @@
 // download-review-audio.mjs — downloads every track in the approval menu to
 // music-review/ so the user can LISTEN before approving. Organizes per channel:
-//   music-review/ch-01-quotequarry/01 - Skye Cuillin.mp3  (+ playlist.m3u)
+//   music-review/ch-01-everstoke/01 - Skye Cuillin.mp3  (+ playlist.m3u)
 // Unique tracks are stored once in music-review/_lib/ and hardlinked into the
 // channel folders. Safe to re-run: finished downloads are skipped.
 import fs from 'node:fs';

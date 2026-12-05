@@ -3,10 +3,7 @@
 
 export const BRAND_META = {
   'everstoke': { short: 'ES', accent: '#FF6B1A' },
-  'quotequarry': { short: 'QQ', accent: '#F5E31C' },
-  'investors-compass': { short: 'IC', accent: '#E8C15A' },
-  'money-rulebook': { short: 'MR', accent: '#3DDC97' },
-  'debt-free-doctrine': { short: 'OM', accent: '#D9C7A7' },
+  'ankahi-tareekh': { short: 'AT', accent: '#C9A227' },
   'escrow-estate': { short: 'EE', accent: '#D98E4A' },
   'policy-brief': { short: 'PB', accent: '#58A6C9' },
   'old-money-code': { short: 'OM', accent: '#D9C7A7' },
@@ -33,12 +30,10 @@ export const PIPELINES = [
     desc: 'AI script → voice → render → upload — 1 quality short per channel, best ET-prime slot only',
     icon: 'clapperboard',
     engine: 'GitHub Actions · yt-daily.yml',
-    schedule: 'QQ 22:35 · IC 23:35 · MR 00:05 · OMC 00:35 (UTC) · Sunday break',
+    schedule: 'Everstoke 22:35 · Ankahi Tareekh 15:00 (UTC)',
     actions: [
-      { action: 'yt-daily', slug: 'quotequarry', label: 'QQ Shorts' },
-      { action: 'yt-daily', slug: 'investors-compass', label: 'IC Shorts' },
-      { action: 'yt-daily', slug: 'money-rulebook', label: 'MR Shorts' },
-      { action: 'yt-daily', slug: 'debt-free-doctrine', label: 'DFD Shorts' },
+      { action: 'yt-daily', slug: 'everstoke', label: 'Everstoke Shorts' },
+      { action: 'yt-daily', slug: 'ankahi-tareekh', label: 'Ankahi Tareekh Shorts' },
     ],
     stages: ['Script brain', 'Voice', 'Render', 'Poster', 'Upload'],
   },
@@ -48,13 +43,10 @@ export const PIPELINES = [
     desc: '10+ min documentary per channel — ONE fixed day a week, appointment viewing',
     icon: 'film',
     engine: 'yt-deepdive in the daily channel run',
-    schedule: 'QQ Tue · IC Wed · MR Thu · OMC Fri (each at its ET-prime slot)',
-    note: 'Docs are weekly since Oct 05 (cadence research). The manual uploader workflow is disabled during the Oct-1 recovery — the daily run produces the episode on each channel\'s doc day.',
+    schedule: 'Everstoke: per cadence docDays (21:00 UTC)',
+    note: 'The daily run produces the episode on each channel\'s doc day (yt-mcp/cadence.json).',
     actions: [
-      { action: 'deepdive', slug: 'quotequarry', label: 'QQ episode' },
-      { action: 'deepdive', slug: 'investors-compass', label: 'IC episode' },
-      { action: 'deepdive', slug: 'money-rulebook', label: 'MR episode' },
-      { action: 'deepdive', slug: 'debt-free-doctrine', label: 'DFD episode' },
+      { action: 'deepdive', slug: 'everstoke', label: 'Everstoke episode' },
     ],
     stages: ['Research', 'Script', 'Voice', 'Scenes', 'Render', 'Upload'],
   },
@@ -80,7 +72,7 @@ const seed = (n) => {
     return s / 4294967296;
   };
 };
-const SERIES_BASE = { quotequarry: 5200, 'money-rulebook': 1900, 'investors-compass': 2400, 'debt-free-doctrine': 1100 };
+const SERIES_BASE = {}; // 12-05: previous owner's sample channels removed
 export const VIEWS_SERIES = Object.fromEntries(
   Object.entries(SERIES_BASE).map(([slug, base], ci) => {
     const rnd = seed(ci + 7);
@@ -92,37 +84,25 @@ export const VIEWS_SERIES = Object.fromEntries(
   })
 );
 
-export const TRACKED_KEYWORDS = [
-  { kw: 'how does compound interest work', pos: 6, delta: +4, channel: 'investors-compass' },
-  { kw: 'debt snowball vs avalanche', pos: 9, delta: +7, channel: 'debt-free-doctrine' },
-  { kw: 'stoic morning routine', pos: 12, delta: -1, channel: 'quotequarry' },
-  { kw: '50/30/20 budget rule', pos: 14, delta: +3, channel: 'money-rulebook' },
-  { kw: 'emergency fund first', pos: 21, delta: +11, channel: 'debt-free-doctrine' },
-  { kw: 'dividend investing explained', pos: 26, delta: +2, channel: 'investors-compass' },
-];
+export const TRACKED_KEYWORDS = []; // 12-05: previous owner's sample keywords removed
 
 // Music — locked 13-track pool (approved Sep 16) + per-brand moods.
 export const MUSIC_POOL = [
   { name: 'Skye Cuillin', mood: 'EPIC', brand: 'shared' },
-  { name: 'Heroic Age', mood: 'EPIC', brand: 'quotequarry' },
-  { name: 'Strength of the Titans', mood: 'EPIC', brand: 'quotequarry' },
+  { name: 'Heroic Age', mood: 'EPIC', brand: 'everstoke' },
+  { name: 'Strength of the Titans', mood: 'EPIC', brand: 'everstoke' },
   { name: 'Fanfare for Space', mood: 'EPIC', brand: 'shared' },
-  { name: 'That Zen Moment', mood: 'CALM', brand: 'investors-compass' },
   { name: 'Frozen Star', mood: 'CALM', brand: 'shared' },
-  { name: 'Deep Relaxation', mood: 'CALM', brand: 'investors-compass' },
   { name: 'Gymnopedie No. 1', mood: 'CALM', brand: 'shared' },
   { name: 'Deliberate Thought', mood: 'TECH', brand: 'tech' },
   { name: 'Cut Trance', mood: 'TECH', brand: 'tech' },
   { name: 'Voltaic', mood: 'TECH', brand: 'tech' },
   { name: 'Bass Walker', mood: 'DRIVE', brand: 'shared' },
-  { name: 'Hustle', mood: 'DRIVE', brand: 'money-rulebook' },
 ];
 
 export const MUSIC_MOODS = {
-  quotequarry: ['Epic', 'Inspiring', 'Heroic'],
-  'investors-compass': ['Calming', 'Inspiring', 'Mystical'],
-  'money-rulebook': ['Bright', 'Uplifting', 'Grooving'],
-  'debt-free-doctrine': ['Driving', 'Hopeful'],
+  everstoke: ['Epic', 'Inspiring', 'Driving'],
+  'ankahi-tareekh': ['Epic', 'Mystical', 'Heroic'],
 };
 
 export const ROADMAP = [

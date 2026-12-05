@@ -71,11 +71,8 @@ jobs:
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
-          YT_TOKEN_QUOTEQUARRY: ${{ secrets.YT_TOKEN_QUOTEQUARRY }}
-          YT_TOKEN_INVESTORS_COMPASS: ${{ secrets.YT_TOKEN_INVESTORS_COMPASS }}
-          YT_TOKEN_MONEY_RULEBOOK: ${{ secrets.YT_TOKEN_MONEY_RULEBOOK }}
-          YT_TOKEN_DEBT_FREE_DOCTRINE: ${{ secrets.YT_TOKEN_DEBT_FREE_DOCTRINE }}
           YT_TOKEN_EVERSTOKE: ${{ secrets.YT_TOKEN_EVERSTOKE }}
+          YT_TOKEN_ANKAHI_TAREEKH: ${{ secrets.YT_TOKEN_ANKAHI_TAREEKH }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
@@ -111,34 +108,6 @@ jobs:
         with:
           path: fb-outbox/everstoke
           key: ig-outbox-everstoke-sweep-${{ github.run_id }}
-
-      - name: 📦 Keep healed reels for IG slot poster (quotequarry)
-        if: ${{ hashFiles('fb-outbox/quotequarry/*.json*') != '' }}
-        uses: actions/cache/save@v4
-        with:
-          path: fb-outbox/quotequarry
-          key: ig-outbox-quotequarry-sweep-${{ github.run_id }}
-
-      - name: 📦 Keep healed reels for IG slot poster (investors-compass)
-        if: ${{ hashFiles('fb-outbox/investors-compass/*.json*') != '' }}
-        uses: actions/cache/save@v4
-        with:
-          path: fb-outbox/investors-compass
-          key: ig-outbox-investors-compass-sweep-${{ github.run_id }}
-
-      - name: 📦 Keep healed reels for IG slot poster (money-rulebook)
-        if: ${{ hashFiles('fb-outbox/money-rulebook/*.json*') != '' }}
-        uses: actions/cache/save@v4
-        with:
-          path: fb-outbox/money-rulebook
-          key: ig-outbox-money-rulebook-sweep-${{ github.run_id }}
-
-      - name: 📦 Keep healed reels for IG slot poster (debt-free-doctrine)
-        if: ${{ hashFiles('fb-outbox/debt-free-doctrine/*.json*') != '' }}
-        uses: actions/cache/save@v4
-        with:
-          path: fb-outbox/debt-free-doctrine
-          key: ig-outbox-debt-free-doctrine-sweep-${{ github.run_id }}
 
       - name: 💾 Commit logs back
         run: |

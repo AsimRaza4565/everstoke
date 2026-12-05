@@ -47,33 +47,12 @@ jobs:
             ig-outbox-everstoke-
             ig-outbox-everstoke-sweep-
 
-      - name: ♻️ Restore quotequarry reels
+      - name: ♻️ Restore everstoke reels
         uses: actions/cache@v4
         with:
-          path: fb-outbox/quotequarry
-          key: ig-outbox-quotequarry-${{ github.run_id }}
-          restore-keys: ig-outbox-quotequarry-
-
-      - name: ♻️ Restore investors-compass reels
-        uses: actions/cache@v4
-        with:
-          path: fb-outbox/investors-compass
-          key: ig-outbox-investors-compass-${{ github.run_id }}
-          restore-keys: ig-outbox-investors-compass-
-
-      - name: ♻️ Restore money-rulebook reels
-        uses: actions/cache@v4
-        with:
-          path: fb-outbox/money-rulebook
-          key: ig-outbox-money-rulebook-${{ github.run_id }}
-          restore-keys: ig-outbox-money-rulebook-
-
-      - name: ♻️ Restore debt-free-doctrine reels
-        uses: actions/cache@v4
-        with:
-          path: fb-outbox/debt-free-doctrine
-          key: ig-outbox-debt-free-doctrine-${{ github.run_id }}
-          restore-keys: ig-outbox-debt-free-doctrine-
+          path: fb-outbox/everstoke
+          key: ig-outbox-everstoke-${{ github.run_id }}
+          restore-keys: ig-outbox-everstoke-
 
       - name: 📸 Post one reel per channel
         env:

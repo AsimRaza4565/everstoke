@@ -41,10 +41,7 @@ const pool = cat
 // onlyFeels: hard limit (sleep channel gets ONLY slow soft tracks).
 // bonus: +6 per matched title keyword — steers lists toward fitting names.
 const CHANNELS = [
-  { slug: 'quotequarry', label: 'QUOTE QUARRY', niche: 'Stoicism & daily motivation', theme: 'Big, deep, inspiring', feels: ['epic', 'uplifting', 'mystical', 'calming'], noBouncy: true },
-  { slug: 'investors-compass', label: "INVESTOR'S COMPASS", niche: 'Investing psychology & market wisdom', theme: 'Calm, wise, confident', feels: ['calming', 'mystical', 'calm', 'relaxed'], noBouncy: true, bonus: ['zen', 'healing', 'meditat', 'deep', 'flow', 'mind'] },
-  { slug: 'money-rulebook', label: 'THE MONEY RULEBOOK', niche: 'Personal finance rules & money habits', theme: 'Bright, positive, upbeat', feels: ['bright', 'uplifting', 'grooving'], bonus: ['bright', 'sun', 'gold', 'happy', 'clear', 'fresh'] },
-  { slug: 'debt-free-doctrine', label: 'DEBT-FREE DOCTRINE', niche: 'Debt payoff & credit smarts', theme: 'Determined, pushing forward', feels: ['driving', 'action', 'epic'], bonus: ['hero', 'strength', 'titan', 'victory', 'long time', 'road'] },
+  { slug: 'everstoke', label: 'EVERSTOKE', niche: 'Stoicism & daily motivation', theme: 'Big, deep, inspiring', feels: ['epic', 'uplifting', 'mystical', 'calming'], noBouncy: true },
   { slug: 'escrow-estate', label: 'ESCROW & ESTATE', niche: 'Real estate wisdom & property', theme: 'Premium, warm, successful', feels: ['calming', 'uplifting', 'bright', 'relaxed'], noBouncy: true, bonus: ['manor', 'estate', 'home', 'shore', 'sun', 'voyage', 'island'] },
   { slug: 'policy-brief', label: 'THE POLICY BRIEF', niche: 'Insurance explained simply', theme: 'Simple, safe, trustworthy', feels: ['calming', 'calm', 'relaxed'], noBouncy: true, bonus: ['clear', 'safe', 'gentle', 'soft', 'calm', 'shelter'] },
   { slug: 'old-money-code', label: 'OLD MONEY CODE', niche: 'Old money habits & quiet wealth', theme: 'Classy, quiet, elegant', feels: ['calming', 'relaxed', 'mystical', 'calm'], noBouncy: true, bonus: ['waltz', 'suite', 'concerto', 'nocturne', 'prelude', 'sonata', 'garden', 'manor', 'velvet', 'classic'] },

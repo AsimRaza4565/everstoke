@@ -76,7 +76,7 @@ for (const slug of CHANNEL_SLUGS) {
   if (brands[slug] && brands[slug].active === false) { log(`⏸ [${slug}] dormant kit — skipped`); continue; }
   const want = (b.slots || []).length;
   if (sundayBreak) continue;
-  // 10-05: respect pausedUntil (feed-collapse cooldown — Quote Quarry Oct-1
+  // 10-05: respect pausedUntil (feed-collapse cooldown — previous owner's Oct-1
   // recovery). A paused channel must NOT be healed behind the pause.
   try {
     const stPause = JSON.parse(fs.readFileSync(path.join('yt-mcp', 'state', `${slug}.json`), 'utf8'));

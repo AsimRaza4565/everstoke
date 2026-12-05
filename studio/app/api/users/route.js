@@ -83,7 +83,7 @@ export async function GET(req) {
 
     // unbound registry channels (connected but no ownerEmail) — owner awareness
     const unbound = registry.filter((e) => !e.ownerEmail).map((e) => ({ slug: e.slug, label: e.label || e.slug }));
-    const legacy = ['quotequarry', 'investors-compass', 'money-rulebook', 'debt-free-doctrine'].map((s) => ({ slug: s }));
+    const legacy = []; // 12-05: previous owner's legacy channels removed
 
     return Response.json({
       users: list,

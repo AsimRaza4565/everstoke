@@ -254,7 +254,7 @@ if (!SKIP_EPISODE && (isDoc || FORCE || NO_UPLOAD) && (!episodeDone || FORCE || 
 }
 
 // ---- Phase 6: Stage doc render for TikTok clips (docDay only) ----
-// Ported from channel-quotequarry.yml, which had this as QQ-only YAML logic —
+// Ported from an old single-channel workflow, which had this as one-channel YAML logic —
 // MR/IC/DFD docs never reached the TikTok queue (issue #77). Generic per-slug:
 // the channel workflows upload tt-lf/lf-<slug>.* as artifacts named lf-<slug> /
 // lf-meta-<slug>, which longvideo/tiktok-clips.mjs consumes per run.

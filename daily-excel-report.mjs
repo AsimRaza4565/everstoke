@@ -1,6 +1,6 @@
 // Daily Excel Report — ALL 4 brand channels, ALL platforms, structured data.
 // Fix 2026-09-12: channels.list(mine:true) returned the account's ACTIVE channel
-// (Quote Quarry) for every token — all 4 channels are on one Google account.
+// for every token — the owner's channels share one Google account.
 // Now stats are fetched per-handle via channels.list({ forHandle }) which is
 // ownership-independent. FB pages filtered to the 4 CURRENT brand pages
 // (old brand pages no longer pollute the report). IG / Threads / TikTok added.
@@ -25,13 +25,11 @@ const MODE = (process.argv[2] || 'daily').toLowerCase();
 // FB pairing mirrors fb-crosspost.mjs PAGE_MAP (audience-matched: the YT channel
 // feeds a page whose name is a legacy brand name — both are shown in the report).
 const CHANNELS = [
-  { slug: 'quotequarry', label: 'Quote Quarry', handle: '@quotequarry302', fbPageId: registryFbPageId('quotequarry') },
-  { slug: 'investors-compass', label: "Investor's Compass", handle: '@investorscompasshq', fbPageId: registryFbPageId('investors-compass') },
-  { slug: 'money-rulebook', label: 'The Money Rulebook', handle: '@themoneyrulebook-p4y', fbPageId: registryFbPageId('money-rulebook') },
-  { slug: 'debt-free-doctrine', label: 'Debt-Free Doctrine', handle: '@debtfreedoctrine', fbPageId: registryFbPageId('debt-free-doctrine') }
+  { slug: 'everstoke', label: 'Everstoke', handle: '@everstoke-a5h', fbPageId: registryFbPageId('everstoke') },
+  { slug: 'ankahi-tareekh', label: 'Ankahi Tareekh', handle: '@ankahi-tareekh', fbPageId: registryFbPageId('ankahi-tareekh') }
 ];
 // Extra owned page, not part of the 4-brand pairing (kept visible for its stats)
-const EXTRA_PAGE_IDS = []; // Reliq North is now QQ's primary FB page (moved 09-20)
+const EXTRA_PAGE_IDS = [];
 const KNOWN_PAGE_IDS = new Set([...CHANNELS.map(c => c.fbPageId), ...EXTRA_PAGE_IDS]);
 
 // ---- YouTube auth: env-first per channel, then token file; pick one that works ----
@@ -231,7 +229,7 @@ async function buildExcel(ytData, fbPages, threads) {
   ytData.forEach(y => ws1.addRow([y.label, 'YouTube', y.handle, y.subs, y.views, y.videos]));
   fbPages.forEach(p => ws1.addRow([p.name + (p.slug ? ' (feeds: ' + p.label + ')' : ''), 'Facebook', p.username ? '@' + p.username : '', p.followers, '-', '-']));
   fbPages.filter(p => p.igUsername).forEach(p => ws1.addRow([p.name, 'Instagram', '@' + p.igUsername, p.igFollowers, '-', p.igPosts]));
-  if (threads) ws1.addRow(['Quote Quarry', 'Threads', '@' + threads.username, threads.followers ?? 'n/a', '-', '-']);
+  if (threads) ws1.addRow(['Everstoke', 'Threads', '@' + threads.username, threads.followers ?? 'n/a', '-', '-']);
   ws1.addRow(['All brands', 'TikTok', '@munnabhai3483', 'manual — no API approval yet', '-', '-']);
 
   const ws2 = wb.addWorksheet('YouTube Details');

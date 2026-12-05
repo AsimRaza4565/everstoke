@@ -28,7 +28,7 @@ const { pickApprovedTrack, pickMusicTrack } = await import('./music-engine.mjs')
 const { resolveBrand } = await import('./lib/brand-resolve.mjs');
 const { researchTrend } = await import('./trend-research.mjs');
 const { archiveUpload } = await import('./yt-archive.mjs');
-const { recentUploadTitles, findDup } = await import('./lib/dup-gate.mjs');
+const { recentUploadTitles, findDup, findShapeRepeat, titleAnchor } = await import('./lib/dup-gate.mjs');
 const { shouldSuppressNext, resolveLastRunDate } = await import('./lib/schedule.mjs');
 import { nextCounter } from './lib/quota-ledger.mjs';
 import { resolveShortsOffNiche, hasOffNicheScript, filterOnNicheSeeds } from './lib/niche-guard.mjs';
@@ -114,7 +114,7 @@ const state = loadState();
 const today = new Date().toISOString().slice(0, 10);
 // 10-05 PAUSE GUARD — feed-collapse cooldown: state.pausedUntil (YYYY-MM-DD)
 // stops shorts AND the episode for this channel; daily-sweeper respects the
-// same field. Used for the Quote Quarry Oct-1 recovery window.
+// same field. Used for an Oct-1 recovery window (previous owner).
 if ((state[slug]?.pausedUntil || '') >= today) {
   console.log(`[${slug}] paused until ${state[slug].pausedUntil} (feed-collapse cooldown) — nothing produced`);
   process.exit(0);
@@ -143,7 +143,12 @@ if (RUN_SHORTS) {
   // slot, skipping seeds used recently). If research fails, slots skip
   // (fail-closed — same rule as the recycle removal).
   try {
-    page.trend = await researchTrend(slug, channelAuth(slug), [...b.niches, ...b.tags.slice(0, 2)]);
+    // 12-05: a channel can research its own market (kit trendRegion/trendLanguage,
+    // e.g. the Urdu channel: PK/ur); without them this is the original US/English call
+    const trendOpts = b.trendRegion || b.trendLanguage
+      ? { regionCode: b.trendRegion, relevanceLanguage: b.trendLanguage, suffixes: b.language === 'ur' ? ['', ' urdu', ' history urdu', ' documentary'] : undefined }
+      : {};
+    page.trend = await researchTrend(slug, channelAuth(slug), [...b.niches, ...b.tags.slice(0, 2)], 1, trendOpts);
     console.log(`[trend] 🔥 hot: ${page.trend.hotKeywords.slice(0, 6).join(', ')}`);
   } catch (e) {
     console.log(`[trend] FAILED: ${String(e.message).slice(0, 80)} — slots skipped (fail-closed, no static fallback)`);
@@ -269,6 +274,14 @@ if (RUN_SHORTS) {
     // is now prompted to avoid them, but this guard catches any that slip through
     // and forces a regeneration on the next attempt.
     const GENERIC_TITLE = /^(do this|try this|do that|rise every|do every|start every|do it|stop this|watch this)\b/i;
+    // 12-05 TITLE VARIETY (kit titleVariety:true): the first draft already
+    // sees the recent titles, and a title that opens on the same subject as
+    // one of the last 6 is redrafted. The last attempt is kept regardless —
+    // a slightly similar title is better than a missing day.
+    if (b.titleVariety && recentTitles?.length && !themesToday[i].varietyNote) {
+      themesToday[i].varietyNote = true;
+      themesToday[i].topic += `\nRECENT TITLES on this channel: ${recentTitles.slice(0, 6).map((t) => `"${String(t).split('|')[0].trim()}"`).join(', ')}. Your thumb_headline must use a different subject AND a different shape from these (question, why/how line, bold claim, number, or named figure).`;
+    }
     for (let attempt = 1; attempt <= 3 && !script; attempt++) {
       const cand = await generateYouTubeScript(page, themesToday[i].topic);
       const candTitle = (cand.thumbHeadline || cand.hook || '').trim();
@@ -277,6 +290,13 @@ if (RUN_SHORTS) {
         bannedTitles.push(candTitle);
         continue;
       }
+      const shape = b.titleVariety ? findShapeRepeat(candTitle, recentTitles) : null;
+      if (shape && attempt < 3) {
+        console.log(`  TITLE-SHAPE (attempt ${attempt}/3): "${candTitle}" opens on "${titleAnchor(candTitle)}" like recent "${shape}" — redrafting`);
+        themesToday[i].topic += `\nDo NOT build the title on "${titleAnchor(candTitle)}" — "${shape}" already did. Pick another subject.`;
+        continue;
+      }
+      if (shape) console.log(`  TITLE-SHAPE: last attempt kept despite opening like "${shape}"`);
       const dup = findDup(candTitle, recentTitles, seenThisRun);
       if (!dup) { script = cand; break; }
       console.log(`  GATE (attempt ${attempt}/3): "${candTitle}" ≈ "${dup}" — cooling seed, rotating topic, banning title`);
@@ -363,8 +383,10 @@ EXISTING VIDEO TITLES on this channel — your thumb_headline MUST NOT duplicate
     const res = await yt.videos.insert({
       part: ['snippet', 'status'],
       requestBody: {
-        snippet: { title: meta.title, description: `${meta.description}\n\n${b.hashtags || ''}`.trim(), tags: meta.tags, categoryId: '27', defaultLanguage: 'en', defaultAudioLanguage: 'en' },
-        status: { privacyStatus: 'private', publishAt, selfDeclaredMadeForKids: false }
+        // 12-05: language from the kit (Urdu channel: 'ur'); every other channel stays 'en'.
+        // aiDisclosure kits also set YouTube's altered/synthetic content flag.
+        snippet: { title: meta.title, description: `${meta.description}\n\n${b.hashtags || ''}`.trim(), tags: meta.tags, categoryId: '27', defaultLanguage: b.language || 'en', defaultAudioLanguage: b.language || 'en' },
+        status: { privacyStatus: 'private', publishAt, selfDeclaredMadeForKids: false, ...(b.aiDisclosure ? { containsSyntheticMedia: true } : {}) }
       },
       media: { body: Readable.from(out.buffer) }
     });
@@ -388,7 +410,7 @@ EXISTING VIDEO TITLES on this channel — your thumb_headline MUST NOT duplicate
         await archiveUpload(videoId, `fb-outbox/${slug}/${stamp}.mp4`, (m) => console.log('  ' + m));
       }
     } catch (e) { console.log(`  [archive] skipped: ${String(e.message).slice(0, 60)}`); }
-    results.push({ videoId, publishAt, title: meta.title, comment: `Which one hit hardest? 👇 Subscribe for daily ${b.kwShort}.` });
+    results.push({ videoId, publishAt, title: meta.title, comment: b.firstComment || `Which one hit hardest? 👇 Subscribe for daily ${b.kwShort}.` });
 
     // ---- Video frames → FB image posts ----
     // 2026-10-23 owner: platforms paused (YouTube-only focus) — skip FB images
@@ -396,7 +418,7 @@ EXISTING VIDEO TITLES on this channel — your thumb_headline MUST NOT duplicate
       console.log('  [fb-image] skipped (platforms paused — YouTube-only focus)');
     } else try {
       const videoFile = `fb-outbox/${slug}/${stamp}.mp4`;
-      const pageId = fbPageId(slug); // canonical map — lib/registry.mjs (was drifted: QQ pointed at the retired page, #38)
+      const pageId = fbPageId(slug); // canonical map — lib/registry.mjs (was drifted: one channel pointed at a retired page, #38)
       if (pageId && process.env.FB_PAGE_TOKEN) {
         const pageTokenRes = await fetch(`https://graph.facebook.com/v20.0/me/accounts?fields=access_token&access_token=${process.env.FB_PAGE_TOKEN}`);
         const pageData = (await pageTokenRes.json()).data || [];

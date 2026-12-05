@@ -119,7 +119,7 @@ lines.push(`| Username | ≤24 chars, lowercase letters/numbers/._ | keep \`ever
 lines.push(`| Name (nickname) | ≤30 chars — SEARCHABLE, put keywords here | see options below |`);
 lines.push(`| Bio | ≤80 chars | see options below |`);
 lines.push(`| Profile photo | JPG/PNG, shows as a CIRCLE | use any png in tiktok-kit/ (1080×1080, circle-safe) |`);
-lines.push(`| Link | Business account (or 1k+ followers) | https://www.youtube.com/@quotequarry302 |`);
+lines.push(`| Link | Business account (or 1k+ followers) | https://www.youtube.com/@everstoke-a5h |`);
 lines.push(`| Category (business) | pick one | Digital creator |`);
 lines.push('');
 lines.push(`## Name (pick ONE)`);

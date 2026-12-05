@@ -60,9 +60,11 @@
           "targetSeconds": 32,
           "points": 4,
           "lineWords": "9-12",
-          "titleStyle": "character-anchored authority hook",
-          "titleExamples": "\"Seneca's Cure For A Wandering Mind\", \"The Spartan Rule For Beating Procrastination\", \"Epictetus' Answer To Anxiety\", \"Why Discipline Beats Motivation\""
-        }
+          "titleStyle": "concept-anchored hook in a varied shape (question, why/how, bold claim, number, named figure)",
+          "titleExamples": "\"Why Discipline Beats Motivation\", \"What Seneca Did When He Felt Lazy\", \"The Hardest Thing Is Starting\", \"3 Stoic Habits For A Calm Mind\", \"Can You Train Yourself To Wake Early?\""
+        },
+        "titleSuffix": false,
+        "titleVariety": true
       },
       "voice": "am_adam",
       "accent": "#FF6B1A",
@@ -71,106 +73,75 @@
       ]
     },
     {
-      "slug": "quotequarry",
-      "label": "Quote Quarry",
-      "handle": "@quotequarry302",
-      "cron": "13 2 * * *",
-      "docDay": "Tue",
+      "slug": "ankahi-tareekh",
+      "label": "Ankahi Tareekh",
+      "handle": "@ankahi-tareekh",
+      "cron": "37 1 * * *",
       "active": false,
       "autopilot": false,
       "tokenSecretSaved": false,
-      "niche": "Timeless wisdom, self-mastery & human psychology",
+      "niche": "Untold history stories in Urdu: empires, battles and forgotten rulers",
+      "voice": "hi-in-tutor-1",
+      "accent": "#C9A227",
+      "slots": [
+        "15:00"
+      ],
       "kit": {
+        "language": "ur",
+        "ttsEngine": "gemini",
+        "ttsStyle": "Native Pakistani Urdu storyteller narrating a history documentary. Warm, human and unhurried, with natural pauses, quiet suspense, and rising intensity at the surprising moment. Clear, correct Urdu pronunciation.",
+        "aiDisclosure": true,
+        "aiVoiceNote": "Is video ki awaaz AI se tayyar ki gayi hai.",
+        "followLine": "Tareekh ki aur ankahi kahaniyon ke liye Ankahi Tareekh ko follow karein.",
+        "firstComment": "Is kahani ka kaun sa lamha aapko sab se hairat angez laga? 👇 Agli kahani kis par ho, comment mein batayein.",
+        "cardKickers": {
+          "hook": "AAKHIR TAK DEKHEIN",
+          "closing": "SOCHIYE"
+        },
+        "trendRegion": "PK",
+        "trendLanguage": "ur",
         "niches": [
-          "human psychology & respect",
-          "power of silence & solitude",
-          "dark psychology defense",
-          "samurai mindset & musashi",
-          "emotional detachment",
-          "stoic rules for modern life"
+          "ottoman empire history",
+          "mughal empire history",
+          "islamic golden age",
+          "forgotten muslim rulers",
+          "famous battles history",
+          "ancient civilizations"
         ],
-        "longSlot": "14:30",
-        "slots": [
-          "22:35"
+        "bg": "#0F1B2D",
+        "ink": "#F5EBD7",
+        "eyebrow": "ANKAHI TAREEKH // URDU",
+        "tagline": "Tareekh ki woh kahaniyan jo kabhi sunai nahi gayin.",
+        "keyword": "urdu history",
+        "kwShort": "tareekh",
+        "theme": "History",
+        "authority": "Ankahi Tareekh",
+        "tags": [
+          "urdu history",
+          "history in urdu",
+          "tareekh",
+          "tareekhi kahaniyan",
+          "islamic history",
+          "muslim history",
+          "ottoman empire",
+          "mughal history",
+          "urdu documentary",
+          "history shorts"
         ],
-        "docDay": "Tue"
-      }
-    },
-    {
-      "slug": "investors-compass",
-      "label": "Investor's Compass",
-      "handle": "@investorscompasshq",
-      "cron": "47 2 * * *",
-      "docDay": "Wed",
-      "active": false,
-      "autopilot": false,
-      "tokenSecretSaved": false,
-      "niche": "Investing psychology & market wisdom",
-      "kit": {
-        "niches": [
-          "warren buffett rules",
-          "market crashes & history",
-          "compounding secrets",
-          "investing psychology",
-          "risk management",
-          "value investing"
+        "brollQueries": [
+          "ancient fortress walls",
+          "old stone ruins",
+          "old fort architecture",
+          "medieval castle mist",
+          "desert sand dunes wind",
+          "old manuscript candle"
         ],
-        "longSlot": "21:30",
-        "slots": [
-          "23:35"
+        "musicFeels": [
+          "epic",
+          "mystical",
+          "heroic"
         ],
-        "docDay": "Wed"
-      }
-    },
-    {
-      "slug": "money-rulebook",
-      "label": "Money Rulebook",
-      "handle": "@moneyrulebook",
-      "cron": "21 3 * * *",
-      "docDay": "Thu",
-      "active": false,
-      "autopilot": false,
-      "tokenSecretSaved": false,
-      "niche": "Personal finance rules & money habits",
-      "kit": {
-        "niches": [
-          "silent money habits",
-          "frugal living rules",
-          "debt snowball stories",
-          "budgeting psychology",
-          "first $100k blueprint",
-          "assets vs liabilities"
-        ],
-        "longSlot": "22:30",
-        "slots": [
-          "00:05"
-        ],
-        "docDay": "Thu"
-      }
-    },
-    {
-      "slug": "debt-free-doctrine",
-      "label": "Debt-Free Doctrine",
-      "handle": "@debtfreedoctrine",
-      "cron": "53 3 * * *",
-      "docDay": "Fri",
-      "active": false,
-      "autopilot": false,
-      "tokenSecretSaved": false,
-      "niche": "Old money habits & quiet wealth",
-      "kit": {
-        "niches": [
-          "silent wealth standards",
-          "stealth wealth etiquette",
-          "generational wealth rules",
-          "taste over flash",
-          "quiet confidence habits"
-        ],
-        "longSlot": "20:20",
-        "slots": [
-          "21:20"
-        ],
-        "docDay": "Fri"
+        "description": "Ankahi Tareekh: tareekh ki woh kahaniyan jo kabhi sunai nahi gayin. Saltanatein, jangein, bhoole hue kirdar aur woh faisle jinhon ne duniya badal di. Har video mein ek nayi kahani, asaan Urdu mein."
       }
     }
   ]

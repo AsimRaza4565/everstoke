@@ -9,7 +9,7 @@
 //   • Hook in frame 1 (<=7 words), loopable, ~12-30s, safe-zone layout
 //   • SEO metadata + scheduled uploads at the 05:45/13:30/18:45 PKT slots
 import fs from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import path from 'node:path'; // restored — the #72 dead-code range accidentally cut this mid-file import (IC heal regression)
 import sharp from 'sharp';
 import { EMBEDDED_FONTS_CSS } from './typography-poster-engine.mjs';
@@ -22,6 +22,11 @@ import { capabilityProviders } from './studio/lib/provider-catalog.js';
 
 import { resolveBinary } from './lib/ffmpeg.mjs';
 import { loadEnv } from './lib/env.mjs';
+// Urdu Shorts (12-05): used only when the kit sets language 'ur' / ttsEngine 'gemini'
+import { buildUrduShortsPrompt, buildUrduReviewPrompt, validUrduScript, validUrduReview, normalizeUrduScript, romanWordTimings } from './lib/urdu-script.mjs';
+import { geminiJson, DEFAULT_URDU_MODELS } from './lib/gemini-text.mjs';
+import { synthesizeSpeech } from './lib/gemini-tts.mjs';
+import { parseSilenceDetect, expectedBoundaries, pickSectionCuts } from './lib/voice-split.mjs';
 
 loadEnv();
 const FF = resolveBinary('ffmpeg');
@@ -133,6 +138,32 @@ function narrate(scriptText, tag, voice = '') {
   }
 }
 
+// 12-05 Gemini voice lane (kit ttsEngine 'gemini', e.g. the Urdu channel).
+// ONE request per Short (free tier: 10 a day): the whole story is spoken in
+// one take, then cut into sections at the pauses nearest each section's
+// expected start (lib/voice-split.mjs). `text` is spoken; `cap` (Roman Urdu)
+// is what the captions show, timed across each section's audio. Unlike
+// narrate(), a failure THROWS: a silent or wrong-voice Short must never be
+// uploaded on this channel.
+async function narrateGeminiStory(sections, tag, brand) {
+  fs.mkdirSync(POOL_DIR, { recursive: true });
+  const full = path.resolve(`${POOL_DIR}/yt-tts-${tag}-full.wav`);
+  const { duration } = await synthesizeSpeech(sections.map((s) => s.text).join('\n\n'), { voice: brand.voice, style: brand.ttsStyle || '', outFile: full });
+  if (!duration) throw new Error('gemini-tts returned audio of unknown length');
+  const sd = spawnSync(FF, ['-hide_banner', '-nostats', '-i', full, '-af', 'silencedetect=noise=-35dB:d=0.2', '-f', 'null', '-'], { encoding: 'utf8' });
+  const silences = parseSilenceDetect(sd.stderr);
+  const cuts = pickSectionCuts(expectedBoundaries(sections.map((s) => s.text), duration), silences, duration);
+  const edges = [0, ...cuts, duration];
+  console.log(`      [voice] one take ${duration.toFixed(1)}s, ${silences.length} pauses, cuts at ${cuts.map((c) => c.toFixed(1)).join(' / ')}s`);
+  const parts = sections.map((s, i) => {
+    const file = path.resolve(`${POOL_DIR}/yt-tts-${tag}-s${i}.wav`);
+    runFfmpeg(['-y', '-i', full, '-ss', String(edges[i]), '-to', String(edges[i + 1]), '-c:a', 'pcm_s16le', file]);
+    return { file, words: romanWordTimings(s.cap || s.text, edges[i + 1] - edges[i]), engine: 'gemini' };
+  });
+  fs.rmSync(full, { force: true });
+  return parts;
+}
+
 // ---------------------------------------------------------------------------
 // Trending caption template — "Hormozi" style ASS (research: ascynd.io 2025,
 // EchoWave, libass docs). ALL-CAPS Anton 110, 9px black outline, 1-3 words
@@ -211,7 +242,7 @@ function buildHook(postData, styleIndex) {
 }
 
 // ---------------------------------------------------------------------------
-// Overlay PNG — Quote Quarry identity: eyebrow + huge hook + footer.
+// Overlay PNG — channel identity: eyebrow + huge hook + footer.
 // (The spoken words live in the ASS captions, so no body text needed when
 // narration is present.)
 // ---------------------------------------------------------------------------
@@ -249,12 +280,12 @@ async function renderOverlay(pageId, brand, hook, bodyLines, takeaway, withNarra
 
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920">
   <defs><style>${EMBEDDED_FONTS_CSS}</style></defs>
-  <text ${anchor} y="300" font-family="'Oswald', 'Arial Narrow', sans-serif" font-weight="500" font-size="28" letter-spacing="7" fill="${brand.accent}">${escapeXml(brand.eyebrow || `QUOTE QUARRY // ${brand.label}`)}</text>
+  <text ${anchor} y="300" font-family="'Oswald', 'Arial Narrow', sans-serif" font-weight="500" font-size="28" letter-spacing="7" fill="${brand.accent}">${escapeXml(brand.eyebrow || brand.label)}</text>
   ${hook.prefix ? `<text ${anchor} y="${prefixY}" font-family="'Oswald', 'Arial Narrow', sans-serif" font-weight="600" font-size="40" letter-spacing="5" fill="${brand.accent}">${escapeXml(hook.prefix)}</text>` : ''}
   ${hlEls}
   ${bodyEls}
   ${takeawayEl}
-  <text ${anchor} y="1798" font-family="'Oswald', 'Arial Narrow', sans-serif" font-weight="500" font-size="30" letter-spacing="4" fill="#9A9A9A">${escapeXml(brand.handle || '@quotequarry302')} • DAILY ${escapeXml(brand.kwShort.toUpperCase())}</text>
+  <text ${anchor} y="1798" font-family="'Oswald', 'Arial Narrow', sans-serif" font-weight="500" font-size="30" letter-spacing="4" fill="#9A9A9A">${escapeXml(brand.handle || brand.label || '')} • DAILY ${escapeXml(brand.kwShort.toUpperCase())}</text>
 </svg>`;
   const file = `${POOL_DIR}/yt-overlay-${pageId}.png`;
   await sharp(Buffer.from(svg)).png().toFile(file);
@@ -271,7 +302,7 @@ const capitalized = (s) => titleCase(s);
  */
 export function buildThumbnailSvg(headline, imageB64 = '', opts = {}) {
   const accent = opts.accent || '#F5E31C';
-  const eyebrow = opts.eyebrow || 'QUOTE QUARRY';
+  const eyebrow = opts.eyebrow || '';
   const vertical = Boolean(opts.vertical);
   // label: false (landscape only): no eyebrow text and no bar under it — the
   // title alone, centred top to bottom. Documentaries use it (owner-approved
@@ -562,6 +593,35 @@ export async function generateYouTubeScript(page, forcedTheme = null, opts = {})
     : page.trend
       ? `Choose the single most compelling topic for today's video yourself, derived from the viral signals below. Do NOT copy any existing title.`
       : `Choose the single most compelling, most searched topic in the niche for today's video.`;
+  // 12-05 URDU SHORTS: Urdu channels get their own prompt and JSON contract
+  // (Urdu script for the voice + Roman Urdu for captions/titles). English
+  // channels skip this block entirely.
+  if (brand.language === 'ur') {
+    const urTrend = page.trend ? `\nPopular right now in this niche (for the topic's direction only; never copy a title or its wording): ${page.trend.videos.slice(0, 5).map((v) => `"${v.title}"`).join(' | ')}` : '';
+    // Gemini only (lib/gemini-text.mjs explains why not the shared brain):
+    // draft -> strict review (fix or reject) -> render. Two drafts at most.
+    const models = Array.isArray(brand.scriptModels) && brand.scriptModels.length ? brand.scriptModels : DEFAULT_URDU_MODELS;
+    const ask = opts.geminiJson || geminiJson; // injectable for tests
+    try {
+      for (let draftNo = 1; draftNo <= 2; draftNo++) {
+        const draft = await ask(buildUrduShortsPrompt({ brand, themeLine, trendBlock: urTrend }), { models, accept: validUrduScript, temperature: 0.8 });
+        if (!draft.ok) { console.log(`      [YT Script] Urdu draft failed: ${draft.errors.join('; ')}`); break; }
+        const review = await ask(buildUrduReviewPrompt(draft.parsed), { models, accept: validUrduReview, temperature: 0.2 });
+        if (!review.ok) { console.log(`      [YT Script] Urdu review unavailable: ${review.errors.join('; ')} — not publishing an unreviewed script`); break; }
+        if (review.parsed.issues?.length) console.log(`      [YT Script] review (${review.parsed.verdict}): ${review.parsed.issues.join(' | ')}`);
+        if (review.parsed.verdict === 'reject') { console.log(`      [YT Script] draft ${draftNo} rejected by review`); continue; }
+        const s = normalizeUrduScript(review.parsed.script);
+        console.log(`      [YT Script] Urdu script OK (draft ${draft.model}, review ${review.model}: ${review.parsed.verdict})`);
+        if (s.facts.length) console.log(`      [YT Script] facts to check: ${s.facts.join(' | ')}`);
+        return { ...s, review: { verdict: review.parsed.verdict, issues: review.parsed.issues || [] }, source: `gemini:${draft.model}` };
+      }
+    } catch (e) {
+      console.log(`      [YT Script] Urdu script failed (${String(e?.message || e).slice(0, 80)})`);
+    }
+    // never the English template fallback on an Urdu channel: source 'fallback'
+    // makes yt-daily skip the slot
+    return { ...fallback, source: 'fallback' };
+  }
   const subNichesStr = Array.isArray(brand.niches) && brand.niches.length ? brand.niches.join(', ') : (brand.niche || 'self improvement');
   const styleLine = `You write viral, high-retention YouTube Shorts scripts for "${page.name || brand.label}" (Niche: ${brand.niche}).
 Target content pillars: ${subNichesStr}.
@@ -585,7 +645,8 @@ TITLE RULES (critical for algorithm reach — obey ALL):
 • The title MUST anchor on a specific character, philosophy, or concept (Marcus Aurelius, Samurai, Seneca, Epictetus, Bushido, Stoic, Spartan, etc.) — NEVER a generic command.
 • BANNED generic title openers: "Do This", "Do That", "Rise Every Morning", "Try This Daily", "Do This Daily", "Every Morning". These patterns consistently get buried by the algorithm.
 • The title must attack a deep emotional pain point (failure, weakness, laziness, addiction, self-doubt) — NOT describe a chore or routine.
-• Good: "Marcus Aurelius' Secret For Killing Laziness", "Samurai Discipline Code", "Rise After Failure", "Stoic Discipline Daily"
+• VARY THE SHAPE: never reuse the structure of a recent title (e.g. a run of "Marcus' Code", "Marcus' Cure", "Marcus' Reboot"). Rotate between a question, a why/how line, a bold claim, a number, and a named figure.
+• Good: "Why Discipline Beats Motivation", "What Seneca Did When He Felt Lazy", "The Hardest Thing Is Starting", "Can You Train Yourself To Wake Early?"
 • Bad: "Do This Every Morning", "Do This Daily — No Excuses", "Rise Every Morning"` : '';
   const structureLine = SC
     ? `Structure: hook (≤10 words), ${SC.points} numbered points (each line ${SC.lineWords} words), closing (≤10 words). Target: ~${SC.targetSeconds} seconds spoken.`
@@ -657,7 +718,7 @@ export function buildSectionCardSvg(accent, section, handle, kwShort) {
     subLines.forEach((l, i) => els.push(
       `<text ${anchor} y="${y + i * 64}" font-family="'Oswald', 'Arial Narrow', sans-serif" font-size="46" fill="#E8E8E8">${escapeXml(l)}</text>`));
   }
-  els.push(`<text ${anchor} y="1798" font-family="'Oswald', 'Arial Narrow', sans-serif" font-weight="500" font-size="30" letter-spacing="4" fill="#9A9A9A">${escapeXml(handle || '@quotequarry302')} • DAILY ${escapeXml((kwShort || 'WISDOM').toUpperCase())}</text>`);
+  els.push(`<text ${anchor} y="1798" font-family="'Oswald', 'Arial Narrow', sans-serif" font-weight="500" font-size="30" letter-spacing="4" fill="#9A9A9A">${escapeXml(handle || '')} • DAILY ${escapeXml((kwShort || 'WISDOM').toUpperCase())}</text>`);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920">
   <defs><style>${EMBEDDED_FONTS_CSS}</style></defs>
   ${els.join('\n  ')}
@@ -719,7 +780,16 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
   const brand = resolveBrand(page);
   if (!brand) throw new Error('no YouTube config for page ' + page?.id);
   console.log(`[YouTube Script Short] ${brand.label} ("${script.thumbHeadline}", ${script.source})...`);
-  const sections = [
+  // 12-05 URDU SHORTS: the voice speaks the Urdu-script line (text) while the
+  // captions show the same line in Roman Urdu (cap). Story beats, not a list:
+  // no big number on the card and the title is not spoken.
+  const isUrdu = brand.language === 'ur' && script.language === 'ur';
+  const kick = brand.cardKickers || {};
+  const sections = isUrdu ? [
+    { text: script.hookUr, cap: script.hook, kicker: kick.hook || 'AAKHIR TAK DEKHEIN', big: script.hook },
+    ...script.points.map((p) => ({ text: p.ur, cap: p.line, big: p.title })),
+    { text: script.closingUr, cap: script.closing, kicker: kick.closing || 'SOCHIYE', big: script.closing },
+  ].filter((s) => s.text) : [
     { text: script.hook, kicker: 'WATCH TILL THE END', big: script.hook },
     ...script.points.map((p, i) => {
       // strip AI-included numbering ("1." / "Point 2:") — we add our own number,
@@ -741,6 +811,9 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
   </linearGradient></defs><rect width="1080" height="1920" fill="url(#g)"/></svg>`;
   const scrimFile = `${POOL_DIR}/yt-script-scrim-${page.id}.png`;
   await sharp(Buffer.from(scrimSvg)).png().toFile(scrimFile);
+  // Gemini-voice channels narrate the whole story first (one request), so a
+  // voice failure stops the Short before any footage is downloaded
+  const storyVoice = brand.ttsEngine === 'gemini' ? await narrateGeminiStory(sections, page.id, brand) : null;
 
   // 2026-11-29 FOUR CURATED SHOTS (owner go). Replaces the 11-27 two-clip
   // layout, which held each clip for about 20 seconds:
@@ -752,7 +825,12 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
   //   3. The closing continues the last shot.
   // strictTone rejects junk, holiday and crowd clips; a failed fetch keeps the
   // previous shot, so the video always renders.
-  const baseClip = (await getTopicClip(page, { headline: script.thumbHeadline, insight_body: script.hook }, 15)) || await ensurePoolClip(page.id);
+  // Urdu: the stock search needs English words, so the script's own
+  // broll_query leads (Roman Urdu would search badly)
+  const topicPost = isUrdu && script.brollQuery
+    ? { headline: script.brollQuery, insight_body: script.brollQuery }
+    : { headline: script.thumbHeadline, insight_body: script.hook };
+  const baseClip = (await getTopicClip(page, topicPost, 15, [], isUrdu && script.brollQuery ? { query: script.brollQuery, strictTone: true } : {})) || await ensurePoolClip(page.id);
   const scenery = [];
   const taken = baseClip?.id ? [baseClip.id] : [];
   for (let k = 0; k < sceneryClipCount(sections.length); k++) {
@@ -786,7 +864,7 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
   const segFiles = [];
   for (let i = 0; i < sections.length; i++) {
     const sec = sections[i];
-    const narration = narrate(sec.text, `${page.id}-s${i}`, brand.voice);
+    const narration = storyVoice ? storyVoice[i] : narrate(sec.text, `${page.id}-s${i}`, brand.voice);
     const lastW = narration ? narration.words[narration.words.length - 1] : null;
     const dur = lastW
       ? Math.max(3.5, Math.min(20, Math.round((lastW.s + lastW.d + 0.8) * 10) / 10))
@@ -846,7 +924,7 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
       if (extracted) break;
     }
     if (!extracted) throw new Error('no frame extracted from b-roll clip');
-    thumb = await renderYouTubeThumbnail(script.thumbHeadline || script.hook, frameFile, { accent: brand.accent, eyebrow: brand.eyebrow || `QUOTE QUARRY // ${brand.label}`, vertical: true });
+    thumb = await renderYouTubeThumbnail(script.thumbHeadline || script.hook, frameFile, { accent: brand.accent, eyebrow: brand.eyebrow || brand.label, vertical: true });
     fs.rmSync(frameFile, { force: true });
   } catch (e) { console.log(`      [YT Script] Thumbnail skipped (${String(e.message).slice(0, 80)})`); }
 
@@ -857,8 +935,11 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
 
 export function buildScriptMeta(page, script, musicLabel = '') {
   const brand = resolveBrand(page);
+  if (brand.language === 'ur' && script.language === 'ur') return buildUrduScriptMeta(brand, page, script, musicLabel);
   const authority = brand.authority || `${brand.niche || 'Daily'} Wisdom`;
-  const title = `${titleCase(script.thumbHeadline)} | ${authority}`.replace(/\s+/g, ' ').slice(0, 95);
+  // 12-05: a kit can drop the fixed " | authority" suffix (identical endings
+  // on every title read as templated/mass-produced to YouTube's reviewers).
+  const title = (brand.titleSuffix === false ? titleCase(script.thumbHeadline) : `${titleCase(script.thumbHeadline)} | ${authority}`).replace(/\s+/g, ' ').slice(0, 95);
   const visibleTags = (brand.tags?.length ? brand.tags : [brand.niche || 'shorts']).slice(0, 3).map((t) => '#' + String(t).replace(/\s+/g, '').replace(/[^a-zA-Z0-9]/g, ''));
   const musicSuffix = musicLabel ? `\n🎵 ${musicLabel}` : '';
   const maxCoreLen = Math.max(0, 4900 - musicSuffix.length);
@@ -886,4 +967,32 @@ export function buildScriptMeta(page, script, musicLabel = '') {
   const tags = [...brandTags, ...trendTags, 'life lessons']
     .filter((t, i, a) => a.indexOf(t) === i).slice(0, 12);
   return { title, description, tags, format: 'script', keyword: brand.keyword };
+}
+
+// 12-05 URDU SHORTS metadata: Roman Urdu title and description (the way the
+// audience searches), the story told as plain paragraphs (no numbered list),
+// the Urdu-script hook for viewers who read Urdu, and the kit's AI-voice note.
+function buildUrduScriptMeta(brand, page, script, musicLabel = '') {
+  const authority = brand.authority || brand.label || 'Tareekh';
+  const title = `${titleCase(script.thumbHeadline)} | ${authority}`.replace(/\s+/g, ' ').slice(0, 95);
+  const visibleTags = (brand.tags?.length ? brand.tags : ['tareekh']).slice(0, 3).map((t) => '#' + String(t).replace(/\s+/g, '').replace(/[^a-zA-Z0-9]/g, ''));
+  const musicSuffix = musicLabel ? `\n🎵 ${musicLabel}` : '';
+  const rawCore = [
+    String(script.hook || '').trim(),
+    '',
+    ...script.points.map((p) => String(p.line || '').trim()),
+    String(script.closing || '').trim(),
+    '',
+    script.hookUr ? String(script.hookUr).trim() : '',
+    '',
+    brand.followLine || `Aisi aur kahaniyon ke liye ${brand.followName || brand.label} ko follow karein.`,
+    brand.aiVoiceNote || '',
+    visibleTags.join(' '),
+  ].filter((l, i, a) => l !== '' || (a[i - 1] !== '' && i > 0)).join('\n');
+  const maxCoreLen = Math.max(0, 4900 - musicSuffix.length);
+  const descCore = rawCore.length <= maxCoreLen ? rawCore : rawCore.slice(0, maxCoreLen).replace(/\s+\S*$/, '').trim();
+  const brandTags = (brand.tags || []).filter(Boolean);
+  const trendTags = (page.trend?.hotKeywords || []).filter((t) => !OFF_NICHE_TAG_RE.test(t) && !brandTags.includes(t));
+  const tags = [...brandTags, ...trendTags].filter((t, i, a) => a.indexOf(t) === i).slice(0, 12);
+  return { title, description: (descCore + musicSuffix).slice(0, 4900), tags, format: 'script', keyword: brand.keyword };
 }

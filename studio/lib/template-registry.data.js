@@ -5,9 +5,9 @@
 // - niches are VERBATIM channel-registry strings (validateAssignment does exact
 //   matching — never paraphrase):
 //     'History stories'                          — studio/lib/niches.js:57 (wizard niche catalog)
-//     'Investing psychology & market wisdom'     — studio/lib/brands.json:51 (investors-compass)
-//     'Personal finance rules & money habits'    — studio/lib/brands.json:99 (money-rulebook)
-//     'Old money habits & quiet wealth'          — studio/lib/brands.json:147 (debt-free-doctrine)
+//     'Investing psychology & market wisdom'     — (from a previous-owner kit, removed 12-05)
+//     'Personal finance rules & money habits'    — (from a previous-owner kit, removed 12-05)
+//     'Old money habits & quiet wealth'          — (from a previous-owner kit, removed 12-05)
 // - formats are derived from each family's catalog aspectRatios
 //   (16:9 -> long, 9:16 -> short) — never declared beyond what the family ships.
 // - renderer is 'remotion' for all six: every catalog family is a Remotion

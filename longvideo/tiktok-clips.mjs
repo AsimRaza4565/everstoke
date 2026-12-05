@@ -1,4 +1,4 @@
-// TikTok clip engine for QuoteQuarry long-forms.
+// TikTok clip engine for Everstoke documentaries.
 // Modes:
 //   node tiktok-clips.mjs ensure-queue   -- finds the newest successful long-form
 //       render run, downloads its video, cuts it into ~1-minute sentence-aligned
@@ -14,11 +14,11 @@ const DIR = import.meta.dirname;
 const ROOT = path.resolve(DIR, "..");
 // 10-09: longforms render INSIDE this repo now (channel workflows Phase 5,
 // quarry-render is retired). The doc render is uploaded as artifacts by
-// channel-quotequarry.yml on docDay (Tue).
+// channel-autopilot.yml on doc days.
 const REPO = process.env.GH_REPO || "AsimRaza4565/everstoke";
-const SRC_WORKFLOW = process.env.TT_SRC_WORKFLOW || "channel-quotequarry.yml";
-const SLUG = "quotequarry";
-const BRAND = "QUOTE QUARRY";
+const SRC_WORKFLOW = process.env.TT_SRC_WORKFLOW || "channel-autopilot.yml";
+const SLUG = "everstoke";
+const BRAND = "EVERSTOKE";
 const TAGS = "#stoicism #wisdom #mindset #discipline #fyp";
 const STATE = path.join(ROOT, "state", "tiktok-clips.json");
 const FFMPEG = process.env.FFMPEG_PATH || "ffmpeg";
@@ -115,7 +115,7 @@ async function ensureQueue() {
   }
   const metaPath = path.join(tmp, `lf-meta-${SLUG}.json`);
   const srtPath = path.join(tmp, `lf-srt-${SLUG}.srt`);
-  const meta = fs.existsSync(metaPath) ? JSON.parse(fs.readFileSync(metaPath, "utf8")) : { title: "Quote Quarry story", keyword: "stoic wisdom" };
+  const meta = fs.existsSync(metaPath) ? JSON.parse(fs.readFileSync(metaPath, "utf8")) : { title: "Everstoke story", keyword: "stoic wisdom" };
   const cues = fs.existsSync(srtPath) ? parseSrt(fs.readFileSync(srtPath, "utf8")) : [];
 
   // download the video artifact (zip) and extract the mp4

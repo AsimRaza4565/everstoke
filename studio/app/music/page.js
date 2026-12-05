@@ -17,14 +17,12 @@ import MUSIC_URLS from '@/lib/music-urls.json';
 import { cn } from '@/lib/utils';
 
 const CHANNELS = [
-  { slug: 'quotequarry', label: 'Quote Quarry' },
-  { slug: 'investors-compass', label: "Investor's Compass" },
-  { slug: 'money-rulebook', label: 'The Money Rulebook' },
-  { slug: 'debt-free-doctrine', label: 'Old Money Code' },
+  { slug: 'everstoke', label: 'Everstoke' },
+  { slug: 'ankahi-tareekh', label: 'Ankahi Tareekh' },
 ];
 
 export default function MusicPage() {
-  const [slug, setSlug] = useState('quotequarry');
+  const [slug, setSlug] = useState('everstoke');
   const [playingTitle, setPlayingTitle] = useState(null);
   const [loadingTitle, setLoadingTitle] = useState(null);
   const audioRef = useRef(null);

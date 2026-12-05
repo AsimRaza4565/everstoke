@@ -17,10 +17,6 @@ const PAGE_MAP = {
 };
 const HASHTAGS = {
   'everstoke': '#motivation #discipline #stoicism #mindset #selfimprovement',
-  'quotequarry': '#stoicism #dailymotivation #mindset #wisdom #selfimprovement',
-  'investors-compass': '#investingpsychology #stockmarket #wealthbuilding #investing #moneymindset',
-  'money-rulebook': '#moneyrules #personalfinance #financialfreedom #moneytips #wealth',
-  'debt-free-doctrine': '#debtfree #moneytips #financialfreedom #debtpayoff #moneymindset'
 };
 
 let tokensCache = null;

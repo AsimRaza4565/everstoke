@@ -7,7 +7,7 @@ import { slugsForUser } from '@/lib/access';
 
 export const dynamic = 'force-dynamic';
 
-const SLUGS = ['quotequarry', 'investors-compass', 'money-rulebook', 'debt-free-doctrine'];
+const SLUGS = ['everstoke', 'ankahi-tareekh'];
 
 export async function GET(req) {
   const user = await getUser(req);

@@ -73,7 +73,7 @@ export async function state() {
   })();
   Object.assign(merged, legacy);
 
-  const slugs = ['quotequarry', 'investors-compass', 'money-rulebook', 'debt-free-doctrine'];
+  const slugs = []; // 12-05: legacy channels removed; registry channels load elsewhere
   for (const slug of slugs) {
     try {
       const per = CLOUD
@@ -150,8 +150,8 @@ export async function ytTokenRaw(slug) {
   return raw || '';
 }
 
-// The four live channels (cloud mode fetches their token files from the repo).
-const LIVE_SLUGS = ['quotequarry', 'investors-compass', 'money-rulebook', 'debt-free-doctrine'];
+// Legacy live channels (none since 12-05 — the owner's channels come from the registry).
+const LIVE_SLUGS = [];
 
 export async function ytChannels() {
   return cached('yt', 5 * 60000, async () => {

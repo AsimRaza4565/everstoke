@@ -69,12 +69,12 @@ test('cuesToWords re-times cues into word timestamps relative to the clip start'
 });
 
 test('cardSvg renders a 1080x1920 branded title card with the clip title', () => {
-  const svg = cardSvg({ title: 'The Lie About Discipline', brand: 'MONEY RULEBOOK', subline: 'How money evolved', accent: '#C1272D', bg: '#120808' });
+  const svg = cardSvg({ title: 'The Lie About Discipline', brand: 'TEST BRAND', subline: 'How money evolved', accent: '#C1272D', bg: '#120808' });
   assert.match(svg, /width="1080"/);
   assert.match(svg, /height="1920"/);
   assert.match(svg, /The Lie About/, 'title line 1 (long titles wrap by design)');
   assert.match(svg, /Discipline/, 'title line 2');
-  assert.match(svg, /MONEY RULEBOOK/);
+  assert.match(svg, /TEST BRAND/);
 });
 
 test('nextUnposted returns the first unposted clip whose title passes the live dup gate', () => {

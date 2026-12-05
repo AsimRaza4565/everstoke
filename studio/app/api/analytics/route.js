@@ -10,7 +10,7 @@ import { slugsForUser } from '@/lib/access';
 
 export const dynamic = 'force-dynamic';
 
-const SLUGS = ['quotequarry', 'investors-compass', 'money-rulebook', 'debt-free-doctrine'];
+const SLUGS = []; // registry channels are added below
 const cache = { at: 0, data: null };
 
 async function accessToken(slug) {

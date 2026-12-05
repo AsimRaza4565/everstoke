@@ -4,7 +4,7 @@
 # single-channel runs or batch runs.
 #
 # Tokens: each channel stores its token in secret YT_TOKEN_<SLUG> where
-# <SLUG> = slug uppercased with dashes -> underscores (quote-quarry -> QUOTE_QUARRY).
+# <SLUG> = slug uppercased with dashes -> underscores (ankahi-tareekh -> ANKAHI_TAREEKH).
 # Docs are produced by yt-deepdive on each channel's docDay INSIDE the pipeline
 # run (cadence: 1 short/day, weekly doc, Sunday break — enforced in the engine).
 
@@ -21,11 +21,8 @@ on:
     # Dormant fleet (everstoke adoption 11-03): these channels are inactive in
     # the registry, so their cron windows produced empty no-op runs. Uncomment
     # a line when its channel is reactivated (registry cron must match).
-    # - cron: '13 2 * * *' # quotequarry (02:13)
-    # - cron: '47 2 * * *' # investors-compass (02:47)
-    # - cron: '21 3 * * *' # money-rulebook (03:21)
-    # - cron: '53 3 * * *' # debt-free-doctrine (03:53)
     # - cron: '33 2 * * *' # wizard channels (02:33)
+    # - cron: '37 1 * * *' # ankahi-tareekh (01:37) — uncomment when activated
   workflow_dispatch:
     inputs:
       channel:

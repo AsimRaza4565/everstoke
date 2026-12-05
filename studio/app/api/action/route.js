@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic';
 const REPO = ENV.GITHUB_REPO || 'AsimRaza4565/everstoke';
 const TOKEN = ENV.GITHUB_TOKEN || ENV.GITHUB_PAT || '';
 
-const SLUGS = ['everstoke', 'quotequarry', 'investors-compass', 'money-rulebook', 'debt-free-doctrine'];
+const SLUGS = ['everstoke', 'ankahi-tareekh'];
 
 // action (+ optional slug) → workflow file + inputs
 const MAP = {
