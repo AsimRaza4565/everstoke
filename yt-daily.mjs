@@ -379,9 +379,8 @@ EXISTING VIDEO TITLES on this channel — your thumb_headline MUST NOT duplicate
       try { await yt.thumbnails.set({ videoId, media: { body: Readable.from(out.thumb) } }); console.log('  ✓ thumbnail set'); } catch (e) { console.log(`  ⚠ thumbnail set FAILED (${String(e?.message || e).slice(0, 120)})`); }
     }
     else console.log('  ⚠ no thumbnail rendered — video keeps its auto frame');
-    try {
-      await yt.commentThreads.insert({ part: 'snippet', requestBody: { snippet: { videoId, topLevelComment: { snippet: { textOriginal: `Which one hit hardest? 👇 Subscribe for daily ${b.kwShort}.` } } } } });
-    } catch { }
+    // 12-05: the comment is posted by first-comments.mjs once the video is public
+    // (YouTube rejects comments on private videos, so posting here always failed)
     // archive the render (GitHub Release asset, <videoId>.mp4) so the recycler
     // never needs to download from YouTube
     try {
@@ -389,7 +388,7 @@ EXISTING VIDEO TITLES on this channel — your thumb_headline MUST NOT duplicate
         await archiveUpload(videoId, `fb-outbox/${slug}/${stamp}.mp4`, (m) => console.log('  ' + m));
       }
     } catch (e) { console.log(`  [archive] skipped: ${String(e.message).slice(0, 60)}`); }
-    results.push({ videoId, publishAt, title: meta.title });
+    results.push({ videoId, publishAt, title: meta.title, comment: `Which one hit hardest? 👇 Subscribe for daily ${b.kwShort}.` });
 
     // ---- Video frames → FB image posts ----
     // 2026-10-23 owner: platforms paused (YouTube-only focus) — skip FB images

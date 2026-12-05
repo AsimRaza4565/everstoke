@@ -1,0 +1,52 @@
+name: "💬 First Comments — posts each video's question once it is public"
+
+on:
+  # cron-job.org external trigger ~20 min after the slots (Shorts 22:35 UTC,
+  # docs 21:00 UTC). Videos upload PRIVATE and YouTube refuses comments on
+  # private videos, so the upload only saves the text (first-comments.mjs).
+  repository_dispatch:
+    types: [first-comment]
+  schedule:
+    # backup only: GitHub cron on this repo runs hours late (observed 4-8h);
+    # repeat runs are safe, a video that already has the comment is skipped
+    - cron: '55 23 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run (report only, post nothing)'
+        default: false
+        type: boolean
+
+concurrency:
+  group: first-comments
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  comment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: 📥 Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: ⚙️ Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: "📦 Install Dependencies (no install scripts, only googleapis is needed)"
+        run: npm ci --ignore-scripts || npm install --ignore-scripts
+
+      - name: 💬 Post first comments
+        env:
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YT_TOKEN_EVERSTOKE: ${{ secrets.YT_TOKEN_EVERSTOKE }}
+          YT_TOKEN_QUOTEQUARRY: ${{ secrets.YT_TOKEN_QUOTEQUARRY }}
+          YT_TOKEN_INVESTORS_COMPASS: ${{ secrets.YT_TOKEN_INVESTORS_COMPASS }}
+          YT_TOKEN_MONEY_RULEBOOK: ${{ secrets.YT_TOKEN_MONEY_RULEBOOK }}
+          YT_TOKEN_DEBT_FREE_DOCTRINE: ${{ secrets.YT_TOKEN_DEBT_FREE_DOCTRINE }}
+        run: node first-comments.mjs ${{ inputs.dry_run && '--dry-run' || '' }}

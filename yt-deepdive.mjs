@@ -594,26 +594,12 @@ const res = await yt.videos.insert({
 await yt.thumbnails.set({ videoId: res.data.id, media: { body: Readable.from(thumb) } }).catch(() => { });
 
 // 2026-11-23 PINNED DISCUSSION COMMENT:
-// Automatically post a brief discussion question / poll as the top-level
+// A brief discussion question / poll, saved with the video and posted as the top-level
 // channel comment for engagement only (no subscribe asks).
 const commentText = script.pinned_comment
   || 'Which chapter hit hardest for you? Drop your number below 👇';
-try {
-  await yt.commentThreads.insert({
-    part: ['snippet'],
-    requestBody: {
-      snippet: {
-        videoId: res.data.id,
-        topLevelComment: {
-          snippet: { textOriginal: commentText }
-        }
-      }
-    }
-  });
-  console.log(`[long] 💬 discussion comment posted on video ${res.data.id}`);
-} catch (e) {
-  console.log(`[long] comment post skipped: ${String(e.message).slice(0, 70)}`);
-}
+// 12-05: posted by first-comments.mjs once the video is public (YouTube
+// rejects comments on private videos, so posting at upload always failed).
 
 const st = loadState();
 st[slug] = st[slug] || {};
@@ -622,7 +608,7 @@ if (longSeed) {
   st[slug].usedLongSeeds = [...(st[slug].usedLongSeeds || []), longSeed.title].slice(-40);
   st[slug].todayTopic = { at: today(), topic: longSeed.title };
 }
-st[slug].deepdiveVideo = { videoId: res.data.id, publishAt, title: `${script.title} | ${b.authority}` };
+st[slug].deepdiveVideo = { videoId: res.data.id, publishAt, title: `${script.title} | ${b.authority}`, comment: commentText };
 // #99 shared-pool ledger: count this successful upload against the daily budget
 st[slug].uploadsToday = nextCounter(st[slug].uploadsToday);
 saveChannelState(slug, st[slug]);
