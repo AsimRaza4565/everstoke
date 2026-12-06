@@ -25,6 +25,7 @@ import { capabilityProviders } from './studio/lib/provider-catalog.js';
 import { resolveBinary } from './lib/ffmpeg.mjs';
 import { loadEnv } from './lib/env.mjs';
 // Urdu Shorts (12-05): used only when the kit sets language 'ur' / ttsEngine 'gemini'
+import { urduThumbLines } from './lib/urdu-doc.mjs';
 import { buildUrduShortsPrompt, buildUrduReviewPrompt, validUrduScript, validUrduReview, normalizeUrduScript, digitizeUrduYears } from './lib/urdu-script.mjs';
 import { geminiJson, DEFAULT_URDU_MODELS } from './lib/gemini-text.mjs';
 import { synthesizeSpeech } from './lib/gemini-tts.mjs';
@@ -364,6 +365,42 @@ async function renderOverlay(pageId, brand, hook, bodyLines, takeaway, withNarra
 // SEO metadata (playbook Part 3)
 // ---------------------------------------------------------------------------
 const capitalized = (s) => titleCase(s);
+
+/**
+ * Urdu Short thumbnail (owner, 12-06: the Short's thumbnail showed the Roman
+ * headline while the documentary's shows Urdu). The Urdu headline, big, in
+ * even lines (urduThumbLines), over a darkened clean frame, the last line in
+ * yellow — the documentary look on the 9:16 canvas, lines centred inside the
+ * Shorts safe zone. libass draws it (the SVG renderer has no Urdu font).
+ * Returns a 1080x1920 JPEG buffer.
+ */
+export function urduShortThumbLayout(title) {
+  const lines = urduThumbLines(title);
+  // Nastaliq draws at ~0.4x its size: these fill ~60-70% of the width
+  // and a long line shrinks so it never wraps (wide letters such as س ط take
+  // up to ~0.16 x size px per character; the style leaves 900px for a line)
+  const longest = Math.max(1, ...lines.map((l) => l.length));
+  const size = Math.min(lines.length === 1 ? 520 : lines.length === 2 ? 480 : 400, Math.floor(5600 / longest));
+  const gap = Math.round(size * 0.55);
+  const top = 900 - ((lines.length - 1) * gap) / 2;
+  return lines.map((text, k) => ({
+    text, y: Math.round(top + k * gap), size, outline: 14, shadow: 8,
+    color: k === lines.length - 1 ? ASS_YELLOW : ASS_WHITE,
+  }));
+}
+
+export function renderUrduShortThumbnail(title, frameFile, outFile) {
+  const headings = urduShortThumbLayout(title);
+  if (!headings.length || !headings[0].text) throw new Error('no Urdu thumbnail headline');
+  const assFile = outFile.replace(/\.jpe?g$/i, '') + '.ass';
+  fs.writeFileSync(assFile, buildAssCaptions([], { urdu: true, w: 1080, h: 1920, headings, dur: 5 }), 'utf8');
+  const ass = path.relative(process.cwd(), assFile).replace(/\\/g, '/');
+  execFileSync(FF, ['-y', '-v', 'error', '-i', frameFile, '-vf',
+    `scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,eq=brightness=-0.12:saturation=1.08,ass=${ass}:fontsdir=image-tools/fonts`,
+    '-frames:v', '1', '-q:v', '2', outFile]);
+  fs.rmSync(assFile, { force: true });
+  return fs.readFileSync(outFile);
+}
 
 /**
  * Build the SVG for a YouTube thumbnail (1280x720 landscape default, or 1080x1920 9:16 vertical for Shorts).
@@ -1169,7 +1206,11 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
       if (extracted) break;
     }
     if (!extracted) throw new Error('no frame extracted from b-roll clip');
-    thumb = await renderYouTubeThumbnail(script.thumbHeadline || script.hook, frameFile, { accent: brand.accent, eyebrow: brand.eyebrow || brand.label, vertical: true });
+    // Urdu Shorts: the Urdu headline (owner, 12-06), never the Roman one
+    thumb = isUrdu && script.thumbHeadlineUr
+      ? renderUrduShortThumbnail(script.thumbHeadlineUr, frameFile, `${POOL_DIR}/yt-thumb-ur-${page.id}.jpg`)
+      : await renderYouTubeThumbnail(script.thumbHeadline || script.hook, frameFile, { accent: brand.accent, eyebrow: brand.eyebrow || brand.label, vertical: true });
+    if (isUrdu && !script.thumbHeadlineUr) console.log('      [YT Script] ⚠ no Urdu thumbnail headline — Roman thumbnail used');
     fs.rmSync(frameFile, { force: true });
   } catch (e) { console.log(`      [YT Script] Thumbnail skipped (${String(e.message).slice(0, 80)})`); }
 

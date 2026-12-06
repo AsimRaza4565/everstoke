@@ -447,3 +447,37 @@ test('history kits drop cartoon, drama and meme seeds but keep real history, Urd
   assert.deepEqual(kept, ['سلطنت عثمانیہ کی تاریخ', 'Fall of Baghdad 1258 explained']);
   assert.deepEqual(filterOnNicheSeeds(vids, HISTORY_OFF_NICHE_RE).map((v) => v.title), ['Fall of Baghdad 1258 explained'], 'default still drops non-English titles');
 });
+
+// 12-06 (owner): the Urdu Short's thumbnail showed the Roman headline; it must
+// show the headline in Urdu script, like the documentary thumbnail
+test('urdu short thumbnail: Urdu headline from thumb_ur, screen hook as fallback', async () => {
+  const { urduThumbHeadline } = await import('../lib/urdu-script.mjs');
+  assert.match(buildUrduShortsPrompt({ seed: 'babur', brand: {} }), /"thumb_ur"/);
+  const s = normalizeUrduScript({ ...goodScript(), thumb_ur: 'سلطان کا خفیہ راستہ' });
+  assert.equal(s.thumbHeadlineUr, 'سلطان کا خفیہ راستہ');
+  // no thumb_ur: the Urdu screen hook stands in, never the Roman headline
+  const f = normalizeUrduScript({ ...goodScript(), thumb_ur: undefined, screen_hook: 'دیواریں کیسے گریں؟' });
+  assert.equal(f.thumbHeadlineUr, 'دیواریں کیسے گریں؟');
+  assert.equal(urduThumbHeadline('SULTAN KA RAASTA'), '', 'Roman text is not an Urdu headline');
+  assert.equal(urduThumbHeadline('سَن ۱۵۲۶ کی جنگ'), 'سَن 1526 کی جنگ', 'years show as digits');
+});
+
+test('urdu short thumbnail: big even lines, last line yellow, long lines shrink', async () => {
+  const { urduShortThumbLayout } = await import('../youtube-engine.mjs');
+  const two = urduShortThumbLayout('بابر کا وطن کس نے چھینا؟');
+  assert.deepEqual(two.map((h) => h.text), ['بابر کا وطن', 'کس نے چھینا؟']);
+  assert.equal(two[1].color, '&H3DD9FF&');
+  assert.equal(two[0].color, '&HFFFFFF&');
+  assert.ok(two[0].size >= 450, 'a short headline is drawn big');
+  const three = urduShortThumbLayout('سلطان محمد فاتح نے قسطنطنیہ کیسے فتح کیا اور یورپ کیوں ہل گیا');
+  assert.equal(three.length, 3);
+  for (const h of three) assert.ok(h.size * 0.16 * h.text.length <= 900, `"${h.text}" must fit on one line`);
+  // centred in the Shorts safe zone
+  const mid = (three[0].y + three[2].y) / 2;
+  assert.ok(Math.abs(mid - 900) <= 1);
+});
+
+test('urdu short thumbnail: the Short renders the Urdu thumbnail for Urdu scripts', () => {
+  const src = fs.readFileSync('youtube-engine.mjs', 'utf8');
+  assert.match(src, /isUrdu && script\.thumbHeadlineUr\s*\n?\s*\? renderUrduShortThumbnail\(script\.thumbHeadlineUr/);
+});
