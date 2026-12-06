@@ -17,6 +17,9 @@
     "updatedBy": "everstoke: weekly Sunday-only documentaries per owner design"
   },
   "ankahi-tareekh": {
+    "docDays": [
+      "Sun"
+    ],
     "shortDays": [
       "Mon",
       "Tue",
@@ -26,7 +29,7 @@
       "Sat"
     ],
     "shortsSource": "generated",
-    "updated": "2026-12-05T05:15:02.541Z",
-    "updatedBy": "ankahi-tareekh setup: 1 Urdu Short a day at 15:00 UTC (8 PM PKT), no documentaries"
+    "updated": "2026-12-06T10:00:00.000Z",
+    "updatedBy": "ankahi-tareekh: 1 Urdu Short Mon-Sat at 15:00 UTC (8 PM PKT) + weekly Urdu documentary Sunday 15:00 UTC (8 PM PKT)"
   }
 }

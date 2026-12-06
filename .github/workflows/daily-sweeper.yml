@@ -74,6 +74,8 @@ jobs:
           YT_TOKEN_EVERSTOKE: ${{ secrets.YT_TOKEN_EVERSTOKE }}
           YT_TOKEN_ANKAHI_TAREEKH: ${{ secrets.YT_TOKEN_ANKAHI_TAREEKH }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          # 12-06: Ankahi Tareekh's own Gemini key (lib/channel-keys.mjs applyChannelGeminiKey)
+          GEMINI_API_KEY_ANKAHI_TAREEKH: ${{ secrets.GEMINI_API_KEY_ANKAHI_TAREEKH }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}

@@ -1,0 +1,201 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {
+  URDU_DOC_CHAPTERS, buildUrduDocPrompt, buildUrduDocReviewPrompt, validUrduEpisode, validUrduDocReview,
+  normalizeUrduEpisode, docSections, docTakes, cutPlan, buildUrduDocMeta,
+} from '../lib/urdu-doc.mjs';
+import { applyChannelGeminiKey, applyChannelKeys, channelGeminiEnvName, dropChannelKeys, resetSharedKeyStash } from '../lib/channel-keys.mjs';
+import { resolveBrand } from '../lib/brand-resolve.mjs';
+
+const UR = Array.from({ length: 125 }, () => 'سلطنت').join(' ');
+const episode = (over = {}) => ({
+  title: 'Sultan Ki Ankahi Kahani',
+  title_ur: 'سلطان کی ان کہی کہانی',
+  thumb_headline: 'sultan ka raaz',
+  description_hook: 'Yeh kahani sach hai.',
+  pinned_comment: 'Aap ke khayal mein kya hota?',
+  religious: 'false',
+  tags: ['Ottoman Empire', 'mehmed ii', 'bad tag!'],
+  intro: { ur: 'سَن چودہ سو ترپن میں', roman: 'San 1453 mein' },
+  chapters: Array.from({ length: URDU_DOC_CHAPTERS }, (_, i) => ({ title: `Baab ${i + 1}`, title_ur: 'باب', ur: UR, roman: 'roman line' })),
+  outro: { ur: 'اگلے اتوار', roman: 'Agle itwar' },
+  facts: ['Constantinople fell in 1453'],
+  ...over,
+});
+
+test('validUrduEpisode: needs 6 full chapters with Urdu and Roman text', () => {
+  assert.equal(validUrduEpisode(episode()), true);
+  assert.equal(validUrduEpisode(episode({ chapters: episode().chapters.slice(0, 5) })), false, 'too few chapters');
+  const short = episode();
+  short.chapters[2] = { ...short.chapters[2], ur: 'بہت مختصر' };
+  assert.equal(validUrduEpisode(short), false, 'a truncated chapter');
+  assert.equal(validUrduEpisode(episode({ intro: { ur: 'only latin', roman: 'x' } })), false, 'intro must be Urdu script');
+  assert.equal(validUrduDocReview({ verdict: 'reject' }), true);
+  assert.equal(validUrduDocReview({ verdict: 'fixed', script: episode() }), true);
+  assert.equal(validUrduDocReview({ verdict: 'fixed', script: {} }), false);
+});
+
+test('normalizeUrduEpisode: cleans tags, the religious flag, the year word and the headline', () => {
+  const ep = normalizeUrduEpisode(episode({ intro: { ur: 'سن چودہ سو ترپن میں', roman: 'San 1453 mein' } }));
+  assert.equal(ep.religious, false);
+  assert.deepEqual(ep.tags, ['ottoman empire', 'mehmed ii']);
+  assert.equal(ep.thumbHeadline, 'SULTAN KA RAAZ');
+  assert.match(ep.intro.ur, /^سَن /, 'bare سن gets the zabar for the voice');
+  assert.equal(ep.chapters.length, URDU_DOC_CHAPTERS);
+  assert.equal(ep.titleUr, 'سلطان کی ان کہی کہانی');
+});
+
+test('docTakes: 6 voice requests for intro + 6 chapters + outro, every section once, in order', () => {
+  const sections = docSections(normalizeUrduEpisode(episode()));
+  assert.equal(sections.length, 8);
+  const takes = docTakes(sections.length);
+  assert.equal(takes.length, 6);
+  assert.deepEqual(takes.flat(), [0, 1, 2, 3, 4, 5, 6, 7]);
+  assert.deepEqual(takes[0], [0, 1]);
+  assert.deepEqual(takes[5], [6, 7]);
+});
+
+test('cutPlan: a cut about every 14s; fewer cuts when the library is short; null below one per segment', () => {
+  assert.deepEqual(cutPlan([12, 70, 70], 100), [1, 5, 5]);
+  const scaled = cutPlan([12, 70, 70], 7);
+  assert.equal(scaled.reduce((a, b) => a + b, 0), 7);
+  assert.ok(scaled.every((n) => n >= 1));
+  assert.equal(cutPlan([12, 70, 70], 2), null);
+});
+
+test('buildUrduDocMeta: Roman Urdu title, chapter list from 00:00, AI note, story tags first', () => {
+  const brand = resolveBrand('ankahi-tareekh');
+  const ep = normalizeUrduEpisode(episode());
+  const meta = buildUrduDocMeta({ brand, ep, chapterStarts: [0, 61, 125, 190, 250, 318], musicCredit: 'Track — Artist', prevVideoId: 'abc123' });
+  assert.match(meta.title, /^Sultan Ki Ankahi Kahani/);
+  assert.ok(meta.title.length <= 95);
+  assert.match(meta.description, /^Yeh kahani sach hai\./);
+  assert.match(meta.description, /\n00:00 Baab 1\n01:01 Baab 2\n/);
+  assert.doesNotMatch(meta.description, /AI se tayyar/, 'no AI-voice line (owner 12-06)');
+  assert.match(meta.description, /watch\?v=abc123/);
+  assert.equal(meta.tags[0], 'ottoman empire');
+  assert.ok(meta.tags.length <= 15);
+});
+
+test('prompts: the documentary prompt carries the fact, safety and year rules; the review returns a verdict', () => {
+  const p = buildUrduDocPrompt({ brand: resolveBrand('ankahi-tareekh'), themeLine: 'Topic: X', avoid: ['Old Title'] });
+  assert.match(p, /Exactly 6 chapters/);
+  assert.match(p, /Sahaba/);
+  assert.match(p, /سَن/);
+  assert.match(p, /"Old Title"/);
+  assert.match(buildUrduDocReviewPrompt(episode()), /"verdict":"ok\|fixed\|reject"/);
+});
+
+test('channel config: Ankahi Tareekh documentaries on Sunday 15:00 UTC; Everstoke unchanged', () => {
+  const a = resolveBrand('ankahi-tareekh');
+  assert.deepEqual(a.docDays, ['Sun']);
+  assert.equal(a.longSlot, '15:00');
+  assert.ok(!a.shortDays.includes('Sun'), 'Sunday stays Short-free: the doc gets the whole voice quota');
+  const e = resolveBrand('everstoke');
+  assert.equal(e.longSlot, '21:00');
+  assert.notEqual(e.language, 'ur');
+});
+
+test('own Gemini key: GEMINI_API_KEY_<SLUG> replaces the shared key for that channel only, and is restored', () => {
+  resetSharedKeyStash();
+  const env = { GEMINI_API_KEY: 'shared', GEMINI_API_KEY_ANKAHI_TAREEKH: 'own' };
+  assert.equal(channelGeminiEnvName('ankahi-tareekh'), 'GEMINI_API_KEY_ANKAHI_TAREEKH');
+  assert.equal(applyChannelGeminiKey('everstoke', env), false);
+  assert.equal(env.GEMINI_API_KEY, 'shared');
+  assert.equal(applyChannelGeminiKey('ankahi-tareekh', env), true);
+  assert.equal(env.GEMINI_API_KEY, 'own');
+  dropChannelKeys(['gemini'], env);
+  assert.equal(env.GEMINI_API_KEY, 'shared');
+  // applyChannelKeys applies it too (deepdive, sweeper and the AI adapter call that)
+  resetSharedKeyStash();
+  applyChannelKeys('ankahi-tareekh', env);
+  assert.equal(env.GEMINI_API_KEY, 'own');
+  dropChannelKeys(['gemini'], env);
+  assert.equal(env.GEMINI_API_KEY, 'shared');
+  resetSharedKeyStash();
+});
+
+test('no tiny-whys key or path anywhere in the project code', () => {
+  const files = ['lib/channel-keys.mjs', 'lib/gemini-text.mjs', 'lib/gemini-tts.mjs', 'yt-daily.mjs', 'yt-deepdive-ur.mjs', 'channel-pipeline.mjs', 'clip-library-refill.mjs'];
+  for (const f of files) assert.doesNotMatch(fs.readFileSync(f, 'utf8'), /tiny-?whys/i, f);
+});
+
+test('on-screen Urdu (owner 12-06): chapter labels are Urdu ordinal words; the band and end card carry no English but the channel name', async () => {
+  const { urduChapterLabel, URDU_DOC_TAGLINE } = await import('../lib/urdu-doc.mjs');
+  assert.equal(urduChapterLabel(1), 'باب 1');
+  assert.equal(urduChapterLabel(6), 'باب 6');
+  assert.match(URDU_DOC_TAGLINE, /^[؀-ۿ\s]+$/);
+  const src = fs.readFileSync('yt-deepdive-ur.mjs', 'utf8');
+  for (const english of ['HAR ITWAR', 'BAAB', 'DASTAAN', '// URDU', 'b.eyebrow']) assert.ok(!src.includes(english), english);
+});
+
+test('buildAssCaptions: a heading can be right-aligned at its own x; the default stays centred', async () => {
+  const { buildAssCaptions } = await import('../youtube-engine.mjs');
+  const words = [{ w: 'ایک', s: 0, d: 0.4 }];
+  const right = buildAssCaptions(words, { urdu: true, w: 1920, h: 1080, headings: [{ text: 'پہلا باب', x: 1860, y: 935, align: 'right' }] });
+  assert.ok(right.includes(String.raw`{\an6\q0\pos(1860,935)}پہلا باب`));
+  const centred = buildAssCaptions(words, { urdu: true, headings: [{ text: 'عنوان', y: 600 }] });
+  assert.ok(centred.includes(String.raw`{\an5\q0\pos(540,600)}عنوان`));
+});
+
+test('on-screen years stay digits (owner 12-06): Urdu numerals in titles become 1638; spoken lines keep their words', async () => {
+  const { toLatinDigits } = await import('../lib/urdu-doc.mjs');
+  assert.equal(toLatinDigits('۱۶۳۸ کی سچائی'), '1638 کی سچائی');
+  assert.equal(toLatinDigits('٢٠٢٠'), '2020');
+  const ep = normalizeUrduEpisode(episode({ title_ur: 'لال قلعہ ۱۶۳۸', intro: { ur: 'سَن سولہ سو اڑتیس میں', roman: 'San 1638 mein' } }));
+  assert.equal(ep.titleUr, 'لال قلعہ 1638');
+  assert.equal(ep.chapters[0].titleUr, 'باب');
+  assert.match(ep.intro.ur, /سولہ سو اڑتیس/, 'the voice line is untouched');
+  assert.match(buildUrduDocPrompt({ brand: resolveBrand('ankahi-tareekh'), themeLine: 'x' }), /in digits \(1638\)/);
+});
+
+test('urduThumbLines: the thumbnail title in even lines, digits kept, no word lost', async () => {
+  const { urduThumbLines } = await import('../lib/urdu-doc.mjs');
+  const t = 'شاہجہان نے لال قلعہ کیوں بنوایا؟ ۱۶۳۸ کی سچائی';
+  const lines = urduThumbLines(t);
+  assert.equal(lines.length, 3);
+  assert.equal(lines.join(' '), t.replace('۱۶۳۸', '1638'));
+  assert.deepEqual(urduThumbLines('مختصر عنوان'), ['مختصر عنوان']);
+  assert.equal(urduThumbLines('سلطان محمد فاتح کی کہانی').length, 2);
+});
+
+test('documentary screens (owner 12-06): yellow chapter titles, Urdu thumbnail without captions or band', () => {
+  const src = fs.readFileSync('yt-deepdive-ur.mjs', 'utf8');
+  assert.match(src, /toLatinDigits\(sections\[i\]\.titleUr\), x: 1860, y: 1022, size: 116, color: ASS_YELLOW/);
+  assert.match(src, /const thumb = renderUrduThumb\(frameFile, ep\.titleUr/);
+  assert.ok(!src.includes('renderYouTubeThumbnail'), 'the Roman-headline thumbnail is gone');
+});
+
+test('outro (owner 12-06): the lesson, then the fixed closing line; the model own "aglay Itwar" invitation is removed', async () => {
+  const { withFixedClosing, URDU_DOC_CLOSING } = await import('../lib/urdu-doc.mjs');
+  const o = withFixedClosing({
+    ur: 'لال قلعہ ایک تہذیب کی علامت ہے۔ ایسے ہی واقعات کے لیے اگلے اتوار ان کہی تاریخ کے ساتھ جڑے رہیے۔',
+    roman: 'Lal Qila aik tehzeeb ki alamat hai. Aise hi waqiat ke liye aglay Itwar Ankahi Tareekh ke sath juray rahiye.',
+  });
+  assert.equal(o.ur, `لال قلعہ ایک تہذیب کی علامت ہے۔ ${URDU_DOC_CLOSING.ur}`);
+  assert.equal(o.roman, `Lal Qila aik tehzeeb ki alamat hai. ${URDU_DOC_CLOSING.roman}`);
+  assert.doesNotMatch(o.ur, /اتوار/);
+  assert.doesNotMatch(o.roman, /itwar/i);
+  const ep = normalizeUrduEpisode(episode());
+  assert.ok(ep.outro.ur.endsWith('ان کہی تاریخ کے ساتھ جڑے رہیے۔'), 'every episode ends on the fixed line');
+  assert.ok(ep.outro.roman.endsWith('Ankahi Tareekh ke sath jurray rahiye.'));
+});
+
+test('AI-use option (owner 12-06): uploads never touch it — no code sends containsSyntheticMedia false, and true only for aiDisclosure kits', () => {
+  const files = ['yt-daily.mjs', 'yt-deepdive-ur.mjs', 'yt-deepdive.mjs', 'channel-pipeline.mjs', 'sweeper.mjs'];
+  for (const f of files) {
+    const src = fs.readFileSync(f, 'utf8');
+    assert.doesNotMatch(src, /containsSyntheticMedia:\s*false/, `${f} must not set the AI-use option to No`);
+    for (const m of src.matchAll(/containsSyntheticMedia/g)) {
+      const around = src.slice(Math.max(0, m.index - 60), m.index);
+      assert.match(around, /b\.aiDisclosure \? \{ $/, `${f}: the AI-use field is sent only when the kit asks for it`);
+    }
+  }
+  assert.equal(resolveBrand('ankahi-tareekh').aiDisclosure, false, 'Ankahi uploads leave the option unselected');
+});
+
+test('titles (owner 12-06): no " | Ankahi Tareekh" ending on documentaries', () => {
+  const meta = buildUrduDocMeta({ brand: resolveBrand('ankahi-tareekh'), ep: normalizeUrduEpisode(episode()) });
+  assert.equal(meta.title, 'Sultan Ki Ankahi Kahani');
+});

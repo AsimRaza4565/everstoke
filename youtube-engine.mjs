@@ -14,19 +14,21 @@ import path from 'node:path'; // restored — the #72 dead-code range accidental
 import sharp from 'sharp';
 import { EMBEDDED_FONTS_CSS } from './typography-poster-engine.mjs';
 import { ensurePoolClip } from './cinematic-engine.mjs';
-import { getTopicClip } from './youtube-clips.mjs';
+import { getTopicClip, getLibraryClip } from './youtube-clips.mjs';
+import { loadLibrary, libraryClips, loadUsage, saveUsage, recordUsage, orderLibraryClips, isReligiousStory } from './lib/clip-library.mjs';
 import { planShortShots, sceneryClipCount } from './lib/shorts-shots.mjs';
-import { OFF_NICHE_TAG_RE } from './lib/niche-guard.mjs';
+import { compressPauses, buildKeepAudioFilter, igSection, planIgShots, clipStartOffset, buildIgSegmentFilter } from './lib/ig-short.mjs';
+import { OFF_NICHE_TAG_RE, HISTORY_OFF_NICHE_RE } from './lib/niche-guard.mjs';
 import { routeAndCall } from './lib/ai-adapter.mjs';
 import { capabilityProviders } from './studio/lib/provider-catalog.js';
 
 import { resolveBinary } from './lib/ffmpeg.mjs';
 import { loadEnv } from './lib/env.mjs';
 // Urdu Shorts (12-05): used only when the kit sets language 'ur' / ttsEngine 'gemini'
-import { buildUrduShortsPrompt, buildUrduReviewPrompt, validUrduScript, validUrduReview, normalizeUrduScript, romanWordTimings } from './lib/urdu-script.mjs';
+import { buildUrduShortsPrompt, buildUrduReviewPrompt, validUrduScript, validUrduReview, normalizeUrduScript, digitizeUrduYears } from './lib/urdu-script.mjs';
 import { geminiJson, DEFAULT_URDU_MODELS } from './lib/gemini-text.mjs';
 import { synthesizeSpeech } from './lib/gemini-tts.mjs';
-import { parseSilenceDetect, expectedBoundaries, pickSectionCuts } from './lib/voice-split.mjs';
+import { parseSilenceDetect, expectedBoundaries, pickSectionCuts, speechWordTimings } from './lib/voice-split.mjs';
 
 loadEnv();
 const FF = resolveBinary('ffmpeg');
@@ -79,6 +81,17 @@ export function wrapTextToLines(text, maxChars) {
 const escapeXml = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const titleCase = (s) => String(s || '').toLowerCase().replace(/(?<!['’])\b([a-z])/g, (m, p) => p.toUpperCase());
 const stripPunct = (s) => String(s || '').replace(/[.,!?;:"'’"“”—–\u2010\u2011\u2012\u2212-]/g, '').trim();
+// Urdu captions keep zer/zabar/pesh (they guide reading) and drop Urdu and
+// Latin punctuation. URDU_FONT ships in image-tools/fonts (OFL licence).
+const stripUrduPunct = (s) => String(s || '').replace(/[،۔؟؛٫٬.,!?;:"'’“”—–-]/g, '').trim();
+const URDU_FONT = 'Noto Nastaliq Urdu';
+// the year word: it starts a caption that also holds the year after it
+const URDU_YEAR_WORDS = new Set(['سَن', 'سن', 'سنہ']);
+// '#C9A227' -> '&H27A2C9&' (ASS colours are BGR)
+const assColor = (hex) => {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(String(hex || ''));
+  return m ? `&H${m[3]}${m[2]}${m[1]}&`.toUpperCase() : ASS_YELLOW;
+};
 
 // ---------------------------------------------------------------------------
 // Spoken script — written FOR the voice: contractions, short sentences, a
@@ -141,11 +154,13 @@ function narrate(scriptText, tag, voice = '') {
 // 12-05 Gemini voice lane (kit ttsEngine 'gemini', e.g. the Urdu channel).
 // ONE request per Short (free tier: 10 a day): the whole story is spoken in
 // one take, then cut into sections at the pauses nearest each section's
-// expected start (lib/voice-split.mjs). `text` is spoken; `cap` (Roman Urdu)
-// is what the captions show, timed across each section's audio. Unlike
+// expected start (lib/voice-split.mjs). `text` is spoken; `cap` is what the
+// captions show (Urdu script by default, Roman Urdu if the kit sets
+// captions: 'roman'), timed on the section's SPEECH, skipping its pauses
+// (12-05: the even spread ran ahead of the voice at every pause). Unlike
 // narrate(), a failure THROWS: a silent or wrong-voice Short must never be
 // uploaded on this channel.
-async function narrateGeminiStory(sections, tag, brand) {
+export async function narrateGeminiStory(sections, tag, brand) {
   fs.mkdirSync(POOL_DIR, { recursive: true });
   const full = path.resolve(`${POOL_DIR}/yt-tts-${tag}-full.wav`);
   const { duration } = await synthesizeSpeech(sections.map((s) => s.text).join('\n\n'), { voice: brand.voice, style: brand.ttsStyle || '', outFile: full });
@@ -158,7 +173,17 @@ async function narrateGeminiStory(sections, tag, brand) {
   const parts = sections.map((s, i) => {
     const file = path.resolve(`${POOL_DIR}/yt-tts-${tag}-s${i}.wav`);
     runFfmpeg(['-y', '-i', full, '-ss', String(edges[i]), '-to', String(edges[i + 1]), '-c:a', 'pcm_s16le', file]);
-    return { file, words: romanWordTimings(s.cap || s.text, edges[i + 1] - edges[i]), engine: 'gemini' };
+    const len = edges[i + 1] - edges[i];
+    const local = silences
+      .filter((x) => x.end > edges[i] && x.start < edges[i + 1])
+      .map((x) => ({ start: x.start - edges[i], end: x.end - edges[i] }));
+    let words = speechWordTimings(s.cap || s.text, len, local);
+    // Urdu captions show years as digits ("سَن 958") while the voice says the words
+    if (s.yearDigits !== undefined) {
+      words = digitizeUrduYears(words, s.yearDigits, (spoken, roman) =>
+        console.log(`      [captions] section ${i + 1}: spoken year ${spoken} is not in the Roman line (${roman.join(', ')}), caption keeps the words — check the year`));
+    }
+    return { file, words, duration: len, engine: 'gemini' };
   });
   fs.rmSync(full, { force: true });
   return parts;
@@ -183,29 +208,71 @@ export function buildAssCaptions(words, opts = {}) {
   const H = opts.h || 1920;
   const CX = opts.x || Math.round(W / 2);
   const CY = opts.y || 1260;
-  const SIZE = opts.size || 110;
-  const clean = words.map((w) => ({ ...w, t: stripPunct(w.w).toUpperCase() })).filter((w) => w.t);
-  // group into cues of <=3 words; break on sentence punctuation or a >0.45s gap
+  // 12-05 URDU CAPTIONS (opts.urdu): Nastaliq script, right to left. No case,
+  // and no keyword colour: an inline colour change splits the line and libass
+  // then lays the words out in reverse order (checked on a test frame).
+  const urdu = opts.urdu === true;
+  const SIZE = opts.size || (urdu ? 150 : 110); // Nastaliq reads ~0.6x the size of Anton
+  const clean = words
+    .map((w) => ({ ...w, t: urdu ? stripUrduPunct(w.w) : stripPunct(w.w).toUpperCase() }))
+    .filter((w) => w.t);
+  // group into cues of <=3 words (Urdu: up to 4 when they are short, since
+  // particles such as کی، نے، میں are words of their own); break on sentence
+  // punctuation or a >0.45s gap
   const cues = [];
   let cur = [];
+  const flush = () => {
+    if (cur.length) cues.push({ start: cur[0].s, end: cur[cur.length - 1].s + cur[cur.length - 1].d, words: cur });
+    cur = [];
+  };
   for (let i = 0; i < clean.length; i++) {
+    // 12-05 (owner): the year word سَن always STARTS a cue, and that cue holds
+    // the whole year ("سَن نو سو اٹھاون"), so a year is never split across two
+    // captions ("…فوج بھیج کر سَن" | "نو سو ساٹھ" in the second test video)
+    if (urdu && URDU_YEAR_WORDS.has(clean[i].t)) flush();
     cur.push(clean[i]);
-    const punct = /[.!?…]$/.test(clean[i].w);
+    const punct = /[.!?…۔؟]$/.test(clean[i].w);
     const gap = i + 1 < clean.length ? clean[i + 1].s - (clean[i].s + clean[i].d) : 0;
-    if (cur.length >= 3 || punct || gap > 0.45 || i === clean.length - 1) {
-      cues.push({ start: cur[0].s, end: cur[cur.length - 1].s + cur[cur.length - 1].d, words: cur });
-      cur = [];
-    }
+    const yearCue = urdu && URDU_YEAR_WORDS.has(cur[0].t);
+    const full = urdu
+      ? (yearCue ? cur.length >= 5 : cur.length >= 4 || (cur.length >= 3 && cur.reduce((n, w) => n + w.t.length, 0) > 12))
+      : cur.length >= 3;
+    // a short breath right after سَن does not split it from its year
+    const breaks = gap > 0.45 && !(yearCue && cur.length === 1);
+    if (full || punct || breaks || i === clean.length - 1) flush();
   }
 
   const lines = cues.map((c) => {
     const keyword = c.words.map((w) => w.t).reduce((a, b) => (b.length > a.length ? b : a), '');
-    const body = c.words.map((w) => (w.t === keyword && w.t.length > 2
-      ? `{\\c${ASS_YELLOW}}${escAss(w.t)}{\\c${ASS_WHITE}}`
-      : escAss(w.t))).join(' ');
+    const body = urdu
+      ? c.words.map((w) => escAss(w.t)).join(' ')
+      : c.words.map((w) => (w.t === keyword && w.t.length > 2
+        ? `{\\c${ASS_YELLOW}}${escAss(w.t)}{\\c${ASS_WHITE}}`
+        : escAss(w.t))).join(' ');
     const pop = `\\fad(30,30)\\t(0,90,\\fscx114\\fscy114)\\t(90,240,\\fscx100\\fscy100)`;
     return `Dialogue: 0,${assTime(c.start)},${assTime(Math.max(c.end, c.start + 0.35))},Hormozi,,0,0,0,,{\\an5\\pos(${CX},${CY})${pop}}${body}`;
   });
+  // Urdu section headings (kicker + title) are drawn here too, for the whole
+  // section: the card renderer (SVG) has no Urdu font, libass does (fontsdir).
+  // Override tags only at the start of a line, so the word order stays right.
+  // h.pop: the heading pops in at the section start (same pop as the
+  // captions, slower) and carries a soft drop shadow, so a title reads as a
+  // title and never as another caption line (owner, 12-05)
+  const headStyles = [];
+  for (const [k, h] of (opts.headings || []).entries()) {
+    if (!h?.text) continue;
+    const name = `Head${k}`;
+    const size = h.size || 120;
+    // h.outline / h.shadow override the defaults (12-06: the Urdu thumbnail)
+    const shadow = h.shadow ?? (h.pop ? 5 : 0);
+    const outline = h.outline ?? Math.max(4, Math.round(size / 14));
+    headStyles.push(`Style: ${name},${URDU_FONT},${size},${h.color || ASS_WHITE},&H000000FF,&H00000000,&H96000000,-1,0,0,0,100,100,0,0,1,${outline},${shadow},5,90,90,0,1`);
+    const pop = h.pop ? `\\fad(180,0)\\t(0,160,\\fscx112\\fscy112)\\t(160,360,\\fscx100\\fscy100)` : '';
+    // h.align 'right'/'left' anchors the heading at h.x (12-06: Urdu documentary
+    // bands read right to left); the default stays centred at the caption x
+    const an = h.align === 'right' ? 6 : h.align === 'left' ? 4 : 5;
+    lines.unshift(`Dialogue: 1,${assTime(0)},${assTime(opts.dur || 60)},${name},,0,0,0,,{\\an${an}\\q0\\pos(${h.x ?? CX},${h.y})${pop}}${escAss(h.text)}`);
+  }
 
   return `[Script Info]
 ScriptType: v4.00+
@@ -216,7 +283,8 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Hormozi,Anton,${SIZE},${ASS_WHITE},&H000000FF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,${Math.max(4, Math.round(SIZE / 14))},0,5,60,60,640,1
+Style: Hormozi,${urdu ? URDU_FONT : 'Anton'},${SIZE},${ASS_WHITE},&H000000FF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,${Math.max(4, Math.round(SIZE / 14))},0,5,60,60,640,1
+${headStyles.join('\n')}
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -597,7 +665,10 @@ export async function generateYouTubeScript(page, forcedTheme = null, opts = {})
   // (Urdu script for the voice + Roman Urdu for captions/titles). English
   // channels skip this block entirely.
   if (brand.language === 'ur') {
-    const urTrend = page.trend ? `\nPopular right now in this niche (for the topic's direction only; never copy a title or its wording): ${page.trend.videos.slice(0, 5).map((v) => `"${v.title}"`).join(' | ')}` : '';
+    // history kits drop meme, map-animation and drama titles (12-05: a
+    // "countryballs" cartoon seeded the first test video)
+    const urVideos = (page.trend?.videos || []).filter((v) => brand.theme !== 'History' || !HISTORY_OFF_NICHE_RE.test(String(v.title || '')));
+    const urTrend = urVideos.length ? `\nPopular right now in this niche (for the topic's direction only; never copy a title or its wording): ${urVideos.slice(0, 5).map((v) => `"${v.title}"`).join(' | ')}` : '';
     // Gemini only (lib/gemini-text.mjs explains why not the shared brain):
     // draft -> strict review (fix or reject) -> render. Two drafts at most.
     const models = Array.isArray(brand.scriptModels) && brand.scriptModels.length ? brand.scriptModels : DEFAULT_URDU_MODELS;
@@ -610,7 +681,8 @@ export async function generateYouTubeScript(page, forcedTheme = null, opts = {})
         if (!review.ok) { console.log(`      [YT Script] Urdu review unavailable: ${review.errors.join('; ')} — not publishing an unreviewed script`); break; }
         if (review.parsed.issues?.length) console.log(`      [YT Script] review (${review.parsed.verdict}): ${review.parsed.issues.join(' | ')}`);
         if (review.parsed.verdict === 'reject') { console.log(`      [YT Script] draft ${draftNo} rejected by review`); continue; }
-        const s = normalizeUrduScript(review.parsed.script);
+        // the reviewer may leave out "religious" (footage choice): the draft's answer then stands
+        const s = normalizeUrduScript({ religious: draft.parsed.religious, ...review.parsed.script });
         console.log(`      [YT Script] Urdu script OK (draft ${draft.model}, review ${review.model}: ${review.parsed.verdict})`);
         if (s.facts.length) console.log(`      [YT Script] facts to check: ${s.facts.join(' | ')}`);
         return { ...s, review: { verdict: review.parsed.verdict, issues: review.parsed.issues || [] }, source: `gemini:${draft.model}` };
@@ -763,32 +835,109 @@ export function buildShortSegmentFilter({ index, dur, assFile = null }) {
  * Build the Short concatenation + music-bed filtergraph with belt-and-suspenders
  * stream normalization before concat.
  */
-export function buildShortConcatFilter({ segmentCount, total }) {
+export function buildShortConcatFilter({ segmentCount, total, musicVolume = 0.13, duck = false }) {
   const normInputs = Array.from({ length: segmentCount }, (_, i) =>
     `[${i}:v]setsar=1,fps=fps=30:round=near,setpts=PTS-STARTPTS,format=yuv420p[sv${i}];` +
     `[${i}:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS[sa${i}];`
   ).join('');
   const concatStreams = Array.from({ length: segmentCount }, (_, i) => `[sv${i}][sa${i}]`).join('');
+  const vol = Number(musicVolume) > 0 && Number(musicVolume) <= 1 ? Number(musicVolume) : 0.13;
+  const fade = `atrim=0:${total},afade=t=out:st=${Math.max(0, total - 1.2).toFixed(1)}:d=1.2`;
+  // 12-05 DUCKING (kit musicDucking, owner: "the music must not be louder than
+  // the narration"). The voice drives a sidechain compressor on the music, so
+  // the bed drops ~6-8 dB while the narrator speaks and comes back in the
+  // pauses; a gentle dip around 2.5 kHz keeps the music out of the speech band
+  // (the second test's brass track masked the voice there although it was
+  // 12 dB quieter overall). Each track is first brought to one loudness
+  // (-16 LUFS; the approved tracks measured up to ~9 dB apart), so the bed
+  // volume means the same level whatever track is picked.
+  // Off = the original mix, byte for byte.
+  if (duck) {
+    return `${normInputs}${concatStreams}concat=n=${segmentCount}:v=1:a=1[vc][ac];` +
+      `[vc]format=yuv420p[v];[${segmentCount}:a]loudnorm=I=-16:TP=-1.5:LRA=11,aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,volume=${vol},equalizer=f=2500:t=q:w=1.2:g=-4,${fade}[am0];` +
+      `[ac]volume=1.414,asplit=2[acg][sc];[am0][sc]sidechaincompress=threshold=0.05:ratio=3:attack=15:release=350[am];` +
+      `[acg][am]amix=inputs=2:duration=first:normalize=0[aout]`;
+  }
   // 2026-11-27: mono TTS upmixed via -ac 2 loses -3.01 dB under FFmpeg pan law;
   // restore +3 dB (1.414x) on [ac] so narration matches pre-stereo -21 dB loudness.
   return `${normInputs}${concatStreams}concat=n=${segmentCount}:v=1:a=1[vc][ac];` +
-    `[vc]format=yuv420p[v];[${segmentCount}:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,volume=0.13,atrim=0:${total},afade=t=out:st=${Math.max(0, total - 1.2).toFixed(1)}:d=1.2[am];` +
+    `[vc]format=yuv420p[v];[${segmentCount}:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,volume=${vol},${fade}[am];` +
     `[ac]volume=1.414[acg];[acg][am]amix=inputs=2:duration=first:normalize=0[aout]`;
 }
 
-export async function renderYouTubeScriptShort(page, script, musicOverride = null) {
+/**
+ * The shots for one Short from the channel's vetted clip library: `count`
+ * different clips, least recently used first, Islamic clips only for a story
+ * about religion. Records them as used today. Returns [] when the channel has
+ * no library or nothing could be downloaded (the caller then searches).
+ */
+async function libraryShots(page, script, count) {
+  const slug = page?.ytSlug;
+  const clips = slug ? libraryClips(loadLibrary(), slug) : [];
+  if (!clips.length) return [];
+  const usage = loadUsage();
+  const religious = isReligiousStory(script);
+  const order = orderLibraryClips(clips, { religious, usage: usage[slug] || {}, matchWords: script?.brollQuery || '' });
+  console.log(`  [broll] clip library: ${clips.length} clips, ${religious ? 'religious story (Islamic clips first)' : 'history clips only'}`);
+  const got = [];
+  let misses = 0; // a stock-site outage must not try all 100+ clips
+  for (const entry of order) {
+    if (got.length >= count || misses >= 6) break;
+    try {
+      const clip = await getLibraryClip(entry, 15);
+      if (clip?.file) {
+        got.push(clip);
+        console.log(`  [broll] shot ${got.length}: library clip ${entry.id} (${entry.cat}, last used ${usage[slug]?.[String(entry.id)] || 'never'})`);
+      } else {
+        misses++;
+        console.log(`  [broll] library clip ${entry.id} is gone from the stock site — next one`);
+      }
+    } catch (e) {
+      misses++;
+      console.log(`  [broll] library clip ${entry.id} failed: ${String(e?.message || e).slice(0, 80)} — next one`);
+    }
+  }
+  if (got.length) {
+    try {
+      saveUsage(recordUsage(usage, slug, got.map((c) => c.id), new Date().toISOString().slice(0, 10)));
+    } catch (e) {
+      console.log(`  [broll] clip usage not saved: ${String(e?.message || e).slice(0, 80)}`);
+    }
+  }
+  return got;
+}
+
+// opts.igVariant = { handle } (12-06): also build the Instagram cut
+// (lib/ig-short.mjs) from the same voice and clips, returned as igBuffer.
+// Every YouTube step below runs exactly as without it; an Instagram failure
+// only logs and leaves igBuffer null (the reel then posts the YouTube file).
+export async function renderYouTubeScriptShort(page, script, musicOverride = null, opts = {}) {
   const brand = resolveBrand(page);
   if (!brand) throw new Error('no YouTube config for page ' + page?.id);
   console.log(`[YouTube Script Short] ${brand.label} ("${script.thumbHeadline}", ${script.source})...`);
-  // 12-05 URDU SHORTS: the voice speaks the Urdu-script line (text) while the
-  // captions show the same line in Roman Urdu (cap). Story beats, not a list:
+  // 12-05 URDU SHORTS: the voice speaks the Urdu-script line (text). Captions
+  // and on-screen headings are in Urdu script too (owner, 12-05), drawn by
+  // libass with the Nastaliq font; a kit with captions: 'roman' keeps the
+  // first version's Roman Urdu captions and cards. Story beats, not a list:
   // no big number on the card and the title is not spoken.
   const isUrdu = brand.language === 'ur' && script.language === 'ur';
+  const urduCaps = isUrdu && brand.captions !== 'roman';
   const kick = brand.cardKickers || {};
   const sections = isUrdu ? [
-    { text: script.hookUr, cap: script.hook, kicker: kick.hook || 'AAKHIR TAK DEKHEIN', big: script.hook },
-    ...script.points.map((p) => ({ text: p.ur, cap: p.line, big: p.title })),
-    { text: script.closingUr, cap: script.closing, kicker: kick.closing || 'SOCHIYE', big: script.closing },
+    // yearDigits: the Roman line, whose digits confirm each spoken year before
+    // the caption shows it as digits (digitizeUrduYears)
+    { text: script.hookUr, cap: urduCaps ? script.hookUr : script.hook, kicker: kick.hook || 'AAKHIR TAK DEKHEIN', big: script.hook,
+      yearDigits: urduCaps ? script.hook : undefined,
+      // 12-05 (owner): the hook screen shows a SHORT text hook (3-5 words),
+      // never the spoken sentence the captions already show; none = kicker only
+      ur: urduCaps ? { kicker: kick.hookUr || 'آخر تک دیکھیں', big: script.screenHookUr || '' } : null },
+    ...script.points.map((p) => ({ text: p.ur, cap: urduCaps ? p.ur : p.line, big: p.title,
+      yearDigits: urduCaps ? p.line : undefined,
+      ur: urduCaps && p.titleUr ? { big: p.titleUr } : null })),
+    { text: script.closingUr, cap: urduCaps ? script.closingUr : script.closing, kicker: kick.closing || 'SOCHIYE', big: script.closing,
+      yearDigits: urduCaps ? script.closing : undefined,
+      // closing: kicker + captions only (the line is heard and read once)
+      ur: urduCaps ? { kicker: kick.closingUr || 'سوچیے', big: '' } : null },
   ].filter((s) => s.text) : [
     { text: script.hook, kicker: 'WATCH TILL THE END', big: script.hook },
     ...script.points.map((p, i) => {
@@ -830,29 +979,48 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
   const topicPost = isUrdu && script.brollQuery
     ? { headline: script.brollQuery, insight_body: script.brollQuery }
     : { headline: script.thumbHeadline, insight_body: script.hook };
-  const baseClip = (await getTopicClip(page, topicPost, 15, [], isUrdu && script.brollQuery ? { query: script.brollQuery, strictTone: true } : {})) || await ensurePoolClip(page.id);
-  const scenery = [];
-  const taken = baseClip?.id ? [baseClip.id] : [];
-  for (let k = 0; k < sceneryClipCount(sections.length); k++) {
-    let clip = null;
-    try {
-      clip = await getTopicClip(
-        page,
-        { headline: script.thumbHeadline, insight_body: brand.niche },
-        15,
-        taken,
-        { preferBrandQuery: true, strictTone: true },
-      );
-    } catch (e) {
-      console.log(`  [broll] scenery clip ${k + 1} fetch failed: ${String(e?.message || e).slice(0, 80)} — keeping the previous shot`);
+  // History kits (12-05): no people and nothing modern in any shot. The first
+  // test opened on a student in a bookshop, from "ancient baghdad manuscript
+  // library", and that frame also became the thumbnail.
+  const timeless = brand.theme === 'History';
+  // 12-06 VETTED LIBRARY (owner go): a channel with a clip library takes
+  // every shot from it (no search, no AI check while rendering), one
+  // different clip per shot, least recently used first, Islamic clips only
+  // for a story about religion. The search below stays as the fallback when
+  // the library gives nothing (empty, or the stock site unreachable).
+  const shotCount = 1 + sceneryClipCount(sections.length);
+  const fromLibrary = await libraryShots(page, script, shotCount);
+  let baseClip;
+  let scenery = [];
+  if (fromLibrary.length) {
+    baseClip = fromLibrary[0];
+    scenery = Array.from({ length: shotCount - 1 }, (_, k) => fromLibrary[k + 1] || null);
+  } else {
+    baseClip = (await getTopicClip(page, topicPost, 15, [], isUrdu && script.brollQuery ? { query: script.brollQuery, strictTone: true, timeless } : (timeless ? { timeless } : {}))) || (timeless ? null : await ensurePoolClip(page.id));
+    if (!baseClip) throw new Error('no timeless b-roll clip found for the opening shot');
+    scenery = [];
+    const taken = baseClip?.id ? [baseClip.id] : [];
+    for (let k = 0; k < sceneryClipCount(sections.length); k++) {
+      let clip = null;
+      try {
+        clip = await getTopicClip(
+          page,
+          { headline: script.thumbHeadline, insight_body: brand.niche },
+          15,
+          taken,
+          { preferBrandQuery: true, strictTone: true, timeless },
+        );
+      } catch (e) {
+        console.log(`  [broll] scenery clip ${k + 1} fetch failed: ${String(e?.message || e).slice(0, 80)} — keeping the previous shot`);
+      }
+      if (clip?.file) {
+        taken.push(clip.id);
+        console.log(`  [broll] scenery clip ${k + 1} ready: "${clip.query || ''}" ${clip.file}`);
+      } else {
+        console.log(`  [broll] scenery clip ${k + 1}: nothing suitable — keeping the previous shot`);
+      }
+      scenery.push(clip?.file ? clip : null);
     }
-    if (clip?.file) {
-      taken.push(clip.id);
-      console.log(`  [broll] scenery clip ${k + 1} ready: "${clip.query || ''}" ${clip.file}`);
-    } else {
-      console.log(`  [broll] scenery clip ${k + 1}: nothing suitable — keeping the previous shot`);
-    }
-    scenery.push(clip?.file ? clip : null);
   }
   const sectionClips = planShortShots({ sectionCount: sections.length, baseClip, extraClips: scenery });
 
@@ -860,23 +1028,74 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
   fs.rmSync(buildDir, { recursive: true, force: true });
   fs.mkdirSync(buildDir, { recursive: true });
 
+  // Instagram cut state (English kits only; null = not built)
+  const ig = opts?.igVariant && !isUrdu
+    ? { handle: opts.igVariant.handle || brand.handle, shots: planIgShots(sectionClips, scenery), segs: [], used: new Map(), cum: 0, failed: false }
+    : null;
+  const igFail = (why) => {
+    if (ig && !ig.failed) console.log(`      [IG cut] skipped (${String(why).slice(0, 120)}) — the reel will post the YouTube file`);
+    if (ig) ig.failed = true;
+  };
+  // One Instagram section: voice with shortened pauses, captions moved onto it,
+  // IG card, IG footage. Runs after the YouTube section is already rendered.
+  const renderIgSegment = async (i, sec, narration) => {
+    if (!narration) throw new Error('no voice for this section');
+    const igPlan = igSection(sec, i);
+    const squeezed = compressPauses(narration.words, { duration: narration.duration });
+    if (!squeezed) throw new Error('voice has no word timings');
+    const igVoice = path.resolve(`${buildDir}/ig-voice-${i}.wav`);
+    runFfmpeg(['-y', '-i', narration.file, '-filter_complex', buildKeepAudioFilter(squeezed.keep), '-map', '[out]', '-c:a', 'pcm_s16le', '-ar', '44100', igVoice]);
+    const dur = Math.max(1.5, Math.min(20, Math.ceil(squeezed.duration * 10) / 10));
+    const igAss = `${buildDir}/ig-cap-${i}.ass`;
+    const capWords = !igPlan.captions ? [] : (sec.capSkip ? squeezed.words.slice(sec.capSkip) : squeezed.words);
+    fs.writeFileSync(igAss, buildAssCaptions(capWords), 'utf8');
+    const igCard = await renderSectionCard(page.id, brand.accent, igPlan.card, ig.handle, brand.kwShort);
+    const clip = ig.shots[i] || baseClip;
+    const used = ig.used.get(clip.file) || 0;
+    const igSeg = path.resolve(`${buildDir}/ig-seg-${String(i).padStart(2, '0')}.mp4`);
+    try {
+      runFfmpeg(['-y', '-stream_loop', '-1', '-ss', String(clipStartOffset(clip, used)), '-i', clip.file, '-i', scrimFile,
+        '-i', igVoice, '-i', igCard, '-filter_complex', buildIgSegmentFilter({ index: i, dur, assFile: igAss }), '-map', '[v]', '-map', '[a]',
+        '-t', String(dur), '-r', '30', '-fps_mode', 'cfr', '-pix_fmt', 'yuv420p',
+        '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20',
+        '-c:a', 'aac', '-b:a', '160k', '-ar', '44100', '-ac', '2', '-video_track_timescale', '15360', igSeg]);
+    } finally {
+      fs.rmSync(igCard, { force: true });
+    }
+    ig.used.set(clip.file, used + dur);
+    ig.segs.push(igSeg);
+    ig.cum += dur;
+  };
+
   let cum = 0;
   const segFiles = [];
   for (let i = 0; i < sections.length; i++) {
     const sec = sections[i];
     const narration = storyVoice ? storyVoice[i] : narrate(sec.text, `${page.id}-s${i}`, brand.voice);
     const lastW = narration ? narration.words[narration.words.length - 1] : null;
-    const dur = lastW
-      ? Math.max(3.5, Math.min(20, Math.round((lastW.s + lastW.d + 0.8) * 10) / 10))
-      : 4.5;
-    const card = await renderSectionCard(page.id, brand.accent, sec, brand.handle, brand.kwShort);
+    // one-take voice: the section is exactly its slice of the take (its pauses
+    // are already in it), so the story flows without added gaps
+    const dur = narration?.duration
+      ? Math.min(20, Math.ceil(narration.duration * 10) / 10)
+      : lastW
+        ? Math.max(3.5, Math.min(20, Math.round((lastW.s + lastW.d + 0.8) * 10) / 10))
+        : 4.5;
+    // Urdu headings go into the captions file, so the SVG card keeps only the footer
+    const card = await renderSectionCard(page.id, brand.accent, sec.ur ? { kicker: '', big: '' } : sec, brand.handle, brand.kwShort);
     const segFile = path.resolve(`${buildDir}/seg-${String(i).padStart(2, '0')}.mp4`);
     let assFile = null;
     let inputs;
     if (narration) {
       // relative path only — a Windows drive colon breaks the filtergraph parser
       assFile = `${buildDir}/cap-${i}.ass`;
-      fs.writeFileSync(assFile, buildAssCaptions(sec.capSkip ? narration.words.slice(sec.capSkip) : narration.words), 'utf8');
+      // kicker in the channel accent; the title (beat title or the hook's short
+      // text hook) in Everstoke's caption yellow with shadow + pop, while the
+      // captions stay white: title and captions never look alike
+      const headings = sec.ur ? [
+        sec.ur.kicker ? { text: sec.ur.kicker, y: 330, size: 84, color: assColor(brand.accent) } : null,
+        sec.ur.big ? { text: sec.ur.big, y: sec.ur.kicker ? 640 : 620, size: sec.ur.kicker ? 150 : 170, color: brand.headingColor ? assColor(brand.headingColor) : ASS_YELLOW, pop: true } : null,
+      ].filter(Boolean) : [];
+      fs.writeFileSync(assFile, buildAssCaptions(sec.capSkip ? narration.words.slice(sec.capSkip) : narration.words, urduCaps ? { urdu: true, headings, dur } : {}), 'utf8');
       inputs = ['-i', narration.file];
     } else {
       inputs = ['-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo'];
@@ -889,6 +1108,9 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
       '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20',
       '-c:a', 'aac', '-b:a', '160k', '-ar', '44100', '-ac', '2', '-video_track_timescale', '15360', segFile]);
     fs.rmSync(card, { force: true });
+    if (ig && !ig.failed) {
+      try { await renderIgSegment(i, sec, narration); } catch (e) { igFail(e?.message || e); }
+    }
     if (narration) fs.rmSync(narration.file, { force: true });
     segFiles.push(segFile);
     cum += dur;
@@ -896,7 +1118,7 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
 
   const total = Math.min(60, Math.round(cum * 10) / 10);
   const musicArgs = musicOverride?.file ? ['-stream_loop', '-1', '-i', musicOverride.file] : ['-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo'];
-  const filter = buildShortConcatFilter({ segmentCount: segFiles.length, total });
+  const filter = buildShortConcatFilter({ segmentCount: segFiles.length, total, musicVolume: brand.musicVolume, duck: brand.musicDucking === true });
   const outFile = `${POOL_DIR}/yt-script-short-${page.id}.tmp.mp4`;
   runFfmpeg(['-y', ...segFiles.map((f) => ['-i', f]).flat(), ...musicArgs,
     '-filter_complex', filter, '-map', '[v]', '-map', '[aout]',
@@ -906,6 +1128,29 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
     { timeout: 15 * 60 * 1000 });
   const buf = fs.readFileSync(outFile);
   fs.rmSync(outFile, { force: true });
+
+  // Instagram cut: same music mix as the YouTube Short, over the IG sections
+  let igBuffer = null;
+  if (ig && !ig.failed && ig.segs.length === segFiles.length) {
+    try {
+      const igTotal = Math.min(60, Math.round(ig.cum * 10) / 10);
+      const igOut = `${POOL_DIR}/yt-script-short-${page.id}.ig.tmp.mp4`;
+      runFfmpeg(['-y', ...ig.segs.map((f) => ['-i', f]).flat(), ...musicArgs,
+        '-filter_complex', buildShortConcatFilter({ segmentCount: ig.segs.length, total: igTotal, musicVolume: brand.musicVolume, duck: brand.musicDucking === true }),
+        '-map', '[v]', '-map', '[aout]',
+        '-t', String(igTotal), '-r', '30', '-fps_mode', 'cfr', '-pix_fmt', 'yuv420p',
+        '-c:v', 'libx264', '-preset', 'medium', '-crf', '20',
+        '-c:a', 'aac', '-b:a', '192k', '-ar', '44100', '-ac', '2', '-movflags', '+faststart', igOut],
+        { timeout: 15 * 60 * 1000 });
+      const b = fs.readFileSync(igOut);
+      fs.rmSync(igOut, { force: true });
+      if (b.length < 200 * 1024) throw new Error(`IG cut too small (${b.length} bytes)`);
+      igBuffer = b;
+      console.log(`      ✓ Instagram cut rendered (${Math.round(b.length / 1024)} KB, ${igTotal}s vs ${total}s on YouTube)`);
+    } catch (e) { igFail(e?.message || e); }
+  } else if (ig && !ig.failed) {
+    igFail('not every section rendered');
+  }
   fs.rmSync(buildDir, { recursive: true, force: true });
 
   let thumb = null;
@@ -930,7 +1175,7 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
 
   const meta = buildScriptMeta(page, script, musicOverride ? `${musicOverride.title} — ${musicOverride.credit}` : '');
   console.log(`      ✓ Script Short rendered (${Math.round(buf.length / 1024)} KB, ${total}s, ${sections.length} sections)`);
-  return { buffer: buf, thumb, meta, duration: total };
+  return { buffer: buf, thumb, meta, duration: total, igBuffer };
 }
 
 export function buildScriptMeta(page, script, musicLabel = '') {
@@ -974,7 +1219,8 @@ export function buildScriptMeta(page, script, musicLabel = '') {
 // the Urdu-script hook for viewers who read Urdu, and the kit's AI-voice note.
 function buildUrduScriptMeta(brand, page, script, musicLabel = '') {
   const authority = brand.authority || brand.label || 'Tareekh';
-  const title = `${titleCase(script.thumbHeadline)} | ${authority}`.replace(/\s+/g, ' ').slice(0, 95);
+  // 12-06 (owner): titleSuffix:false kits drop the fixed " | authority" ending, as on Everstoke
+  const title = (brand.titleSuffix === false ? titleCase(script.thumbHeadline) : `${titleCase(script.thumbHeadline)} | ${authority}`).replace(/\s+/g, ' ').slice(0, 95);
   const visibleTags = (brand.tags?.length ? brand.tags : ['tareekh']).slice(0, 3).map((t) => '#' + String(t).replace(/\s+/g, '').replace(/[^a-zA-Z0-9]/g, ''));
   const musicSuffix = musicLabel ? `\n🎵 ${musicLabel}` : '';
   const rawCore = [
@@ -991,8 +1237,11 @@ function buildUrduScriptMeta(brand, page, script, musicLabel = '') {
   ].filter((l, i, a) => l !== '' || (a[i - 1] !== '' && i > 0)).join('\n');
   const maxCoreLen = Math.max(0, 4900 - musicSuffix.length);
   const descCore = rawCore.length <= maxCoreLen ? rawCore : rawCore.slice(0, maxCoreLen).replace(/\s+\S*$/, '').trim();
+  // 12-05: channel-wide kit tags + this story's own tags (script.tags). Trend
+  // keywords are NOT added here: they name other videos' subjects (the first
+  // test carried "ottoman" and "empire" on an Abbasid story).
   const brandTags = (brand.tags || []).filter(Boolean);
-  const trendTags = (page.trend?.hotKeywords || []).filter((t) => !OFF_NICHE_TAG_RE.test(t) && !brandTags.includes(t));
-  const tags = [...brandTags, ...trendTags].filter((t, i, a) => a.indexOf(t) === i).slice(0, 12);
+  const storyTags = (script.tags || []).filter((t) => !OFF_NICHE_TAG_RE.test(t));
+  const tags = [...brandTags, ...storyTags].filter((t, i, a) => a.indexOf(t) === i).slice(0, 12);
   return { title, description: (descCore + musicSuffix).slice(0, 4900), tags, format: 'script', keyword: brand.keyword };
 }

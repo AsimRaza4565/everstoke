@@ -42,6 +42,8 @@ const FORCE = process.argv.includes('--force');
 const NO_UPLOAD = process.argv.includes('--no-upload');
 const b = (await resolveBrand(slug)) || bySlug[slug];
 if (!b) { console.error('unknown slug (no legacy kit and no registry entry):', slug); process.exit(1); }
+// 12-06: this engine writes English episodes; Urdu channels use yt-deepdive-ur.mjs
+if (b.language === 'ur') { console.error(`[long] ${slug} is an Urdu channel — run yt-deepdive-ur.mjs`); process.exit(1); }
 // #102 BYOK: this channel's own provider keys (encrypted yt-mcp/channel-keys.json)
 // replace the shared keys so the doc chain burns per-channel quota, not one shared pool.
 applyChannelKeys(slug);

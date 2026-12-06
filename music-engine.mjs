@@ -209,9 +209,11 @@ export async function pickMusicTrack(pageIndex = 0, opts = {}) {
  * @param {string[]} titles approved track titles (exact catalog titles)
  * @returns {Promise<null|{file:string, title:string, credit:string, feel:string}>}
  */
-export async function pickApprovedTrack(titles) {
+// allowOwn: false (kit musicStrict, e.g. ankahi-tareekh) uses ONLY the
+// owner-approved titles: the own-music library must never replace them.
+export async function pickApprovedTrack(titles, { allowOwn = true } = {}) {
   try {
-    const own = await pickOwnTrack([]).catch(() => null);
+    const own = allowOwn ? await pickOwnTrack([]).catch(() => null) : null;
     if (own) {
       console.warn(`      [music] OWN track (approved bypass): ${own.title}`);
       return own;

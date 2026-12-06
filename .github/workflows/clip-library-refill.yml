@@ -1,0 +1,64 @@
+name: "🎞️ Clip Library Refill — weekly AI-checked footage for history channels"
+
+on:
+  # weekly, no manual step (owner, 12-06). A late GitHub cron does no harm
+  # here: daily Shorts only read the library, they never wait for this run.
+  schedule:
+    - cron: '20 3 * * 3'   # Wednesdays 03:20 UTC (08:20 PKT)
+  repository_dispatch:
+    types: [clip-refill]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run (check clips, do not write the library)'
+        default: false
+        type: boolean
+      max_calls:
+        description: 'Most AI requests this run (4 clips each)'
+        default: '8'
+        type: string
+
+concurrency:
+  group: clip-library-refill
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  refill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: 📥 Checkout
+        uses: actions/checkout@v4
+
+      - name: ⚙️ Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: 📦 Install Node Dependencies
+        run: npm install
+
+      - name: 🔊 Setup FFmpeg
+        uses: ./.github/actions/setup-ffmpeg
+
+      - name: 🎞️ Refill clip libraries
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          # 12-06: Ankahi Tareekh's own Gemini key (lib/channel-keys.mjs applyChannelGeminiKey)
+          GEMINI_API_KEY_ANKAHI_TAREEKH: ${{ secrets.GEMINI_API_KEY_ANKAHI_TAREEKH }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+        run: node clip-library-refill.mjs --max-calls=${{ inputs.max_calls || '8' }} ${{ inputs.dry_run && '--dry-run' || '' }}
+
+      - name: 💾 Commit library
+        if: ${{ !inputs.dry_run }}
+        run: |
+          git config user.name "everstoke-bot"
+          git config user.email "bot@everstoke.local"
+          git add yt-brands/clip-library.json
+          git diff --cached --quiet && { echo "library unchanged"; exit 0; }
+          git commit -m "clip library weekly refill [skip ci]"
+          git pull --rebase --autostash origin main || true
+          git push || echo "::warning::clip library push failed — the new clips stay in this run only"

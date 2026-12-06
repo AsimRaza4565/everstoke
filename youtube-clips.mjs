@@ -8,6 +8,7 @@ import { execFileSync } from 'node:child_process';
 const POOL_DIR = 'pixabay-pool';
 const USED_FILE = `${POOL_DIR}/yt-used.json`;
 import { loadEnv, envOf } from './lib/env.mjs';
+import { hasHistoryTag, safeHistoryQuery, visionCheckImages, clipFrames, previewImage, loadRejected, saveRejected, loadApproved, saveApproved } from './lib/clip-vision.mjs';
 loadEnv();
 const KEY = envOf('PIXABAY_API_KEY');
 const GROQ_API_KEY = envOf('GROQ_API_KEY');
@@ -19,6 +20,7 @@ const GEMINI_API_KEY = envOf('GEMINI_API_KEY');
 // with zero code changes). Derived from niche/tags when the kit has none;
 // one generic aesthetic set as last resort.
 const GENERIC_QUERIES = ['cinematic landscape', 'city night aerial', 'ocean waves slow', 'mountain sunrise mist', 'dark forest moody'];
+const HISTORY_GENERIC_QUERIES = ['ancient ruins', 'desert dunes sunset', 'old fortress walls', 'mountain mist dawn', 'stormy sea waves'];
 function brandQueries(kit) {
   if (kit?.brollQueries?.length) return kit.brollQueries;
   const words = String(kit?.niche || '').toLowerCase().match(/[a-z]{4,}/g) || [];
@@ -60,6 +62,27 @@ const OFF_MOOD_TAGS = /\b(tourism|tourists?|vacation|summer|crowds?|markets?|fir
 export function isSceneryHit(hit) {
   const tags = String(hit?.tags || '');
   return !BAD_CLIP_TAGS.test(tags) && !OFF_MOOD_TAGS.test(tags);
+}
+
+// 12-05 TIMELESS (opt-in: getTopicClip(..., { timeless: true }), history kits).
+// A history story must never show people or anything modern: the first Urdu
+// test searched "ancient baghdad manuscript library" and opened on a student
+// in a bookshop (tags "man, student, library, books, shelves, study, read"),
+// and that frame became the thumbnail. On top of the scenery filter, any clip
+// tagged with a person, study/education or a modern object is rejected.
+// Statues and sculptures too (12-05, second test: a Roman marble statue in
+// the ruins shot; some of the channel's audience objects to them). Litter
+// and pollution too (third test: "old map oil lamp" matched a "liquid oil"
+// pollution clip with cans and plastic floating in the opening shot).
+const PEOPLE_OR_MODERN_TAGS = /\b(man|men|woman|women|people|person|persons|boy|boys|girl|girls|child|children|kid|kids|baby|student|students|young|adult|teen|portrait|face|faces|selfie|model|business|businessman|office|laptop|computer|phone|smartphone|technology|keyboard|read|reading|study|studying|studies|education|school|university|college|learning|book store|bookstore|shop|store|car|cars|traffic|highway|road trip|skyscraper|modern|neon|airplane|aircraft|train|bicycle|motorcycle|drone shot of city|statues?|sculptures?|idols?|figurines?|bust|waste|rubbish|garbage|trash|litter|plastic|pollution|polluted|dirty)\b/i;
+export function isTimelessHit(hit) {
+  return isSceneryHit(hit) && !PEOPLE_OR_MODERN_TAGS.test(String(hit?.tags || ''));
+}
+
+// Timeless mode's tag gate: no bad tag AND at least one history-fitting tag
+// (lib/clip-vision.mjs). The AI vision check runs after this, on the picture.
+export function isTimelessCandidate(hit) {
+  return isTimelessHit(hit) && hasHistoryTag(hit);
 }
 
 // True when any of the given words appears as a whole word in a clip's tags
@@ -178,13 +201,40 @@ function saveUsed(arr) {
   fs.writeFileSync(USED_FILE, JSON.stringify(arr.slice(-400)));
 }
 
+// The byte size the stock site reports for the rendition being downloaded (0 = unknown).
+export function clipExpectedBytes(hit, videoUrl) {
+  for (const k of ['large', 'medium', 'small', 'tiny']) {
+    const v = hit?.videos?.[k];
+    if (v?.url && v.url === videoUrl) return Number(v.size) || 0;
+  }
+  return 0;
+}
+
+// A clip file is usable when it exists, is over 500 KB, and (when the
+// expected size is known) is at least 98% of it.
+export function clipFileComplete(file, expectedBytes = 0) {
+  try {
+    const size = fs.statSync(file).size;
+    return size >= 500000 && (!expectedBytes || size >= expectedBytes * 0.98);
+  } catch { return false; }
+}
+
 async function downloadAndReturnClip(hit, q, videoUrl, minDur, used) {
   const file = `${POOL_DIR}/yt-clip-${hit.id}.mp4`;
   fs.mkdirSync(POOL_DIR, { recursive: true });
-  if (!fs.existsSync(file) || fs.statSync(file).size < 500000) {
+  // 12-05: a download cut off mid-way (the run was stopped) left a 2.4 MB
+  // piece of a 46 MB clip; it passed the old ">500 KB" check, was reused as
+  // the opening shot and froze the first 13 seconds of a Short. Now an
+  // existing file must also match the size the stock site reports, and a
+  // download lands in a .part file that is renamed only once complete.
+  const expected = clipExpectedBytes(hit, videoUrl);
+  if (!clipFileComplete(file, expected)) {
     console.log(`[YT Clips] Downloading "${q}" clip ${hit.id} (${hit.duration}s, ${hit.videos?.large?.width || 'HD'}w, ${hit.downloads || 0} downloads)...`);
-    execFileSync('curl', ['-s', '--retry', '3', '--retry-delay', '2', '-L', '-o', file, videoUrl]);
-    if (fs.statSync(file).size < 500000) throw new Error('download failed');
+    const part = `${file}.part`;
+    fs.rmSync(part, { force: true });
+    execFileSync('curl', ['-s', '--retry', '3', '--retry-delay', '2', '-L', '-o', part, videoUrl]);
+    if (!clipFileComplete(part, expected)) { fs.rmSync(part, { force: true }); throw new Error('download failed or incomplete'); }
+    fs.renameSync(part, file);
   }
   if (!used.includes(hit.id)) {
     used.push(hit.id);
@@ -192,6 +242,90 @@ async function downloadAndReturnClip(hit, q, videoUrl, minDur, used) {
   }
   const start = Math.max(0, Math.min(3, (hit.duration || minDur) - 16));
   return { file, start, maxDur: Math.min(25, (hit.duration || minDur) - start), query: q, id: hit.id, duration: hit.duration || 0 };
+}
+
+// Timeless mode (12-05): try candidates until one passes the AI footage check
+// (lib/clip-vision.mjs), at most MAX_SEEN per search. The stock site's
+// preview image is checked first (no download), then frames from across the
+// whole clip, including the part that will play. Verdicts are remembered:
+// a rejected clip is never tried again, an approved one is used again
+// without a new check. When the vision model cannot answer (outage, daily
+// quota), only clips approved in an earlier run may be used: the 12-05 test
+// render showed the tag gates alone let a yacht marina and a modern living
+// room through.
+const MAX_SEEN = 4;
+// once the check is unavailable, it stays so for the rest of the run (no repeated waits)
+const VISION_STATE = { down: '' };
+export async function pickSeenClip(cands, q, minDur, used, rejected, {
+  reuse = false, approved = new Set(), check = visionCheckImages, preview = previewImage, frames = clipFrames,
+  download = downloadAndReturnClip, persist = saveRejected, persistApproved = saveApproved, state = VISION_STATE,
+} = {}) {
+  const reject = (hit, stage, reason) => {
+    rejected.add(String(hit.id));
+    persist(rejected);
+    console.log(`[YT Clips] ✗ clip ${hit.id} rejected by the AI footage check (${stage}): ${reason || 'unfit'}`);
+  };
+  const unavailable = (hit, reason) => {
+    if (!state.down) console.log(`[YT Clips] AI footage check unavailable (${reason}) — only clips it approved before may be used`);
+    state.down = reason;
+    console.log(`[YT Clips] clip ${hit.id} skipped: not checked`);
+  };
+  let tried = 0;
+  for (const hit of cands) {
+    if (tried >= MAX_SEEN) break;
+    const videoUrl = hit.videos?.large?.url || hit.videos?.medium?.url;
+    if (!videoUrl) continue;
+    const known = approved.has(String(hit.id));
+    if (state.down && !known) continue;
+    tried++;
+    if (!known) {
+      const img = await preview(hit);
+      if (img) {
+        const v = await check([img]);
+        if (!v.checked) { unavailable(hit, v.reason); continue; }
+        if (!v.ok) { reject(hit, 'preview', v.reason); continue; }
+      }
+    }
+    if (reuse) console.log(`[YT Clips] Reusing older clip ${hit.id} for "${q}" (no unused clip passed)`);
+    let clip;
+    try {
+      clip = await download(hit, q, videoUrl, minDur, used);
+    } catch (e) {
+      console.log(`[YT Clips] clip ${hit.id} download failed: ${String(e?.message || e).slice(0, 60)}`);
+      continue;
+    }
+    if (known) {
+      console.log(`[YT Clips] ✓ clip ${hit.id} approved by the AI footage check in an earlier run`);
+      return clip;
+    }
+    // the part that will play, plus two points elsewhere, so an approval holds for any later start
+    const span = Math.max(3, Math.min(clip.maxDur || 14, 14));
+    const len = Math.max(clip.duration || 0, clip.start + span);
+    const v = await check(frames(clip.file, [clip.start + 1, clip.start + span / 2, clip.start + span - 1, len * 0.15, len * 0.85]));
+    if (!v.checked) { unavailable(hit, v.reason); continue; }
+    if (!v.ok) { reject(hit, 'frames', v.reason); continue; }
+    approved.add(String(hit.id));
+    persistApproved(approved);
+    console.log(`[YT Clips] ✓ clip ${hit.id} passed the AI footage check (${v.model})`);
+    return clip;
+  }
+  return null;
+}
+
+/**
+ * Download one clip from the channel's vetted library (lib/clip-library.mjs)
+ * by its stock-site id. No search and no AI check: the clip was checked when
+ * it went into the library. Returns null when the stock site no longer has
+ * the clip, so the caller moves on to the next one.
+ */
+export async function getLibraryClip(entry, minDur = 12, { fetchImpl = fetch, download = downloadAndReturnClip } = {}) {
+  if (!KEY) throw new Error('PIXABAY_API_KEY missing');
+  const res = await fetchImpl(`https://pixabay.com/api/videos/?key=${KEY}&id=${encodeURIComponent(entry.id)}`, { signal: AbortSignal.timeout(20000) });
+  if (!res.ok) return null;
+  const hit = (await res.json())?.hits?.[0];
+  const videoUrl = hit?.videos?.large?.url || hit?.videos?.medium?.url;
+  if (!videoUrl) return null;
+  return download(hit, `library ${entry.cat}`, videoUrl, minDur, loadUsed());
 }
 
 export async function getTopicClip(page, postData, minDur = 12, excludeIds = [], opts = {}) {
@@ -202,8 +336,12 @@ export async function getTopicClip(page, postData, minDur = 12, excludeIds = [],
   // strictTone (opt-in): reject off-tone results (isSceneryHit) instead of
   // falling back to "any hit" or to a random local pool clip. Returns null
   // when nothing clean is found, so the caller can keep its previous shot.
-  const strictTone = opts.strictTone === true;
-  const isClean = doc ? isDocSafeHit : strictTone ? isSceneryHit : isMoodCleanHit;
+  // timeless implies strictTone: no "take any hit" and no local-pool fallback
+  const timeless = opts.timeless === true;
+  const strictTone = opts.strictTone === true || timeless;
+  const isClean = doc ? isDocSafeHit : timeless ? isTimelessCandidate : strictTone ? isSceneryHit : isMoodCleanHit;
+  const rejected = timeless ? loadRejected() : new Set();
+  const approved = timeless ? loadApproved() : new Set();
   const queries = [];
   // documentary mode: the topical query comes with key words that a relevant
   // result must carry (see documentaryClipQuery)
@@ -211,9 +349,15 @@ export async function getTopicClip(page, postData, minDur = 12, excludeIds = [],
   // 12-05 (Urdu Shorts): a caller that already has a story-specific English
   // query (opts.query) searches it first, as-is; the moody-scenery rewrite
   // below turned "ancient road" into "misty mountain peak". Absent = unchanged.
-  if (typeof opts.query === 'string' && /^[\w\s-]{3,40}$/.test(opts.query.trim())) {
-    queries.push(opts.query.trim());
-  } else if (!opts.preferBrandQuery) {
+  // Timeless mode accepts the caller's query only when every word is vetted
+  // ("old map oil lamp" found a pollution clip); otherwise the brand queries.
+  const callerQuery = typeof opts.query === 'string' && /^[\w\s-]{3,40}$/.test(opts.query.trim())
+    ? (timeless ? safeHistoryQuery(opts.query) : opts.query.trim())
+    : '';
+  if (timeless && opts.query && !callerQuery) console.log(`[YT Clips] query "${opts.query}" has unvetted words — using the channel's scenery searches`);
+  if (callerQuery) {
+    queries.push(callerQuery);
+  } else if (!opts.preferBrandQuery && !timeless) {
     if (doc) {
       const topical = await documentaryClipQuery(postData);
       if (topical) { queries.push(topical.q); keyTags = topical.keyTags; }
@@ -224,10 +368,12 @@ export async function getTopicClip(page, postData, minDur = 12, excludeIds = [],
   }
   const offset = Math.floor(Math.random() * brandQ.length);
   for (let i = 0; i < brandQ.length; i++) {
-    const bq = brandQ[(offset + i) % brandQ.length];
-    if (!queries.includes(bq)) queries.push(bq);
+    // timeless: the channel's own queries must pass the same vetting
+    const bq = timeless ? safeHistoryQuery(brandQ[(offset + i) % brandQ.length]) : brandQ[(offset + i) % brandQ.length];
+    if (bq && !queries.includes(bq)) queries.push(bq);
   }
-  for (const g of GENERIC_QUERIES) {
+  // timeless: history-safe generic searches instead of "city night aerial" and the like
+  for (const g of (timeless ? HISTORY_GENERIC_QUERIES : GENERIC_QUERIES)) {
     if (!queries.includes(g)) queries.push(g);
   }
 
@@ -273,9 +419,18 @@ export async function getTopicClip(page, postData, minDur = 12, excludeIds = [],
         cands = pool.filter((h) => (h.videos?.large?.url || h.videos?.medium?.url) && (h.duration || 0) >= 10 && !used.includes(h.id) && !exclude.has(String(h.id)));
       }
 
+      if (timeless) cands = cands.filter((h) => !rejected.has(String(h.id)));
       if (cands.length) {
         // 2026-11-27: Rank eligible clips by downloads (cinematic quality) first, then duration.
         cands.sort((a, b) => ((b.downloads || 0) - (a.downloads || 0)) || ((b.duration || 0) - (a.duration || 0)));
+        if (timeless) {
+          // the AI looks at each candidate before it is used (top ones first,
+          // in a slightly random order so videos do not all share one clip)
+          const order = [...cands.slice(0, 3).sort(() => Math.random() - 0.5), ...cands.slice(3)];
+          const clip = await pickSeenClip(order, q, minDur, used, rejected, { approved });
+          if (clip) return clip;
+          continue;
+        }
         const hit = cands[Math.floor(Math.random() * Math.min(3, cands.length))];
         const videoUrl = hit.videos?.large?.url || hit.videos?.medium?.url;
         if (videoUrl) {
@@ -292,9 +447,14 @@ export async function getTopicClip(page, postData, minDur = 12, excludeIds = [],
   // PASS 2 re-reads the pools collected above, so documentary mode's filtered
   // pools carry over untouched.
   for (const { query: q, hits } of allHits) {
-    const cands = hits.filter((h) => (h.videos?.large?.url || h.videos?.medium?.url) && (h.duration || 0) >= 10 && !exclude.has(String(h.id)));
+    const cands = hits.filter((h) => (h.videos?.large?.url || h.videos?.medium?.url) && (h.duration || 0) >= 10 && !exclude.has(String(h.id)) && !rejected.has(String(h.id)));
     if (cands.length) {
       cands.sort((a, b) => used.indexOf(a.id) - used.indexOf(b.id));
+      if (timeless) {
+        const clip = await pickSeenClip(cands, q, minDur, used, rejected, { reuse: true, approved });
+        if (clip) return clip;
+        continue;
+      }
       const hit = cands[0];
       const videoUrl = hit.videos?.large?.url || hit.videos?.medium?.url;
       if (videoUrl) {

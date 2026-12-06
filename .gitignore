@@ -120,3 +120,11 @@ thumbnails/assets/
 .tmp-runlog/
 .tmp-*.py
 .tmp-*.txt
+
+# 12-06: local test renders (yt-deepdive-ur --no-upload/--reuse-voice work folder,
+# --out=. outputs) and the per-channel trend cache — never committed
+demos/deepdive-*/
+*-test-20[0-9][0-9]-*.mp4
+*-test-20[0-9][0-9]-*.jpg
+*-test-20[0-9][0-9]-*.json
+yt-mcp/trends-*.json

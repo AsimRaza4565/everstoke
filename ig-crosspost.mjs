@@ -153,6 +153,13 @@ async function postIgReel(slug, videoBuffer, meta) {
   return null;
 }
 
+// 12-06: the Instagram cut (lib/ig-short.mjs) when the render made one and it
+// is still on disk; otherwise the YouTube file, as before
+function igVideoOf(meta) {
+  if (meta?.igVideoFile && fs.existsSync(path.resolve(meta.igVideoFile))) return meta.igVideoFile;
+  return meta.videoFile;
+}
+
 // ---------- main ----------
 const oneFile = process.argv[2];
 if (oneFile && !oneFile.startsWith('--')) {
@@ -192,6 +199,7 @@ function pruneOutboxQueue(outboxRoot = 'fb-outbox', state = loadSlotState()) {
         try { fs.unlinkSync(full); } catch { }
       } else if (meta?.videoFile) {
         activeVideos.add(path.resolve(meta.videoFile));
+        if (meta.igVideoFile) activeVideos.add(path.resolve(meta.igVideoFile)); // 12-06 Instagram cut
       }
     }
 
@@ -224,7 +232,7 @@ if (process.argv.includes('--one')) {
       .map(f => {
         const mf = path.join(d, f);
         const m = JSON.parse(fs.readFileSync(mf, 'utf8'));
-        const vp = path.resolve(m.videoFile);
+        const vp = path.resolve(igVideoOf(m));
         const videoExists = fs.existsSync(vp);
         const fileBytes = videoExists ? fs.statSync(vp).size : 0;
         return { filename: f, metaFile: mf, meta: m, videoPath: vp, videoExists, fileBytes };
@@ -291,7 +299,7 @@ if (!jobs.length) { console.log('[ig] outbox empty — nothing to cross-post'); 
 
 for (const metaFile of jobs) {
   const meta = JSON.parse(fs.readFileSync(metaFile, 'utf8'));
-  const videoPath = path.resolve(meta.videoFile);
+  const videoPath = path.resolve(igVideoOf(meta));
   if (!fs.existsSync(videoPath)) continue;
   const fileBytes = fs.statSync(videoPath).size;
   if (!isIgReelEligible({ filename: metaFile, meta, fileBytes })) {

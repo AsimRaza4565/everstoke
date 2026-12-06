@@ -32,7 +32,7 @@ const today = new Date().toISOString().slice(0, 10);
 import { loadAllStates } from './lib/state.mjs';
 // 10-09 BYOK: this channel's own provider keys (encrypted yt-mcp/channel-keys.json)
 // replace the shared keys for the rest of the run — children inherit process.env.
-import { applyChannelKeys, checkChannelKeys, dropChannelKeys } from './lib/channel-keys.mjs';
+import { applyChannelKeys, applyChannelGeminiKey, channelGeminiEnvName, checkChannelKeys, dropChannelKeys } from './lib/channel-keys.mjs';
 // #99 shared YouTube quota budget + #91-style alerts that always report outcome
 import { evaluate } from './lib/quota-ledger.mjs';
 import { sendAlert } from './lib/ntfy-alert.mjs';
@@ -56,6 +56,10 @@ function run(script, args = [], timeout = 900000) {
 
 // ---- Load state ----
 const state = loadState();
+// 12-06: a local run reads GEMINI_API_KEY_<SLUG> from .env (CI sets it from a secret)
+(await import('./lib/env.mjs')).loadEnv();
+const _ownGemini = applyChannelGeminiKey(slug);
+log(_ownGemini ? `[keys] own Gemini key (${channelGeminiEnvName(slug)})` : '[keys] Gemini: shared GEMINI_API_KEY');
 const _keysApplied = applyChannelKeys(slug);
 if (_keysApplied) {
   // BYOK health check: a dead channel key must NOT silently degrade production —
@@ -244,7 +248,9 @@ if (PLATFORMS_PAUSED) {
 const isDoc = isDocDay(b);
 if (!SKIP_EPISODE && (isDoc || FORCE || NO_UPLOAD) && (!episodeDone || FORCE || NO_UPLOAD) && (NO_UPLOAD || await quotaGate('Episode'))) {
   log(`Phase 5 — Producing episode${NO_UPLOAD ? ' (test render: --no-upload)' : ''}...`);
-  const ok = run('yt-deepdive.mjs', [slug, ...(FORCE || NO_UPLOAD ? ['--force'] : []), ...(NO_UPLOAD ? ['--no-upload'] : [])], 2700000);
+  // 12-06: Urdu channels have their own episode renderer (yt-deepdive-ur.mjs);
+  // the English engine is unchanged for everyone else
+  const ok = run(b.language === 'ur' ? 'yt-deepdive-ur.mjs' : 'yt-deepdive.mjs', [slug, ...(FORCE || NO_UPLOAD ? ['--force'] : []), ...(NO_UPLOAD ? ['--no-upload'] : [])], 2700000);
   if (ok) { results.episode = true; log(`✓ Episode done`); }
   else errors.push('Episode failed');
 } else if (SKIP_EPISODE) {

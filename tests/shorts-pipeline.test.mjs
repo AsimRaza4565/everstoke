@@ -66,6 +66,17 @@ test('buildShortConcatFilter normalizes all segment streams before concat', () =
   assert.ok(concat.includes('[sv0][sa0][sv1][sa1][sv2][sa2][sv3][sa3][sv4][sa4][sv5][sa5]concat=n=6:v=1:a=1[vc][ac]'));
   assert.ok(concat.includes('[6:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,volume=0.13,atrim=0:36.4,afade=t=out:st=35.2:d=1.2[am]'));
   assert.ok(concat.includes('[ac]volume=1.414[acg];[acg][am]amix=inputs=2:duration=first:normalize=0[aout]'), 'restores +3 dB mono-to-stereo pan attenuation on voice');
+  assert.ok(!concat.includes('sidechaincompress') && !concat.includes('loudnorm'), 'default (Everstoke) mix has no ducking');
+});
+
+test('buildShortConcatFilter ducking: normalized track, lower bed, voice-driven sidechain (12-05 Urdu channel)', () => {
+  const duck = buildShortConcatFilter({ segmentCount: 6, total: 36.4, musicVolume: 0.12, duck: true });
+  assert.ok(duck.includes('[6:a]loudnorm=I=-16:TP=-1.5:LRA=11,'), 'every track brought to one loudness first');
+  assert.ok(duck.includes('volume=0.12,equalizer=f=2500:t=q:w=1.2:g=-4,atrim=0:36.4,afade=t=out:st=35.2:d=1.2[am0]'), 'bed level + speech-band dip');
+  assert.ok(duck.includes('[ac]volume=1.414,asplit=2[acg][sc];[am0][sc]sidechaincompress='), 'the voice drives the music compressor');
+  assert.ok(duck.includes('[acg][am]amix=inputs=2:duration=first:normalize=0[aout]'));
+  // a bad kit value falls back to the old level
+  assert.ok(buildShortConcatFilter({ segmentCount: 1, total: 5, musicVolume: 7 }).includes('volume=0.13,'));
 });
 
 test('buildThumbnailSvg builds 9:16 1080x1920 for Shorts and keeps 16:9 1280x720 for landscape', () => {

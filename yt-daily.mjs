@@ -19,6 +19,9 @@ process.on('unhandledRejection', (e) => { console.error('[yt-daily] Unhandled:',
 // Load .env BEFORE importing the engine (it snapshots keys at module load).
 import { loadEnv } from './lib/env.mjs';
 loadEnv();
+// 12-06: a channel's own Gemini key (GEMINI_API_KEY_<SLUG>) replaces the shared
+// one before the engine loads; the pipeline already did this for CI runs
+(await import('./lib/channel-keys.mjs')).applyChannelGeminiKey(process.argv[2]);
 
 
 
@@ -32,6 +35,7 @@ const { recentUploadTitles, findDup, findShapeRepeat, titleAnchor } = await impo
 const { shouldSuppressNext, resolveLastRunDate } = await import('./lib/schedule.mjs');
 import { nextCounter } from './lib/quota-ledger.mjs';
 import { resolveShortsOffNiche, hasOffNicheScript, filterOnNicheSeeds } from './lib/niche-guard.mjs';
+import { igHandle } from './lib/ig-format.mjs';
 
 const slug = process.argv[2];
 const FORCE = process.argv.includes('--force');
@@ -195,9 +199,11 @@ if (RUN_SHORTS) {
   const rejectedSeeds = []; // dup-gate rejections cool their trend source (#91)
   const usedSeeds = Array.isArray(state[slug]?.usedTrendSeeds) ? state[slug].usedTrendSeeds : [];
   const dayIdx = Math.floor(Date.now() / 86400000);
-  const OFF_NICHE = resolveShortsOffNiche(slug, Boolean(b.fromRegistry));
+  const OFF_NICHE = resolveShortsOffNiche(slug, Boolean(b.fromRegistry), { theme: b.theme });
+  // an Urdu channel keeps Urdu-script trend titles (its own market)
+  const SEED_OPTS = { allowNonEnglish: Boolean(b.language && b.language !== 'en') };
   const rawWaves = page.trend?.videos || [];
-  const waves = filterOnNicheSeeds(rawWaves, OFF_NICHE);
+  const waves = filterOnNicheSeeds(rawWaves, OFF_NICHE, SEED_OPTS);
   const themesToday = [];
   // 10-05 PHASE B — TOPIC DESK: user-approved topics (Studio → Topic Desk,
   // stored in yt-mcp/topics-<slug>.json) are consumed FIRST — one per slot.
@@ -302,7 +308,7 @@ if (RUN_SHORTS) {
       console.log(`  GATE (attempt ${attempt}/3): "${candTitle}" ≈ "${dup}" — cooling seed, rotating topic, banning title`);
       bannedTitles.push(candTitle);
       if (themesToday[i]?.seed) rejectedSeeds.push(themesToday[i].seed);
-      const waves2 = filterOnNicheSeeds(page.trend?.videos || [], OFF_NICHE);
+      const waves2 = filterOnNicheSeeds(page.trend?.videos || [], OFF_NICHE, SEED_OPTS);
       const alt = waves2.find((v) => v.title && !usedSeeds.includes(v.title) && !themesToday.some((x) => x.seed === v.title) && !rejectedSeeds.includes(v.title));
       if (!alt) { console.log('  no unused trend topics left — giving up this slot'); break; }
       // 2026-11-26 ROOT-CAUSE FIX: all 3 attempts generated the SAME title
@@ -346,12 +352,14 @@ EXISTING VIDEO TITLES on this channel — your thumb_headline MUST NOT duplicate
     try {
       const pool = APPROVED_MUSIC[slug];
       music = pool?.length
-        ? await pickApprovedTrack(pool)
+        ? await pickApprovedTrack(pool, { allowOwn: !b.musicStrict })
         : (b.musicFeels?.length ? await pickMusicTrack(0, { feels: b.musicFeels }) : null);
       if (music) console.log(`  ♫ ${music.title} (${music.feel || 'mood'})`);
       else if (!pool?.length && !b.musicFeels?.length) console.log('  [music] no pool and no musicFeels — rendering without music');
     } catch (e) { console.log(`  [music] skipped: ${String(e.message).slice(0, 60)}`); }
-    const out = await renderYouTubeScriptShort(page, script, music);
+    // 12-06: channels with an Instagram account also get the Instagram cut
+    // (lib/ig-short.mjs); the YouTube render is the same with or without it
+    const out = await renderYouTubeScriptShort(page, script, music, igHandle(slug) ? { igVariant: { handle: igHandle(slug) } } : {});
     const meta = buildScriptMeta(page, script, music ? `${music.title} — ${music.credit}` : '');
 
     const stamp = `${Date.now()}-s${i}`;
@@ -378,7 +386,13 @@ EXISTING VIDEO TITLES on this channel — your thumb_headline MUST NOT duplicate
       try { fs.unlinkSync(mp4Path); } catch { }
       continue;
     }
-    fs.writeFileSync(`fb-outbox/${slug}/${stamp}.json`, JSON.stringify({ videoFile: mp4Path, publishAt, title: meta.title, description: meta.description, tags: meta.tags, slug }, null, 2));
+    // Instagram cut beside the YouTube file; the IG poster prefers it (igVideoFile)
+    let igVideoFile;
+    if (out.igBuffer) {
+      igVideoFile = `fb-outbox/${slug}/${stamp}.ig.mp4`;
+      try { fs.writeFileSync(igVideoFile, out.igBuffer); } catch (e) { igVideoFile = undefined; console.log(`  [IG cut] not saved: ${e.message}`); }
+    }
+    fs.writeFileSync(`fb-outbox/${slug}/${stamp}.json`, JSON.stringify({ videoFile: mp4Path, ...(igVideoFile ? { igVideoFile } : {}), publishAt, title: meta.title, description: meta.description, tags: meta.tags, slug }, null, 2));
     seenThisRun.push(meta.title);
     const res = await yt.videos.insert({
       part: ['snippet', 'status'],
@@ -494,7 +508,7 @@ EXISTING VIDEO TITLES on this channel — your thumb_headline MUST NOT duplicate
 // Daily long-form episode (yt-deepdive has its own once-per-day state guard)
 if (RUN_EPISODE) {
   console.log(`\n[${slug}] producing today's deep-dive episode...`);
-  const dd = spawnSync('node', ['yt-deepdive.mjs', slug], { stdio: 'inherit' });
+  const dd = spawnSync('node', [b.language === 'ur' ? 'yt-deepdive-ur.mjs' : 'yt-deepdive.mjs', slug], { stdio: 'inherit' });
   console.log(`[${slug}] deep-dive exit: ${dd.status}`);
 } else {
   console.log(`[${slug}] episode step skipped`);

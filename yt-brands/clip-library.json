@@ -1,0 +1,1859 @@
+{
+  "_note": "Vetted footage per channel (lib/clip-library.mjs). clips: used one by one, least recently used first; cat \"islamic\" only for stories about religion. Refilled weekly by clip-library-refill.mjs (AI frame check). rejected: ids the check turned down, never offered again.",
+  "channels": {
+    "ankahi-tareekh": {
+      "refill": {
+        "perRun": 15,
+        "maxSize": 400,
+        "queries": {
+          "islamic": [
+            "mosque",
+            "islamic architecture",
+            "mosque interior",
+            "minaret",
+            "mosque dome",
+            "ottoman mosque",
+            "persian architecture",
+            "moorish architecture",
+            "islamic palace",
+            "arabic palace",
+            "samarkand",
+            "historic mosque"
+          ],
+          "history": [
+            "ancient city",
+            "lost city",
+            "ancient ruins",
+            "desert ruins",
+            "fortress",
+            "castle ruins",
+            "ancient fortress",
+            "stone gate",
+            "ancient columns",
+            "aqueduct",
+            "pyramids",
+            "ancient palace",
+            "dungeon",
+            "torch corridor",
+            "ancient tomb",
+            "oasis",
+            "ancient egypt",
+            "babylon",
+            "shipwreck",
+            "oil lamp"
+          ]
+        }
+      },
+      "clips": [
+        {
+          "id": 110714,
+          "cat": "islamic",
+          "tags": [
+            "inside",
+            "islam",
+            "interior",
+            "islamic",
+            "mosque",
+            "blue",
+            "architecture",
+            "landmark"
+          ],
+          "dur": 9,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 1568,
+          "cat": "islamic",
+          "tags": [
+            "registan square",
+            "palace",
+            "samarkand",
+            "uzbekistan",
+            "art",
+            "culture",
+            "building",
+            "light"
+          ],
+          "dur": 22,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 362643,
+          "cat": "history",
+          "tags": [
+            "desert",
+            "oasis",
+            "sunset",
+            "camp",
+            "nature",
+            "sandstorm",
+            "dunes",
+            "palms"
+          ],
+          "dur": 21,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 231089,
+          "cat": "history",
+          "tags": [
+            "incense",
+            "candle",
+            "burner",
+            "oud",
+            "bakhoor",
+            "arabian",
+            "serene",
+            "peaceful"
+          ],
+          "dur": 12,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 231031,
+          "cat": "history",
+          "tags": [
+            "incense",
+            "burner",
+            "fragrance",
+            "smoke",
+            "oud",
+            "arabian",
+            "scent",
+            "agarwood"
+          ],
+          "dur": 12,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 362883,
+          "cat": "history",
+          "tags": [
+            "desert",
+            "oasis",
+            "night",
+            "moonlight",
+            "nomad",
+            "camp",
+            "arabian",
+            "dunes"
+          ],
+          "dur": 20,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 199127,
+          "cat": "history",
+          "tags": [
+            "great wall",
+            "wall",
+            "ruins",
+            "tower",
+            "mountains",
+            "summit",
+            "peak",
+            "trees"
+          ],
+          "dur": 48,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 112040,
+          "cat": "history",
+          "tags": [
+            "camel",
+            "desert",
+            "dromedary",
+            "animals"
+          ],
+          "dur": 19,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 62562,
+          "cat": "history",
+          "tags": [
+            "castle",
+            "dungeon",
+            "corridor",
+            "subterranean",
+            "mysterious",
+            "medieval",
+            "fog",
+            "horror"
+          ],
+          "dur": 21,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 135131,
+          "cat": "history",
+          "tags": [
+            "pyramids",
+            "sunset",
+            "egypt",
+            "sunshine",
+            "sunrise",
+            "desert",
+            "sand",
+            "monument"
+          ],
+          "dur": 58,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 172545,
+          "cat": "history",
+          "tags": [
+            "great wall",
+            "wall",
+            "ruins",
+            "tower",
+            "mountains",
+            "summit",
+            "china",
+            "nature"
+          ],
+          "dur": 47,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 122329,
+          "cat": "history",
+          "tags": [
+            "maya",
+            "mexico",
+            "culture",
+            "aztecs",
+            "antique",
+            "civilized adj",
+            "civilization",
+            "pyramid"
+          ],
+          "dur": 11,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 124170,
+          "cat": "history",
+          "tags": [
+            "gate",
+            "door",
+            "tunnel",
+            "view",
+            "old",
+            "ancient",
+            "vista",
+            "walk"
+          ],
+          "dur": 22,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 122406,
+          "cat": "history",
+          "tags": [
+            "castle",
+            "mist",
+            "forest",
+            "nature",
+            "mountain",
+            "trees",
+            "fortress",
+            "towers"
+          ],
+          "dur": 33,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 137573,
+          "cat": "history",
+          "tags": [
+            "jordan",
+            "petra",
+            "antique",
+            "city",
+            "amman",
+            "trip",
+            "date",
+            "login"
+          ],
+          "dur": 8,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 143178,
+          "cat": "history",
+          "tags": [
+            "arch",
+            "ancient building",
+            "verona",
+            "colosseum",
+            "roman empire"
+          ],
+          "dur": 16,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 237451,
+          "cat": "history",
+          "tags": [
+            "stonehenge",
+            "england",
+            "monument",
+            "ancient",
+            "stones",
+            "historical",
+            "druid",
+            "architecture"
+          ],
+          "dur": 37,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 33332,
+          "cat": "history",
+          "tags": [
+            "hohenzollern",
+            "castle",
+            "forest",
+            "fortress",
+            "ancestral castle",
+            "places of interest",
+            "zollern",
+            "nature"
+          ],
+          "dur": 15,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 198984,
+          "cat": "history",
+          "tags": [
+            "great wall",
+            "wall",
+            "ruins",
+            "tower",
+            "mountains",
+            "summit",
+            "peak",
+            "trees"
+          ],
+          "dur": 62,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 32248,
+          "cat": "history",
+          "tags": [
+            "ruins",
+            "old",
+            "roman",
+            "europe",
+            "stone",
+            "bricks",
+            "ancient",
+            "abandoned"
+          ],
+          "dur": 31,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 140963,
+          "cat": "history",
+          "tags": [
+            "fire",
+            "flame",
+            "burn",
+            "fireplace",
+            "open fire",
+            "candle light",
+            "candles",
+            "roaring fire"
+          ],
+          "dur": 60,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 214855,
+          "cat": "history",
+          "tags": [
+            "door",
+            "gate",
+            "castle",
+            "fortress",
+            "nexus",
+            "passage",
+            "wall",
+            "stone"
+          ],
+          "dur": 29,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 32976,
+          "cat": "history",
+          "tags": [
+            "ruins",
+            "roman",
+            "ancient",
+            "old",
+            "history",
+            "rome",
+            "colosseum",
+            "ruin"
+          ],
+          "dur": 23,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 172471,
+          "cat": "history",
+          "tags": [
+            "columns",
+            "ruins",
+            "stone",
+            "marble",
+            "old",
+            "architectural",
+            "city",
+            "hellenic"
+          ],
+          "dur": 13,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 86343,
+          "cat": "history",
+          "tags": [
+            "six chamber gate",
+            "king solomon",
+            "biblical",
+            "tel gezer",
+            "assyrian gate",
+            "king solomon's gate",
+            "solomonic gate",
+            "ancient city"
+          ],
+          "dur": 23,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 293053,
+          "cat": "history",
+          "tags": [
+            "desert",
+            "ruins",
+            "sandstorm",
+            "ancient",
+            "city",
+            "atlantis",
+            "boat",
+            "dust"
+          ],
+          "dur": 15,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 2723,
+          "cat": "history",
+          "tags": [
+            "stream",
+            "gate",
+            "wall",
+            "flowing",
+            "water",
+            "nature",
+            "flow",
+            "creek"
+          ],
+          "dur": 21,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 309430,
+          "cat": "history",
+          "tags": [
+            "sunset",
+            "desert",
+            "ancient",
+            "stone",
+            "monuments",
+            "silhouette",
+            "horizon",
+            "twilight"
+          ],
+          "dur": 20,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 157741,
+          "cat": "history",
+          "tags": [
+            "serbia",
+            "nature",
+            "clouds",
+            "castle",
+            "history",
+            "ruins",
+            "old",
+            "antique"
+          ],
+          "dur": 20,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 172455,
+          "cat": "history",
+          "tags": [
+            "columns",
+            "ruins",
+            "stone",
+            "marble",
+            "old",
+            "architectural",
+            "city",
+            "hellenic"
+          ],
+          "dur": 15,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 51346,
+          "cat": "history",
+          "tags": [
+            "gate",
+            "door",
+            "ruins",
+            "brick",
+            "wall",
+            "old",
+            "tower",
+            "stone"
+          ],
+          "dur": 59,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 293472,
+          "cat": "history",
+          "tags": [
+            "sunset",
+            "garden",
+            "ancient",
+            "city",
+            "arches",
+            "flowers",
+            "canal",
+            "stone"
+          ],
+          "dur": 15,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 347693,
+          "cat": "history",
+          "tags": [
+            "ancient",
+            "desert",
+            "ruins",
+            "architecture",
+            "sandstorm",
+            "sunset",
+            "dramatic",
+            "landscape"
+          ],
+          "dur": 24,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 213398,
+          "cat": "history",
+          "tags": [
+            "castle",
+            "fortress",
+            "monolithic",
+            "acrocorinth",
+            "acrocorinthos",
+            "rock",
+            "acropolis",
+            "mainland"
+          ],
+          "dur": 20,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 283836,
+          "cat": "history",
+          "tags": [
+            "desert",
+            "ruins",
+            "ancient",
+            "pyramids",
+            "sunset",
+            "traveling",
+            "landscape",
+            "sand"
+          ],
+          "dur": 15,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 238540,
+          "cat": "history",
+          "tags": [
+            "serbia",
+            "drone",
+            "amphitheater",
+            "architecture",
+            "coliseum",
+            "roman"
+          ],
+          "dur": 21,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 172472,
+          "cat": "history",
+          "tags": [
+            "columns",
+            "ruins",
+            "stone",
+            "marble",
+            "old",
+            "architectural",
+            "city",
+            "hellenic"
+          ],
+          "dur": 11,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 85751,
+          "cat": "history",
+          "tags": [
+            "fortress",
+            "torre",
+            "the medieval fortress",
+            "historical building",
+            "middle ages",
+            "castle",
+            "architecture",
+            "mountain"
+          ],
+          "dur": 17,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 297152,
+          "cat": "history",
+          "tags": [
+            "lost",
+            "atlantis",
+            "desert",
+            "pyramids",
+            "sunset",
+            "ancient",
+            "ruins",
+            "sand"
+          ],
+          "dur": 10,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 53645,
+          "cat": "history",
+          "tags": [
+            "castle",
+            "volterraio castle",
+            "fortress",
+            "ruin",
+            "historically",
+            "volterraio"
+          ],
+          "dur": 23,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 270851,
+          "cat": "history",
+          "tags": [
+            "castle",
+            "middle ages",
+            "fortress",
+            "mystical",
+            "landscape",
+            "history",
+            "italy",
+            "emilia romagna"
+          ],
+          "dur": 25,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 116523,
+          "cat": "history",
+          "tags": [
+            "caroline aqueduct",
+            "naples",
+            "caserta",
+            "maddaloni",
+            "marcianise",
+            "pontidellavalle",
+            "drone",
+            "paolillo"
+          ],
+          "dur": 12,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 206912,
+          "cat": "history",
+          "tags": [
+            "tower",
+            "fortress",
+            "sicily",
+            "italy",
+            "defensive",
+            "beach",
+            "sea",
+            "trail"
+          ],
+          "dur": 20,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 117192,
+          "cat": "history",
+          "tags": [
+            "lantern",
+            "fog",
+            "glowing",
+            "night",
+            "relaxing",
+            "meditation",
+            "brick",
+            "floor"
+          ],
+          "dur": 52,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 115660,
+          "cat": "history",
+          "tags": [
+            "entry",
+            "empty",
+            "tomb",
+            "cave",
+            "ancient",
+            "dead",
+            "grave",
+            "cemetery"
+          ],
+          "dur": 10,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 363648,
+          "cat": "history",
+          "tags": [
+            "ancient",
+            "citadel",
+            "canyon",
+            "city",
+            "cliff",
+            "rock",
+            "river",
+            "dusk"
+          ],
+          "dur": 32,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 379723,
+          "cat": "history",
+          "tags": [
+            "citadel",
+            "sunrise",
+            "river",
+            "cliffs",
+            "fortress",
+            "ancient",
+            "fantasy",
+            "city"
+          ],
+          "dur": 25,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 32977,
+          "cat": "history",
+          "tags": [
+            "roman",
+            "ruins",
+            "rome",
+            "colosseum",
+            "ruin",
+            "architecture",
+            "romans",
+            "history"
+          ],
+          "dur": 24,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 300140,
+          "cat": "history",
+          "tags": [
+            "fantasy",
+            "legend",
+            "lighthouse",
+            "medieval",
+            "tower",
+            "defense",
+            "coast",
+            "cliff"
+          ],
+          "dur": 13,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 371289,
+          "cat": "history",
+          "tags": [
+            "citadel",
+            "fortress",
+            "castle",
+            "medieval",
+            "ancient",
+            "stone",
+            "corridor",
+            "passage"
+          ],
+          "dur": 15,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 293997,
+          "cat": "history",
+          "tags": [
+            "mesopotamia",
+            "sunset",
+            "waterfall",
+            "landscape",
+            "babylon",
+            "ancient",
+            "sumerian",
+            "hammurabi"
+          ],
+          "dur": 15,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 291582,
+          "cat": "history",
+          "tags": [
+            "babylon",
+            "gardens",
+            "loop",
+            "moonlight",
+            "torches",
+            "waterfall",
+            "night",
+            "ancient"
+          ],
+          "dur": 9,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 291845,
+          "cat": "history",
+          "tags": [
+            "ancient",
+            "babylon",
+            "mesopotamia",
+            "anunnaki",
+            "sumerian",
+            "hammurabi",
+            "archeology",
+            "antiquity"
+          ],
+          "dur": 14,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 291742,
+          "cat": "history",
+          "tags": [
+            "flower",
+            "botany",
+            "garden",
+            "nature",
+            "flora",
+            "plants",
+            "sunset",
+            "landscape"
+          ],
+          "dur": 10,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 296960,
+          "cat": "history",
+          "tags": [
+            "mesopotamia",
+            "garden",
+            "sunset",
+            "loop",
+            "hanging",
+            "flowers",
+            "waterfall",
+            "canal"
+          ],
+          "dur": 9,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 289856,
+          "cat": "history",
+          "tags": [
+            "gardens",
+            "babylon",
+            "hanging",
+            "ancient",
+            "mesopotamia",
+            "waterfall",
+            "river",
+            "tower"
+          ],
+          "dur": 10,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 224158,
+          "cat": "history",
+          "tags": [
+            "cave",
+            "minerals",
+            "speleology",
+            "cavern",
+            "geology",
+            "caving",
+            "stalactites",
+            "stalagmite"
+          ],
+          "dur": 10,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 347326,
+          "cat": "history",
+          "tags": [
+            "treasure",
+            "gold",
+            "cave",
+            "hidden",
+            "discovery",
+            "adventure",
+            "exploration",
+            "mystery"
+          ],
+          "dur": 30,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 252872,
+          "cat": "history",
+          "tags": [
+            "columns",
+            "torch",
+            "fire",
+            "rain",
+            "lightning",
+            "dark atmosphere"
+          ],
+          "dur": 78,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 6976,
+          "cat": "history",
+          "tags": [
+            "castle",
+            "fog",
+            "mystical",
+            "atmospheric",
+            "weather mood",
+            "atmosphere"
+          ],
+          "dur": 14,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 229676,
+          "cat": "history",
+          "tags": [
+            "cave",
+            "dungeon",
+            "candles",
+            "fire",
+            "fireflies",
+            "sun rays"
+          ],
+          "dur": 78,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 315371,
+          "cat": "history",
+          "tags": [
+            "terror",
+            "fear",
+            "basement",
+            "flame",
+            "prison",
+            "dungeon",
+            "cave",
+            "tunnel"
+          ],
+          "dur": 10,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 34260,
+          "cat": "islamic",
+          "tags": [
+            "islam",
+            "muslim",
+            "islamic",
+            "mosque",
+            "religion",
+            "prayer",
+            "faith",
+            "arab"
+          ],
+          "dur": 16,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 257995,
+          "cat": "islamic",
+          "tags": [
+            "mosque",
+            "islamic-architecture",
+            "ramadan",
+            "night-view",
+            "crescent-moon",
+            "spiritual",
+            "islamic-art",
+            "holy-place"
+          ],
+          "dur": 10,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 389437,
+          "cat": "islamic",
+          "tags": [
+            "mosque skyline",
+            "islamic architecture",
+            "sunset",
+            "domes",
+            "minarets",
+            "orange sky",
+            "purple sky",
+            "birds"
+          ],
+          "dur": 10,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 1541,
+          "cat": "islamic",
+          "tags": [
+            "hagia sophia",
+            "turkey",
+            "istanbul",
+            "art",
+            "culture",
+            "building",
+            "light",
+            "course of the day"
+          ],
+          "dur": 22,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 371441,
+          "cat": "history",
+          "tags": [
+            "palace",
+            "abandoned",
+            "ruins",
+            "jungle",
+            "pool",
+            "courtyard",
+            "renaissance",
+            "architecture"
+          ],
+          "dur": 30,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 297927,
+          "cat": "history",
+          "tags": [
+            "cave",
+            "loop",
+            "water",
+            "fantasy",
+            "underground",
+            "reflection",
+            "river",
+            "rocks"
+          ],
+          "dur": 9,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 297474,
+          "cat": "history",
+          "tags": [
+            "cave",
+            "sacred",
+            "stalactites",
+            "stalagmites",
+            "torch",
+            "reflection",
+            "peaceful",
+            "loop"
+          ],
+          "dur": 8,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 204304,
+          "cat": "history",
+          "tags": [
+            "bats",
+            "vampire",
+            "terrifying",
+            "night",
+            "spooky",
+            "mystic",
+            "mysterious",
+            "magic"
+          ],
+          "dur": 22,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 364607,
+          "cat": "history",
+          "tags": [
+            "desert",
+            "oasis",
+            "sunset",
+            "camp",
+            "nomad",
+            "tent",
+            "palm",
+            "fire"
+          ],
+          "dur": 20,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 142677,
+          "cat": "history",
+          "tags": [
+            "owl",
+            "bird",
+            "ruin",
+            "fog",
+            "landscape",
+            "night",
+            "tree"
+          ],
+          "dur": 23,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 115658,
+          "cat": "history",
+          "tags": [
+            "empty",
+            "tomb",
+            "cave",
+            "ancient",
+            "architecture",
+            "building",
+            "dead",
+            "grave"
+          ],
+          "dur": 10,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 115659,
+          "cat": "history",
+          "tags": [
+            "tomb",
+            "empty",
+            "cave",
+            "ancient",
+            "architecture",
+            "building",
+            "dead",
+            "grave"
+          ],
+          "dur": 8,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 312690,
+          "cat": "history",
+          "tags": [
+            "fantasy",
+            "forest",
+            "ruins",
+            "ancient",
+            "sunlight",
+            "god rays",
+            "beams of light",
+            "magical"
+          ],
+          "dur": 12,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 299900,
+          "cat": "history",
+          "tags": [
+            "castle",
+            "building",
+            "nature",
+            "landscape",
+            "landmark",
+            "historical",
+            "architecture",
+            "palace"
+          ],
+          "dur": 56,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 282517,
+          "cat": "history",
+          "tags": [
+            "desert",
+            "ruins",
+            "columns",
+            "sunset",
+            "sand",
+            "wind",
+            "breeze",
+            "motion"
+          ],
+          "dur": 10,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 310266,
+          "cat": "history",
+          "tags": [
+            "tower",
+            "watch",
+            "watchtower",
+            "mediterranean",
+            "sea",
+            "cliff",
+            "fire",
+            "clouds"
+          ],
+          "dur": 24,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 116520,
+          "cat": "history",
+          "tags": [
+            "bridges of the valley",
+            "caroline aqueduct",
+            "maddaloni",
+            "caserta",
+            "campania",
+            "paolillo",
+            "drone"
+          ],
+          "dur": 13,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 172463,
+          "cat": "history",
+          "tags": [
+            "columns",
+            "ruins",
+            "stone",
+            "marble",
+            "old",
+            "architectural",
+            "city",
+            "hellenic"
+          ],
+          "dur": 27,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 348496,
+          "cat": "history",
+          "tags": [
+            "city",
+            "fortress",
+            "canyon",
+            "river",
+            "sunrise",
+            "architecture",
+            "ancient",
+            "castle"
+          ],
+          "dur": 31,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 292605,
+          "cat": "history",
+          "tags": [
+            "lighthouse",
+            "medieval",
+            "fire",
+            "tower",
+            "watchtower",
+            "mediterranean",
+            "sea",
+            "sunset"
+          ],
+          "dur": 10,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 243251,
+          "cat": "history",
+          "tags": [
+            "abandoned monastery",
+            "ruins",
+            "ancient architecture",
+            "historic site",
+            "medieval",
+            "crumbling walls",
+            "overgrown",
+            "moss-covered"
+          ],
+          "dur": 30,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 332717,
+          "cat": "history",
+          "tags": [
+            "forest",
+            "fog",
+            "mist",
+            "gate",
+            "stone",
+            "ruins",
+            "path",
+            "abandoned"
+          ],
+          "dur": 15,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 172459,
+          "cat": "history",
+          "tags": [
+            "columns",
+            "ruins",
+            "stone",
+            "marble",
+            "old",
+            "architectural",
+            "city",
+            "hellenic"
+          ],
+          "dur": 28,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 354463,
+          "cat": "history",
+          "tags": [
+            "ancient",
+            "imperial",
+            "harbor",
+            "palace",
+            "babylon",
+            "persia",
+            "mesopotamia",
+            "phoenicia"
+          ],
+          "dur": 21,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 256388,
+          "cat": "history",
+          "tags": [
+            "roman",
+            "ancient",
+            "empire",
+            "architecture",
+            "aqueduct",
+            "ruins",
+            "historical",
+            "heritage"
+          ],
+          "dur": 27,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 365383,
+          "cat": "history",
+          "tags": [
+            "beacon",
+            "tower",
+            "warning",
+            "fire",
+            "ancient",
+            "coast",
+            "storm",
+            "sea"
+          ],
+          "dur": 10,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 377554,
+          "cat": "history",
+          "tags": [
+            "manzara",
+            "view",
+            "nile",
+            "egypt",
+            "landscape",
+            "nature",
+            "river",
+            "sunrise"
+          ],
+          "dur": 15,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 172468,
+          "cat": "history",
+          "tags": [
+            "columns",
+            "ruins",
+            "stone",
+            "marble",
+            "old",
+            "architectural",
+            "city",
+            "hellenic"
+          ],
+          "dur": 21,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 301481,
+          "cat": "history",
+          "tags": [
+            "ancient",
+            "lost",
+            "vila",
+            "mediterranean",
+            "sunset",
+            "river",
+            "reflection",
+            "architecture"
+          ],
+          "dur": 15,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 384567,
+          "cat": "history",
+          "tags": [
+            "desert",
+            "sandstorm",
+            "ruins",
+            "shipwreck",
+            "sand",
+            "dunes",
+            "wind",
+            "sunset"
+          ],
+          "dur": 21,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 357578,
+          "cat": "history",
+          "tags": [
+            "watchtower",
+            "coastal",
+            "loop",
+            "lighthouse",
+            "ocean",
+            "waves",
+            "fortress",
+            "beacon"
+          ],
+          "dur": 15,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 382732,
+          "cat": "history",
+          "tags": [
+            "paradise",
+            "waterfall",
+            "pyramid",
+            "eldorado",
+            "mayan",
+            "aztec",
+            "eden",
+            "sanctuary"
+          ],
+          "dur": 20,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 383334,
+          "cat": "history",
+          "tags": [
+            "sun pyramid",
+            "river",
+            "sunrise",
+            "lost civilization",
+            "maya",
+            "canyon",
+            "palm trees",
+            "sun rays"
+          ],
+          "dur": 20,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 383200,
+          "cat": "history",
+          "tags": [
+            "ruins",
+            "desert",
+            "sunset",
+            "columns",
+            "greek",
+            "doric",
+            "sand",
+            "dunes"
+          ],
+          "dur": 31,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 384603,
+          "cat": "history",
+          "tags": [
+            "bible",
+            "antique book",
+            "old book",
+            "candle",
+            "candlelight",
+            "holy bible",
+            "scripture",
+            "christianity"
+          ],
+          "dur": 64,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 360532,
+          "cat": "history",
+          "tags": [
+            "shipwreck",
+            "wreckage",
+            "coast",
+            "loop",
+            "skeleton",
+            "hull",
+            "ribs",
+            "abandoned"
+          ],
+          "dur": 15,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 366653,
+          "cat": "history",
+          "tags": [
+            "shipwreck",
+            "ancient",
+            "wooden",
+            "boat",
+            "wreck",
+            "storm",
+            "waves",
+            "sea"
+          ],
+          "dur": 15,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 383315,
+          "cat": "history",
+          "tags": [
+            "siberian traps",
+            "siberian traps volcano",
+            "volcanic eruption",
+            "massive volcanic eruption",
+            "ancient volcano",
+            "prehistoric earth",
+            "volcanic landscape",
+            "lava flow"
+          ],
+          "dur": 10,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 323641,
+          "cat": "history",
+          "tags": [
+            "sunrise",
+            "ancient",
+            "mediterranean",
+            "city",
+            "lighthouse",
+            "coast",
+            "sea",
+            "harbor"
+          ],
+          "dur": 20,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 285701,
+          "cat": "history",
+          "tags": [
+            "castle",
+            "architecture",
+            "middle ages",
+            "rhineland-palatinate",
+            "knight's castle",
+            "ruin",
+            "castle ruins",
+            "orbiting"
+          ],
+          "dur": 61,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 155528,
+          "cat": "history",
+          "tags": [
+            "castle",
+            "ruins",
+            "mountain",
+            "forest",
+            "corsica",
+            "aerial",
+            "drone",
+            "sky"
+          ],
+          "dur": 21,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 387090,
+          "cat": "history",
+          "tags": [
+            "oil lamp",
+            "stone pathway",
+            "blue wooden door",
+            "antique oil lamp",
+            "moonlit night",
+            "rustic doorway",
+            "full moon",
+            "nighttime scenery"
+          ],
+          "dur": 51,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        },
+        {
+          "id": 379732,
+          "cat": "history",
+          "tags": [
+            "palace",
+            "renaissance",
+            "abandoned",
+            "ruins",
+            "water",
+            "garden",
+            "architecture",
+            "fish"
+          ],
+          "dur": 23,
+          "added": "2026-12-06",
+          "check": "frames-manual"
+        }
+      ],
+      "rejected": [
+        "378402",
+        "172286",
+        "173363",
+        "56456",
+        "53835",
+        "2876",
+        "56459",
+        "144045",
+        "144044",
+        "32759",
+        "226265",
+        "149700",
+        "173935",
+        "103741",
+        "238543",
+        "321178",
+        "130071",
+        "246846",
+        "162571",
+        "296592",
+        "382833",
+        "256389",
+        "376275",
+        "368616",
+        "201655",
+        "110991",
+        "157092",
+        "203855",
+        "284566",
+        "40704",
+        "30087",
+        "163886",
+        "47052",
+        "201413",
+        "112361",
+        "390709",
+        "126788",
+        "82471",
+        "255331",
+        "225905"
+      ]
+    }
+  }
+}

@@ -76,10 +76,10 @@
       "slug": "ankahi-tareekh",
       "label": "Ankahi Tareekh",
       "handle": "@ankahi-tareekh",
-      "cron": "37 1 * * *",
-      "active": false,
-      "autopilot": false,
-      "tokenSecretSaved": false,
+      "cron": "07 1 * * *",
+      "active": true,
+      "autopilot": true,
+      "tokenSecretSaved": true,
       "niche": "Untold history stories in Urdu: empires, battles and forgotten rulers",
       "voice": "hi-in-tutor-1",
       "accent": "#C9A227",
@@ -90,13 +90,17 @@
         "language": "ur",
         "ttsEngine": "gemini",
         "ttsStyle": "Native Pakistani Urdu storyteller narrating a history documentary. Warm, human and unhurried, with natural pauses, quiet suspense, and rising intensity at the surprising moment. Clear, correct Urdu pronunciation.",
-        "aiDisclosure": true,
-        "aiVoiceNote": "Is video ki awaaz AI se tayyar ki gayi hai.",
+        "aiDisclosure": false,
+        "musicStrict": true,
+        "musicDucking": true,
+        "musicVolume": 0.12,
         "followLine": "Tareekh ki aur ankahi kahaniyon ke liye Ankahi Tareekh ko follow karein.",
         "firstComment": "Is kahani ka kaun sa lamha aapko sab se hairat angez laga? 👇 Agli kahani kis par ho, comment mein batayein.",
         "cardKickers": {
           "hook": "AAKHIR TAK DEKHEIN",
-          "closing": "SOCHIYE"
+          "closing": "SOCHIYE",
+          "hookUr": "آخر تک دیکھیں",
+          "closingUr": "سوچیے"
         },
         "trendRegion": "PK",
         "trendLanguage": "ur",
@@ -121,10 +125,6 @@
           "history in urdu",
           "tareekh",
           "tareekhi kahaniyan",
-          "islamic history",
-          "muslim history",
-          "ottoman empire",
-          "mughal history",
           "urdu documentary",
           "history shorts"
         ],
@@ -134,14 +134,16 @@
           "old fort architecture",
           "medieval castle mist",
           "desert sand dunes wind",
-          "old manuscript candle"
+          "lamp flame dark"
         ],
         "musicFeels": [
           "epic",
           "mystical",
           "heroic"
         ],
-        "description": "Ankahi Tareekh: tareekh ki woh kahaniyan jo kabhi sunai nahi gayin. Saltanatein, jangein, bhoole hue kirdar aur woh faisle jinhon ne duniya badal di. Har video mein ek nayi kahani, asaan Urdu mein."
+        "description": "Ankahi Tareekh: tareekh ki woh kahaniyan jo kabhi sunai nahi gayin. Saltanatein, jangein, bhoole hue kirdar aur woh faisle jinhon ne duniya badal di. Har video mein ek nayi kahani, asaan Urdu mein.",
+        "longSlot": "15:00",
+        "titleSuffix": false
       }
     }
   ]

@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { google } from 'googleapis';
-import { applyChannelKeys, checkChannelKeys, dropChannelKeys } from './lib/channel-keys.mjs';
+import { applyChannelKeys, channelGeminiEnvName, checkChannelKeys, dropChannelKeys } from './lib/channel-keys.mjs';
 import { sendAlert } from './lib/ntfy-alert.mjs';
 import { LEGACY_SLUGS } from './lib/registry.mjs';
 import { resolveBrand } from './lib/brand-resolve.mjs';
@@ -144,9 +144,12 @@ for (const slug of CHANNEL_SLUGS) {
     const r = execFileSync('node', ['yt-daily.mjs', slug, '--no-episode', `--topup=${missing}`], { stdio: 'inherit', timeout: 40 * 60 * 1000 });
     // #39: restore the shared keys — without this, channel A's BYOK keys
     // leaked into channel B's heal process env
-    dropChannelKeys(appliedKeys || []);
+    // 12-06: also the channel's own Gemini key (GEMINI_API_KEY_<SLUG>), applied by applyChannelKeys
+    dropChannelKeys([...(appliedKeys || []), ...(process.env[channelGeminiEnvName(slug)] ? ['gemini'] : [])]);
     healed.push(`${b.label} +${missing}`);
   } catch (e) {
+    // a failed heal must not leave this channel's own Gemini key for the next channel
+    if (process.env[channelGeminiEnvName(slug)]) dropChannelKeys(['gemini']);
     warnings.push(`${slug}: ${String(e.message).slice(0, 100)}`);
     log(`✗ [${slug}] sweep failed: ${String(e.message).slice(0, 100)}`);
   }
