@@ -284,5 +284,39 @@
         "comment": "Is kahani ka kaun sa lamha aapko sab se hairat angez laga? 👇 Agli kahani kis par ho, comment mein batayein."
       }
     ]
+  },
+  "diffday": {
+    "uploadsToday": {
+      "date": "2026-12-08",
+      "count": 1
+    },
+    "lastRunDate": "2026-12-09",
+    "healedDate": "2026-12-08",
+    "healedCount": 1,
+    "usedTrendSeeds": [
+      "dd:4sMBipytd"
+    ],
+    "cooldownSeeds": [],
+    "todayTopics": [
+      {
+        "at": "2026-12-08",
+        "topic": "dd:4sMBipytd"
+      }
+    ],
+    "titleHistory": [
+      {
+        "t": "Ai Code Review Crisis",
+        "at": "2026-12-09T13:00:00Z"
+      }
+    ],
+    "lastVideos": [
+      {
+        "videoId": "LanGIYsujWs",
+        "publishAt": "2026-12-09T13:00:00Z",
+        "title": "Ai Code Review Crisis",
+        "comment": "Will this change how you work? 👇 Tell us in the comments."
+      }
+    ],
+    "deepdiveDate": null
   }
 }
