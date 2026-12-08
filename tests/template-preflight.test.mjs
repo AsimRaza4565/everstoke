@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync as readFs } from 'node:fs';
-import { runPreflight, capabilityMapFromAppliedProviders } from '../lib/template-preflight.mjs';
+import { runPreflight, capabilityMapFromAppliedProviders, preflightWarningAlert } from '../lib/template-preflight.mjs';
 
 // ---------------------------------------------------------------------------
 // Fixtures — same shapes the real pipeline call site passes.
@@ -208,4 +208,24 @@ test('guard: legacy contract — disabled preflight lib still exports the flag c
   const lib = await import('../lib/template-preflight.mjs');
   assert.equal(typeof lib.runPreflight, 'function');
   assert.equal(typeof lib.capabilityMapFromAppliedProviders, 'function');
+});
+
+// ---------------------------------------------------------------------------
+// 9. Warning alert policy (12-08): DATABASE_URL not configured -> log only,
+//    no GitHub issue; configured but failing -> one issue per channel,
+//    later runs comment on it (issueSearch).
+// ---------------------------------------------------------------------------
+test('preflightWarningAlert: no DATABASE_URL -> no issue', () => {
+  assert.equal(preflightWarningAlert({ slug: 'everstoke', warning: 'registry db unavailable — legacy path, no template enforcement', detail: 'DATABASE_URL missing', dbConfigured: false }), null);
+});
+
+test('preflightWarningAlert: DB configured but failing -> alert that reuses the open issue', () => {
+  const a = preflightWarningAlert({ slug: 'ankahi-tareekh', warning: 'registry db unavailable — legacy path, no template enforcement', detail: 'db down', dbConfigured: true });
+  assert.equal(a.title, '[ankahi-tareekh] template preflight warning - legacy path');
+  assert.equal(a.issueSearch, 'in:title "[ankahi-tareekh] template preflight warning - legacy path"');
+  assert.match(a.text, /^ankahi-tareekh: WARNING — registry db unavailable .*\(db down\)\. No template enforcement ran/);
+});
+
+test('preflightWarningAlert: no warning -> nothing to alert', () => {
+  assert.equal(preflightWarningAlert({ slug: 'everstoke', warning: '', dbConfigured: true }), null);
 });

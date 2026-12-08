@@ -107,7 +107,7 @@ async function quotaGate(label) {
 // is then byte-for-byte today's behavior; the preflight module isn't imported.
 const TEMPLATE_PREFLIGHT_ENABLED = true;
 if (TEMPLATE_PREFLIGHT_ENABLED) {
-  const { runPreflight, capabilityMapFromAppliedProviders } = await import('./lib/template-preflight.mjs');
+  const { runPreflight, capabilityMapFromAppliedProviders, preflightWarningAlert } = await import('./lib/template-preflight.mjs');
   const { TEMPLATES_DATA } = await import('./studio/lib/templates-catalog.js');
   const { REGISTRY_META } = await import('./studio/lib/template-registry.data.js');
   const { getRegistryDb } = await import('./studio/lib/template-registry-db.js');
@@ -146,12 +146,18 @@ if (TEMPLATE_PREFLIGHT_ENABLED) {
   }
   if (pre.warning) {
     // ONE visibility warning, labeled WARNING (not a block) — then proceed
-    // exactly as today.
+    // exactly as today. 12-08: no issue when DATABASE_URL is simply not
+    // configured (log only); a configured-but-failing DB comments on the
+    // channel's one open warning issue (preflightWarningAlert).
     log(`[template] WARN ${pre.warning}${pre.warning_detail ? ` (${pre.warning_detail})` : ''}`);
-    await sendAlert({
-      text: `${slug}: WARNING — ${pre.warning}${pre.warning_detail ? ` (${pre.warning_detail})` : ''}. No template enforcement ran; production proceeded on the legacy path.`,
-      title: `[${slug}] template preflight warning - legacy path`,
+    const alert = preflightWarningAlert({
+      slug,
+      warning: pre.warning,
+      detail: pre.warning_detail,
+      dbConfigured: Boolean(String(process.env.DATABASE_URL || '').trim()),
     });
+    if (alert) await sendAlert(alert);
+    else log('[template] DATABASE_URL not configured — warning logged only, no issue filed');
   }
   if (pre.mode === 'enforce') {
     if (!pre.verdict.ok) {
