@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { resolveBrand, registryToKit } from '../lib/brand-resolve.mjs';
 
 test('resolveBrand resolves the owner channels with required keys', async () => {
-  const primarySlugs = ['everstoke', 'ankahi-tareekh'];
+  const primarySlugs = ['everstoke', 'ankahi-tareekh', 'diffday'];
 
   for (const slug of primarySlugs) {
     const brand = await resolveBrand(slug);

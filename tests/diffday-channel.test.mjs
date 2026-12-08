@@ -1,5 +1,5 @@
-// 12-08 DIFFDAY: registry + cadence wiring. Registered switched OFF until the
-// owner's channel cleanup is done; the live channels resolve exactly as before.
+// 12-08 DIFFDAY: registry + cadence wiring. Switched ON 12-08 after the owner's
+// channel cleanup (renamed, handle claimed); the other channels resolve exactly as before.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -11,6 +11,8 @@ const cad = JSON.parse(fs.readFileSync('yt-mcp/cadence.json', 'utf8'));
 test('diffday: registry entry in the shared 01:07 window, Mon-Fri, no docs', () => {
   const e = reg.channels.find((c) => c.slug === 'diffday');
   assert.ok(e, 'diffday registered');
+  assert.equal(e.active, true, 'diffday switched on');
+  assert.equal(e.handle, '@diffday-a5h', 'claimed handle');
   assert.equal(e.cron, '07 1 * * *');
   assert.deepEqual(e.slots, ['13:00']);
   assert.deepEqual(cad.diffday.shortDays, ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']);

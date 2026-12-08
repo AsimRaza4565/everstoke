@@ -149,9 +149,9 @@
     {
       "slug": "diffday",
       "label": "Diffday",
-      "handle": "@diffday",
+      "handle": "@diffday-a5h",
       "cron": "07 1 * * *",
-      "active": false,
+      "active": true,
       "autopilot": true,
       "tokenSecretSaved": true,
       "niche": "Daily developer news: what changed in tech today, explained in under a minute",
