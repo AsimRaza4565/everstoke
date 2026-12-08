@@ -12,6 +12,7 @@ import { applyChannelKeys, channelGeminiEnvName, checkChannelKeys, dropChannelKe
 import { sendAlert } from './lib/ntfy-alert.mjs';
 import { LEGACY_SLUGS } from './lib/registry.mjs';
 import { resolveBrand } from './lib/brand-resolve.mjs';
+import { isShortDay } from './lib/doc-days.mjs';
 import { loadEnv, envOf } from './lib/env.mjs';
 
 loadEnv();
@@ -76,6 +77,13 @@ for (const slug of CHANNEL_SLUGS) {
   if (brands[slug] && brands[slug].active === false) { log(`⏸ [${slug}] dormant kit — skipped`); continue; }
   const want = (b.slots || []).length;
   if (sundayBreak) continue;
+  // 12-08: not a short day for this channel (kit shortDays, e.g. diffday
+  // Mon-Fri) — nothing is due, so nothing to heal. Kits without shortDays heal daily.
+  const kitDays = resolveBrand(slug);
+  if (kitDays && !isShortDay(kitDays, new Date(todayUTC + 'T12:00:00Z'))) {
+    log(`📅 [${slug}] not a short day (shortDays: ${kitDays.shortDays.join('/')}) — nothing to heal`);
+    continue;
+  }
   // 10-05: respect pausedUntil (feed-collapse cooldown — previous owner's Oct-1
   // recovery). A paused channel must NOT be healed behind the pause.
   try {

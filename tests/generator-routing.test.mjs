@@ -461,3 +461,27 @@ test('youtube-engine: shorts brain routes through the registry — zero hand cha
   assert.ok(src.includes("routeAndCall('script-gen'") || src.includes('callScriptBrain'), 'shorts brain must call the registry seam');
   assert.ok(src.includes("source: 'fallback'"), 'template fallback terminal state stays');
 });
+
+// 12-08 (diffday): a kit's script.titleRules replace the stoic title block;
+// kits without it keep the original block.
+test('engine: kit script.titleRules replace the stoic title rules', async () => {
+  const run = async (script) => {
+    const fetchStub = makeFetchStub([
+      { match: 'generativelanguage.googleapis.com', body: geminiBody(SHORTS_JSON(4, true)) },
+    ]);
+    const kitPage = { ...page, ytBrand: { label: 'Kit Test', niche: 'dev news', niches: ['dev news'], script } };
+    await generateYouTubeScript(kitPage, 'a topic', engineOpts({
+      routes: [{ providerId: 'gemini', priority: 1, source: 'channel' }],
+      keys: (slug, env) => { env.GEMINI_API_KEY = 'AIza_x'; return ['gemini']; },
+      fetch: fetchStub,
+    }));
+    return JSON.parse(fetchStub.calls[0].init.body).contents[0].parts[0].text;
+  };
+  const base = { targetSeconds: 35, points: 4, lineWords: '9-13', titleStyle: 'news hook', titleExamples: '"A", "B"' };
+  const custom = await run({ ...base, titleRules: '• NAME THE REAL PRODUCT.' });
+  assert.ok(custom.includes('• NAME THE REAL PRODUCT.'));
+  assert.ok(!custom.includes('Marcus Aurelius'), 'stoic anchors gone for a titleRules kit');
+  const stoic = await run(base);
+  assert.ok(stoic.includes('Marcus Aurelius'), 'kits without titleRules keep the original block');
+  assert.ok(!stoic.includes('NAME THE REAL PRODUCT'));
+});

@@ -73,9 +73,13 @@ jobs:
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
           YT_TOKEN_EVERSTOKE: ${{ secrets.YT_TOKEN_EVERSTOKE }}
           YT_TOKEN_ANKAHI_TAREEKH: ${{ secrets.YT_TOKEN_ANKAHI_TAREEKH }}
+          YT_TOKEN_DIFFDAY: ${{ secrets.YT_TOKEN_DIFFDAY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           # 12-06: Ankahi Tareekh's own Gemini key (lib/channel-keys.mjs applyChannelGeminiKey)
           GEMINI_API_KEY_ANKAHI_TAREEKH: ${{ secrets.GEMINI_API_KEY_ANKAHI_TAREEKH }}
+          # 12-08: Diffday's own Gemini key + daily.dev topic feed for heal runs
+          GEMINI_API_KEY_DIFFDAY: ${{ secrets.GEMINI_API_KEY_DIFFDAY }}
+          DAILY_DEV_TOKEN: ${{ secrets.DAILY_DEV_TOKEN }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}

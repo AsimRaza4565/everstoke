@@ -749,7 +749,11 @@ Write in EASY, CLEAR, punchy English with high curiosity and immediate practical
   // 13-53 views while character-anchored titles ("Marcus Aurelius' Rule…",
   // "Samurai Discipline Code") hit 500-1100 views. The prompt now explicitly
   // bans generic openers and requires a named authority or concept anchor.
-  const titleRule = SC ? `\nthumb_headline MUST use this proven ${SC.titleStyle} pattern: ${SC.titleExamples}. Max 8 words.
+  // 12-08 (first: diffday): a kit with script.titleRules replaces the stoic
+  // title block below with its own rules; kits without it are unchanged.
+  const titleRule = SC && SC.titleRules ? `\nthumb_headline MUST use this proven ${SC.titleStyle} pattern: ${SC.titleExamples}. Max 8 words.
+TITLE RULES (critical for algorithm reach — obey ALL):
+${SC.titleRules}` : SC ? `\nthumb_headline MUST use this proven ${SC.titleStyle} pattern: ${SC.titleExamples}. Max 8 words.
 TITLE RULES (critical for algorithm reach — obey ALL):
 • The title MUST anchor on a specific character, philosophy, or concept (Marcus Aurelius, Samurai, Seneca, Epictetus, Bushido, Stoic, Spartan, etc.) — NEVER a generic command.
 • BANNED generic title openers: "Do This", "Do That", "Rise Every Morning", "Try This Daily", "Do This Daily", "Every Morning". These patterns consistently get buried by the algorithm.
@@ -1033,7 +1037,13 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
     baseClip = fromLibrary[0];
     scenery = Array.from({ length: shotCount - 1 }, (_, k) => fromLibrary[k + 1] || null);
   } else {
-    baseClip = (await getTopicClip(page, topicPost, 15, [], isUrdu && script.brollQuery ? { query: script.brollQuery, strictTone: true, timeless } : (timeless ? { timeless } : {}))) || (timeless ? null : await ensurePoolClip(page.id));
+    // 12-08 (kit brollMode 'brand', first: diffday): the opening shot also
+    // comes from the channel's own footage list. The default AI clip query
+    // asks for moody motivational scenery, which never fits tech news.
+    const openingOpts = isUrdu && script.brollQuery
+      ? { query: script.brollQuery, strictTone: true, timeless }
+      : (timeless ? { timeless } : (brand.brollMode === 'brand' ? { preferBrandQuery: true } : {}));
+    baseClip = (await getTopicClip(page, topicPost, 15, [], openingOpts)) || (timeless ? null : await ensurePoolClip(page.id));
     if (!baseClip) throw new Error('no timeless b-roll clip found for the opening shot');
     scenery = [];
     const taken = baseClip?.id ? [baseClip.id] : [];
@@ -1235,6 +1245,8 @@ export function buildScriptMeta(page, script, musicLabel = '') {
     ...script.points.map((p, i) => `${i + 1}. ${titleCase(p.title)} — ${p.line}`),
     '',
     String(script.closing || ''),
+    // 12-08 (diffday): news Shorts cite their source, as dev news channels do
+    ...(script.sourceUrl ? ['', `Source: ${script.sourceUrl}`] : []),
     `Follow ${brand.followName || brand.label || 'us'} for daily ${brand.kwShort || 'insights'}.`,
     visibleTags.join(' ')
   ].join('\n');
@@ -1250,7 +1262,10 @@ export function buildScriptMeta(page, script, musicLabel = '') {
   const brandTags = (brand.tags || []).filter(Boolean);
   const trendTags = (page.trend?.hotKeywords || [])
     .filter(t => !OFF_NICHE_TAG_RE.test(t) && !brandTags.includes(t));
-  const tags = [...brandTags, ...trendTags, 'life lessons']
+  // 12-08 (diffday): a news Short adds its story's own tags (script.storyTags,
+  // e.g. "react", "rust") and drops the motivational "life lessons" filler
+  const storyTags = (script.storyTags || []).map((t) => String(t).toLowerCase()).filter((t) => t && !OFF_NICHE_TAG_RE.test(t));
+  const tags = [...brandTags, ...storyTags, ...trendTags, ...(brand.topicSource === 'dailydev' ? [] : ['life lessons'])]
     .filter((t, i, a) => a.indexOf(t) === i).slice(0, 12);
   return { title, description, tags, format: 'script', keyword: brand.keyword };
 }

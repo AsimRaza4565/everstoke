@@ -31,5 +31,18 @@
     "shortsSource": "generated",
     "updated": "2026-12-06T10:00:00.000Z",
     "updatedBy": "ankahi-tareekh: 1 Urdu Short Mon-Sat at 15:00 UTC (8 PM PKT) + weekly Urdu documentary Sunday 15:00 UTC (8 PM PKT)"
+  },
+  "diffday": {
+    "docDays": [],
+    "shortDays": [
+      "Mon",
+      "Tue",
+      "Wed",
+      "Thu",
+      "Fri"
+    ],
+    "shortsSource": "generated",
+    "updated": "2026-12-08T14:00:00.000Z",
+    "updatedBy": "diffday: 1 English dev-news Short Mon-Fri at 13:00 UTC (6 PM PKT), topics from daily.dev, no documentaries"
   }
 }

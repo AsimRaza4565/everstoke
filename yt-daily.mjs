@@ -36,6 +36,8 @@ const { shouldSuppressNext, resolveLastRunDate } = await import('./lib/schedule.
 import { nextCounter } from './lib/quota-ledger.mjs';
 import { resolveShortsOffNiche, hasOffNicheScript, filterOnNicheSeeds } from './lib/niche-guard.mjs';
 import { igHandle } from './lib/ig-format.mjs';
+import { isShortDay } from './lib/doc-days.mjs';
+import { fetchDailyDevPosts, pickDevStories, devNewsTopic } from './lib/dailydev.mjs';
 
 const slug = process.argv[2];
 const FORCE = process.argv.includes('--force');
@@ -131,6 +133,12 @@ if (!FORCE && !TOPUP_N && new Date().getUTCDay() === 0) {
   console.log(`[${slug}] Sunday break day — no shorts produced`);
   process.exit(0);
 }
+// 12-08: the kit's shortDays (cadence.json) — e.g. diffday Mon-Fri. Kits
+// without shortDays run every day as before. --force / --topup override.
+if (!FORCE && !TOPUP_N && !isShortDay(b)) {
+  console.log(`[${slug}] not a short day (shortDays: ${b.shortDays.join('/')}) — no shorts produced`);
+  process.exit(0);
+}
 const shortsDone = state[slug]?.lastRunDate === today || state[slug]?.healedDate === today;
 const episodeDone = state[slug]?.deepdiveDate === today;
 const RUN_SHORTS = !EPISODE_ONLY && (TOPUP_N > 0 || !shortsDone || FORCE);
@@ -146,7 +154,21 @@ if (RUN_SHORTS) {
   // right now (top-viewed videos of the last 14 days, one viral wave per
   // slot, skipping seeds used recently). If research fails, slots skip
   // (fail-closed — same rule as the recycle removal).
-  try {
+  // 12-08 DIFFDAY: kit topicSource 'dailydev' takes the day's topics from the
+  // daily.dev popular feed (one request; each story carries its summary). No
+  // YouTube trend search is spent then. If daily.dev fails or has no fresh
+  // story, the normal trend research below runs instead.
+  const usedSeedsAtStart = Array.isArray(state[slug]?.usedTrendSeeds) ? state[slug].usedTrendSeeds : [];
+  if (b.topicSource === 'dailydev') {
+    try {
+      page.devStories = pickDevStories(await fetchDailyDevPosts(), { usedSeeds: usedSeedsAtStart });
+      console.log(`[daily.dev] ${page.devStories.length} fresh stories: ${page.devStories.slice(0, 3).map((s) => `"${s.title.slice(0, 50)}" (${s.upvotes} up)`).join(' | ') || 'none'}`);
+    } catch (e) {
+      console.log(`[daily.dev] FAILED: ${String(e.message).slice(0, 80)} — falling back to YouTube trend research`);
+      page.devStories = [];
+    }
+  }
+  if (!page.devStories?.length) try {
     // 12-05: a channel can research its own market (kit trendRegion/trendLanguage,
     // e.g. the Urdu channel: PK/ur); without them this is the original US/English call
     const trendOpts = b.trendRegion || b.trendLanguage
@@ -226,6 +248,15 @@ if (RUN_SHORTS) {
     fs.writeFileSync(deskPath, JSON.stringify({ at: Date.now(), queue: deskQueue }, null, 2) + '\n');
     console.log(`[desk] used ${deskUsed} user-approved topic(s) — ${deskQueue.length} left in the queue`);
   }
+  // 12-08 DIFFDAY: daily.dev stories fill the slots after the Topic Desk
+  // (most upvoted unused story first); trend waves only fill what is left.
+  if (page.devStories?.length) {
+    for (let k = themesToday.length; k < b.slots.length; k++) {
+      const story = page.devStories.find((s) => !themesToday.some((t) => t.seed === s.seed));
+      if (!story) break;
+      themesToday.push({ seed: story.seed, story, topic: devNewsTopic(story, { label: b.label, avoidTitles: (recentTitles || []).slice(0, 10) }) });
+    }
+  }
   if (waves.length) {
     const subNicheList = Array.isArray(b.niches) && b.niches.length ? b.niches : [b.niche];
     for (let k = themesToday.length; k < b.slots.length; k++) {
@@ -254,7 +285,7 @@ if (RUN_SHORTS) {
       });
     }
   }
-  console.log(`[topics] ${themesToday.map(t => '← ' + (t.subNiche ? `[${t.subNiche}] ` : '') + t.seed.slice(0, 40)).join(' | ') || 'none — research unavailable'}`);
+  console.log(`[topics] ${themesToday.map(t => '← ' + (t.subNiche ? `[${t.subNiche}] ` : '') + (t.story ? t.story.title : t.seed).slice(0, 40)).join(' | ') || 'none — research unavailable'}`);
 
   const slotLimit = TOPUP_N > 0 ? Math.min(TOPUP_N, b.slots.length) : b.slots.length;
   let slotErrors = 0; // #35: a mid-loop throw used to kill the whole run silently
@@ -308,6 +339,14 @@ if (RUN_SHORTS) {
       console.log(`  GATE (attempt ${attempt}/3): "${candTitle}" ≈ "${dup}" — cooling seed, rotating topic, banning title`);
       bannedTitles.push(candTitle);
       if (themesToday[i]?.seed) rejectedSeeds.push(themesToday[i].seed);
+      // 12-08 DIFFDAY: a rejected news title moves on to the next daily.dev story
+      if (page.devStories?.length) {
+        const nextStory = page.devStories.find((s) => !themesToday.some((x) => x.seed === s.seed) && !rejectedSeeds.includes(s.seed));
+        if (!nextStory) { console.log('  no unused daily.dev stories left — giving up this slot'); break; }
+        const avoidStories = [...new Set([...(recentTitles || []).slice(0, 10), ...bannedTitles])];
+        themesToday[i] = { seed: nextStory.seed, story: nextStory, topic: devNewsTopic(nextStory, { label: b.label, avoidTitles: avoidStories }) };
+        continue;
+      }
       const waves2 = filterOnNicheSeeds(page.trend?.videos || [], OFF_NICHE, SEED_OPTS);
       const alt = waves2.find((v) => v.title && !usedSeeds.includes(v.title) && !themesToday.some((x) => x.seed === v.title) && !rejectedSeeds.includes(v.title));
       if (!alt) { console.log('  no unused trend topics left — giving up this slot'); break; }
@@ -359,6 +398,11 @@ EXISTING VIDEO TITLES on this channel — your thumb_headline MUST NOT duplicate
     } catch (e) { console.log(`  [music] skipped: ${String(e.message).slice(0, 60)}`); }
     // 12-06: channels with an Instagram account also get the Instagram cut
     // (lib/ig-short.mjs); the YouTube render is the same with or without it
+    // 12-08 DIFFDAY: a news Short cites its story and carries the story's tags
+    if (themesToday[i]?.story) {
+      script.sourceUrl = themesToday[i].story.url;
+      script.storyTags = themesToday[i].story.tags;
+    }
     const out = await renderYouTubeScriptShort(page, script, music, igHandle(slug) ? { igVariant: { handle: igHandle(slug) } } : {});
     const meta = buildScriptMeta(page, script, music ? `${music.title} — ${music.credit}` : '');
 
@@ -399,7 +443,7 @@ EXISTING VIDEO TITLES on this channel — your thumb_headline MUST NOT duplicate
       requestBody: {
         // 12-05: language from the kit (Urdu channel: 'ur'); every other channel stays 'en'.
         // aiDisclosure kits also set YouTube's altered/synthetic content flag.
-        snippet: { title: meta.title, description: `${meta.description}\n\n${b.hashtags || ''}`.trim(), tags: meta.tags, categoryId: '27', defaultLanguage: b.language || 'en', defaultAudioLanguage: b.language || 'en' },
+        snippet: { title: meta.title, description: `${meta.description}\n\n${b.hashtags || ''}`.trim(), tags: meta.tags, categoryId: b.categoryId || '27', defaultLanguage: b.language || 'en', defaultAudioLanguage: b.language || 'en' },
         status: { privacyStatus: 'private', publishAt, selfDeclaredMadeForKids: false, ...(b.aiDisclosure ? { containsSyntheticMedia: true } : {}) }
       },
       media: { body: Readable.from(out.buffer) }

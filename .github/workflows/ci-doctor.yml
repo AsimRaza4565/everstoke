@@ -38,6 +38,7 @@ jobs:
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
           YT_TOKEN_EVERSTOKE: ${{ secrets.YT_TOKEN_EVERSTOKE }}
           YT_TOKEN_ANKAHI_TAREEKH: ${{ secrets.YT_TOKEN_ANKAHI_TAREEKH }}
+          YT_TOKEN_DIFFDAY: ${{ secrets.YT_TOKEN_DIFFDAY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node ci-doctor.mjs
 

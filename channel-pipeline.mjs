@@ -23,7 +23,7 @@ const TOPUP_N = topupArg ? Math.max(0, Number(topupArg.split('=')[1]) || 0) : 0;
 // (yt-mcp/cadence.json: docDays/shortDays/shortsSource) merges there; reading
 // lib/brands.json directly would bypass scheduling for legacy channels.
 const { resolveBrand } = await import('./lib/brand-resolve.mjs');
-const { isDocDay, docDaysOf } = await import('./lib/doc-days.mjs');
+const { isDocDay, docDaysOf, isShortDay } = await import('./lib/doc-days.mjs');
 let b = await resolveBrand(slug);
 if (!b) { console.error(`[pipeline] unknown slug: ${slug}`); process.exit(1); }
 
@@ -184,8 +184,14 @@ if (TEMPLATE_PREFLIGHT_ENABLED) {
 // research->script->render) or 'clips' (publisher posts one queued doc clip).
 // Flipping a channel = one kit field; rolling back = flip it back.
 const shortsSource = b.shortsSource || 'generated';
+// 12-08: a weekday outside the kit's shortDays (diffday: Saturday) skips the
+// Shorts phase, upload check included. Sunday keeps its existing path (the
+// engine's network-wide break), so Everstoke and Ankahi Tareekh are unchanged.
+const SHORTS_OFF_DAY = !FORCE && TOPUP_N === 0 && new Date().getUTCDay() !== 0 && !isShortDay(b);
 if (NO_UPLOAD) {
   log(`Phase 1 — Shorts skipped (--no-upload test mode)`);
+} else if (SHORTS_OFF_DAY) {
+  log(`Phase 1 — Shorts skipped: not a short day (shortDays: ${b.shortDays.join('/')})`);
 } else if (shortsSource === 'clips') {
   log(`Phase 1 — Clips lane (shortsSource=clips) for ${b.label}...`);
   if (await quotaGate('Shorts (clips)')) {
