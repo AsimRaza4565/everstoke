@@ -111,7 +111,8 @@ function parseQueryJson(text) {
   return obj && typeof obj === 'object' ? obj : null;
 }
 const hasUsableQuery = (o) => typeof o?.clip_query === 'string' && /^[\w\s-]{3,40}$/.test(o.clip_query);
-async function askQueryModel(prompt, isValid = hasUsableQuery) {
+// exported 12-09: the per-line footage picker (lib/line-footage.mjs) asks it for new searches
+export async function askQueryModel(prompt, isValid = hasUsableQuery) {
   // 1. Try Groq (fastest)
   const groqKey = envOf('GROQ_API_KEY');
   if (groqKey) {
@@ -201,12 +202,23 @@ Reply with ONLY a JSON object: {"clip_query": "<search phrase>", "key_tags": ["n
   return { q: obj.clip_query.trim(), keyTags };
 }
 
-function loadUsed() {
+export function loadUsed() {
   try { return JSON.parse(fs.readFileSync(USED_FILE, 'utf8')); } catch (e) { return []; }
 }
 function saveUsed(arr) {
   fs.mkdirSync(POOL_DIR, { recursive: true });
   fs.writeFileSync(USED_FILE, JSON.stringify(arr.slice(-400)));
+}
+// 12-09 per-line footage: only the clips that end up in the Short are marked
+// used (a candidate the AI looked at and rejected stays free for other videos)
+export function markClipsUsed(ids) {
+  const used = loadUsed();
+  for (const id of ids || []) {
+    const n = Number(id);
+    const v = Number.isFinite(n) && String(n) === String(id) ? n : id;
+    if (v !== undefined && v !== null && !used.includes(v)) used.push(v);
+  }
+  saveUsed(used);
 }
 
 // The byte size the stock site reports for the rendition being downloaded (0 = unknown).
@@ -228,6 +240,18 @@ export function clipFileComplete(file, expectedBytes = 0) {
 }
 
 async function downloadAndReturnClip(hit, q, videoUrl, minDur, used) {
+  const file = ensureClipFile(hit, q, videoUrl);
+  if (!used.includes(hit.id)) {
+    used.push(hit.id);
+    saveUsed(used);
+  }
+  const start = Math.max(0, Math.min(3, (hit.duration || minDur) - 16));
+  return { file, start, maxDur: Math.min(25, (hit.duration || minDur) - start), query: q, id: hit.id, duration: hit.duration || 0 };
+}
+
+// The download itself (12-09: split out so the per-line picker can fetch a
+// candidate without marking it used). Returns the local file path.
+export function ensureClipFile(hit, q, videoUrl) {
   const file = `${POOL_DIR}/yt-clip-${hit.id}.mp4`;
   fs.mkdirSync(POOL_DIR, { recursive: true });
   // 12-05: a download cut off mid-way (the run was stopped) left a 2.4 MB
@@ -244,12 +268,7 @@ async function downloadAndReturnClip(hit, q, videoUrl, minDur, used) {
     if (!clipFileComplete(part, expected)) { fs.rmSync(part, { force: true }); throw new Error('download failed or incomplete'); }
     fs.renameSync(part, file);
   }
-  if (!used.includes(hit.id)) {
-    used.push(hit.id);
-    saveUsed(used);
-  }
-  const start = Math.max(0, Math.min(3, (hit.duration || minDur) - 16));
-  return { file, start, maxDur: Math.min(25, (hit.duration || minDur) - start), query: q, id: hit.id, duration: hit.duration || 0 };
+  return file;
 }
 
 // Timeless mode (12-05): try candidates until one passes the AI footage check

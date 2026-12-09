@@ -37,7 +37,11 @@ export const BRANDS = [
     slots: ['22:35'], longSlot: '21:00', // longform off — enable via cadence docDays
     active: true,
     description: 'Daily motivation, stoic discipline and mental toughness in 60 seconds. Marcus Aurelius, Seneca, warrior ethos and modern mindset — one lesson every day to stoke the fire within. Subscribe and build unstoppable discipline.',
-    script: { targetSeconds: 32, points: 4, lineWords: '9-12', titleStyle: 'character-anchored authority hook', titleExamples: '"Seneca\'s Cure For A Wandering Mind", "The Spartan Rule For Beating Procrastination", "Epictetus\' Answer To Anxiety", "Why Discipline Beats Motivation"' }
+    // 12-09: one true story per Short (lib/moment-script.mjs) and one matching
+    // clip per spoken line (lib/line-footage.mjs). The registry entry in
+    // yt-mcp/studio-channels.json carries the same values and wins.
+    script: { format: 'story', storyKind: 'moment', targetSeconds: 36, beatsMin: 8, beatsMax: 10, lineWords: '6-12', wordsMin: 80, wordsMax: 120 },
+    brollMode: 'per-line',
   },
   {
     slug: 'escrow-estate',

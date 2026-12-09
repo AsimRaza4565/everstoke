@@ -42,7 +42,8 @@ test('live channels pick up none of the diffday-only fields', () => {
   for (const slug of ['everstoke', 'ankahi-tareekh']) {
     const b = resolveBrand(slug);
     assert.equal(b.topicSource, undefined, slug);
-    assert.equal(b.brollMode, undefined, slug);
+    // 12-09: Everstoke has its own footage mode ('per-line'), never Diffday's 'brand'
+    assert.equal(b.brollMode, slug === 'everstoke' ? 'per-line' : undefined, slug);
     assert.equal(b.script?.titleRules, undefined, slug);
   }
 });

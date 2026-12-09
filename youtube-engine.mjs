@@ -14,7 +14,7 @@ import path from 'node:path'; // restored — the #72 dead-code range accidental
 import sharp from 'sharp';
 import { EMBEDDED_FONTS_CSS } from './typography-poster-engine.mjs';
 import { ensurePoolClip } from './cinematic-engine.mjs';
-import { getTopicClip, getLibraryClip } from './youtube-clips.mjs';
+import { getTopicClip, getLibraryClip, askQueryModel, ensureClipFile, loadUsed, markClipsUsed } from './youtube-clips.mjs';
 import { loadLibrary, libraryClips, loadUsage, saveUsage, recordUsage, orderLibraryClips, isReligiousStory } from './lib/clip-library.mjs';
 import { planShortShots, sceneryClipCount } from './lib/shorts-shots.mjs';
 import { compressPauses, buildKeepAudioFilter, igSection, planIgShots, clipStartOffset, buildIgSegmentFilter } from './lib/ig-short.mjs';
@@ -31,6 +31,10 @@ import { geminiJson, DEFAULT_URDU_MODELS } from './lib/gemini-text.mjs';
 import { synthesizeSpeech } from './lib/gemini-tts.mjs';
 import { compareTranscript, transcribeAudio } from './lib/voice-check.mjs';
 import { parseSilenceDetect, expectedBoundaries, pickSectionCuts, speechWordTimings } from './lib/voice-split.mjs';
+// 12-09 Everstoke story Shorts (kit script.storyKind 'moment') + per-line footage (kit brollMode 'per-line')
+import { buildMomentStoryPrompt, momentScriptProblems, normalizeMomentScript, momentLines } from './lib/moment-script.mjs';
+import { collectLineFootage, findLineClip, makeLineDeps, makeAskVision, sharedKeyBusy, splitPoint, cropFilter, pickFile, reviewPrompt, parseProblems, frameAt, MAX_VISION_CALLS } from './lib/line-footage.mjs';
+import { VISION_MODELS } from './lib/clip-vision.mjs';
 
 loadEnv();
 const FF = resolveBinary('ffmpeg');
@@ -839,6 +843,10 @@ Write in EASY, CLEAR, punchy English with high curiosity and immediate practical
 • Open with a question, a shocking number, or a stake that involves "you". NEVER a definition, a greeting, a setup, or a list announcement ("here are N things..." is BANNED).
 • The hook must open a loop that only closes at the end.` : '';
   const story = SC?.format === 'story';
+  // 12-09 EVERSTOKE STORY (kit script.storyKind 'moment', owner go): one real,
+  // checkable moment told line by line, each line with what must be on screen
+  // (lib/moment-script.mjs). Diffday's news prompt below is not touched.
+  if (story && SC.storyKind === 'moment') return generateMomentScript({ page, brand, SC, themeLine, trendBlock, pillars: subNichesStr, fallback, injected: opts.injected || null });
   const beatCount = Number(SC?.beats) || 3;
   const pacingRule = story ? `\nPACING RULES (viewers swipe away at the first weak line):
 • Tell ONE story, not a list: never number anything, never say "first", "number one" or "point two".
@@ -900,6 +908,51 @@ ${story
     console.log(`      [YT Script] script brain failed (${String(e?.message || e).slice(0, 80)}) — template fallback`);
   }
   return { ...fallback, source: 'fallback' };
+}
+
+async function generateMomentScript({ page, brand, SC, themeLine, trendBlock, pillars, fallback, injected }) {
+  const prompt = buildMomentStoryPrompt({ label: page.name || brand.label, niche: brand.niche, pillars, themeLine, trendBlock, SC });
+  const slug = page?.ytSlug || page?.slug || page?.id || null;
+  let lastProblems = [];
+  try {
+    const res = await callScriptBrain({
+      slug,
+      jobId: `ytscript:${slug || 'unknown'}:${new Date().toISOString().slice(0, 10)}`,
+      prompt,
+      isValidJson: (p) => {
+        const problems = momentScriptProblems(p, SC);
+        if (problems.length) lastProblems = problems;
+        return problems.length === 0;
+      },
+      maxAttempts: 2,
+      suffix: '\nIMPORTANT: reply with the raw JSON object ONLY, no other text.',
+      injected,
+    });
+    if (res.ok) {
+      const s = normalizeMomentScript(res.parsed, res.provider);
+      console.log(`      [YT Script] ${res.provider} story script OK${res.walk > 1 ? ` (attempt ${res.walk})` : ''}: ${s.figure || s.subject} — ${s.moment}`);
+      console.log(`      [YT Script] facts to check: ${s.facts.join(' | ')}`);
+      return s;
+    }
+    console.log(`      [YT Script] no usable story script${lastProblems.length ? ` (last reply: ${lastProblems.slice(0, 4).join('; ')})` : ''}`);
+  } catch (e) {
+    console.log(`      [YT Script] story script failed (${String(e?.message || e).slice(0, 80)})`);
+  }
+  return { ...fallback, source: 'fallback' };
+}
+
+/**
+ * Which footage a Short's shots come from (12-09; pure, unit-tested):
+ *   'per-line' kit brollMode 'per-line' (everstoke): one matching clip per line
+ *   'library'  history kits (ankahi-tareekh): the vetted clip library first
+ *   'brand'    kit brollMode 'brand' (diffday): the kit's own footage list
+ *   'scenery'  everything else: topic-matched opening + scenery shots
+ */
+export function shortsFootageMode(brand) {
+  if (brand?.brollMode === 'per-line' && brand?.language !== 'ur') return 'per-line';
+  if (brand?.theme === 'History') return 'library';
+  if (brand?.brollMode === 'brand') return 'brand';
+  return 'scenery';
 }
 
 /**
@@ -968,12 +1021,14 @@ function runFfmpeg(args, opts = {}) {
  * Build the per-section FFmpeg filtergraph, normalizing aspect ratio, SAR 1:1,
  * 30fps CFR, yuv420p, and audio timing so heterogeneous clips concatenate cleanly.
  */
-export function buildShortSegmentFilter({ index, dur, assFile = null }) {
+// cut (12-09, per-line footage): hard cuts, no fade from black on the first
+// frame and no dip to black at the end of each ~3 s shot. Off = unchanged.
+export function buildShortSegmentFilter({ index, dur, assFile = null, cut = false }) {
   // min(iw,ih*9/16) handles both landscape and narrow/portrait clips; setsar=1 +
   // fps=30 + format=yuv420p prevent SAR/timebase mismatches in concat when sections
   // use different source clips (yuv420p odd-width crop rounds 1215->1214 and shifts SAR).
   const chain = `[0:v]crop='min(iw,ih*9/16)':'min(ih,iw*16/9)',scale=1080:1920,setsar=1,setpts=PTS-STARTPTS,format=yuv420p,eq=saturation=1.04:contrast=1.06` +
-    (index === 0 ? `,fade=t=in:st=0:d=0.4` : ``) + `,fade=t=out:st=${Math.max(0, dur - 0.35).toFixed(1)}:d=0.35[bv];` +
+    (cut ? '' : (index === 0 ? `,fade=t=in:st=0:d=0.4` : ``) + `,fade=t=out:st=${Math.max(0, dur - 0.35).toFixed(1)}:d=0.35`) + `[bv];` +
     `[1:v]scale=1080:1920,setsar=1[sc];[bv][sc]overlay=0:0[base];[base][3:v]overlay=0:0[ov]`;
   if (assFile) {
     return chain + `;[ov]ass=${assFile}:fontsdir=image-tools/fonts,fps=fps=30:round=near,setsar=1,format=yuv420p[v];[2:a]apad,atrim=0:${dur},asetpts=PTS-STARTPTS[a]`;
@@ -1057,6 +1112,124 @@ async function libraryShots(page, script, count) {
   return got;
 }
 
+// Per-line footage (12-09, kit brollMode 'per-line'): how long a line's
+// section lasts. Tighter than the classic layout (no 3.5 s minimum, 0.45 s
+// after the last word instead of 0.8 s): a new picture every 2-4 s.
+export function perLineDuration(narration) {
+  if (narration?.duration) return Math.min(20, Math.ceil(narration.duration * 10) / 10);
+  const lastW = narration?.words?.[narration.words.length - 1];
+  return lastW ? Math.max(1.8, Math.min(20, Math.round((lastW.s + lastW.d + 0.45) * 10) / 10)) : 3;
+}
+
+// One 9:16 file per line from its one or two clips, each at the crop and start
+// the AI chose; the last part runs 0.8 s long so the section never loops it.
+function cutLineShot(parts, dur, out) {
+  try {
+    return cutLineShotFile(parts, dur, out);
+  } catch (e) {
+    // never lose a day over one shot: play its first clip uncut (centre crop)
+    console.log(`  [broll] cutting ${path.basename(out)} failed (${String(e?.message || e).slice(0, 80)}) — first clip used as it is`);
+    return { file: parts[0].file, start: Number(parts[0].start) || 0, duration: parts[0].duration || dur + 0.8 };
+  }
+}
+function cutLineShotFile(parts, dur, out) {
+  const args = ['-y'];
+  const chains = [];
+  let used = 0;
+  parts.forEach((p, k) => {
+    const last = k === parts.length - 1;
+    const len = Math.round((last ? Math.max(0.5, dur - used) + 0.8 : p.seconds) * 100) / 100;
+    used += p.seconds;
+    args.push('-ss', Math.max(0, Number(p.start) || 0).toFixed(2), '-t', (len + 1).toFixed(2), '-i', p.file);
+    chains.push(`[${k}:v]${cropFilter(p.focusX)},scale=1080:1920,setsar=1,fps=30,format=yuv420p,tpad=stop_mode=clone:stop_duration=${len},trim=duration=${len},setpts=PTS-STARTPTS[v${k}]`);
+  });
+  const filter = `${chains.join(';')};${parts.map((_, k) => `[v${k}]`).join('')}concat=n=${parts.length}:v=1:a=0[v]`;
+  runFfmpeg([...args, '-filter_complex', filter, '-map', '[v]', '-an', '-r', '30', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '17', '-pix_fmt', 'yuv420p', out]);
+  return { file: path.resolve(out), duration: Math.round((dur + 0.8) * 100) / 100 };
+}
+
+async function perLineShots({ page, brand, script, sections, voices, durs, buildDir }) {
+  const pics = momentLines(script);
+  const aligned = pics.length === sections.length;
+  const lines = sections.map((sec, i) => ({
+    text: sec.text,
+    visual: (aligned && pics[i].visual) || sec.text,
+    queries: (aligned && pics[i].queries) || [],
+    seconds: durs[i],
+    split: splitPoint(voices[i]?.words, durs[i]),
+  }));
+  const narration = lines.map((l) => l.text).join(' ');
+  const budget = { vision: 0, max: MAX_VISION_CALLS, requests: 0, text: 0 };
+  const askVision = makeAskVision({ geminiJson, models: VISION_MODELS, budget });
+  const askText = (prompt) => askQueryModel(prompt, (o) => Array.isArray(o?.queries) && o.queries.some((q) => typeof q === 'string' && q.trim()));
+  const download = async (hit) => ensureClipFile(hit, hit._query || 'per-line', pickFile(hit).url);
+  const deps = await makeLineDeps({ budget, askVision, askText, download, fontsCss: EMBEDDED_FONTS_CSS });
+  // clips used by earlier Shorts are not offered again
+  const taken = new Set(loadUsed().map(String));
+  // never lose a day: no clip scored high enough -> today's scenery-pool clip
+  // for that line (the opening keeps the old topic-matched search)
+  const fallback = async (i, takenNow) => {
+    const busy = sharedKeyBusy();
+    if (busy) { console.log(`  [broll] line ${i + 1}: scenery fallback skipped (shared Pixabay key in use, ${busy})`); return null; }
+    return i === 0
+      ? getTopicClip(page, { headline: script.thumbHeadline, insight_body: script.hook }, 15, [...takenNow], {})
+      : getTopicClip(page, { headline: script.thumbHeadline, insight_body: brand.niche }, 15, [...takenNow], { preferBrandQuery: true, strictTone: true });
+  };
+  console.log(`  [broll] per-line footage: ${lines.length} lines (${lines.filter((l) => l.split).length} take two clips), at most ${budget.max} vision calls`);
+  const { shots, stats } = await collectLineFootage({ lines, script: narration, deps, fallback, taken, budget });
+  const files = shots.map((parts, i) => cutLineShot(parts, durs[i], `${buildDir}/shot-${i}.mp4`));
+
+  // final review (the other channel's finished-video check, done on the shots
+  // before rendering): one look at a frame of every line; a flagged line gets
+  // one more pick, never a clip already looked at
+  const reviewed = [];
+  if (budget.vision < budget.max) {
+    const frames = files.map((f) => { try { return frameAt(f.file, Math.max(0.3, (f.duration - 0.8) / 2), 360); } catch { return null; } });
+    if (frames.every(Boolean)) {
+      budget.vision++;
+      const reply = await askVision(reviewPrompt(lines), frames);
+      const flagged = parseProblems(reply, lines.length);
+      if (!reply) console.log('  [broll] review: unavailable (no answer from the vision models) — shots kept as picked');
+      else if (!flagged.size) console.log('  [broll] review: every line\'s picture fits its words');
+      for (const [i, why] of [...flagged].slice(0, 3)) {
+        console.log(`  [broll] review: line ${i + 1} "${lines[i].text.slice(0, 50)}" — ${why}`);
+        reviewed.push({ line: i + 1, problem: why });
+        if (budget.vision >= budget.max) { console.log('  [broll] review: no vision calls left — kept'); continue; }
+        let changed = false;
+        const parts = [];
+        for (const [k, old] of shots[i].entries()) {
+          const r = await findLineClip(lines[i], { isHook: i === 0 && k === 0, seconds: old.seconds + 0.4, script: narration, taken, budget, deps, log: (m) => console.log(`  [broll] line ${i + 1}: ${m}`) })
+            .catch((e) => ({ status: 'none', why: String(e?.message || e) }));
+          if (r.status === 'match' || (r.status === 'spare' && old.status !== 'match')) {
+            parts.push({ file: r.file, start: r.start, seconds: old.seconds, duration: r.duration, focusX: r.focusX, id: r.id, status: r.status, score: r.score, shows: r.shows, query: r.query });
+            changed = true;
+          } else parts.push(old);
+        }
+        if (changed) {
+          shots[i] = parts;
+          files[i] = cutLineShot(parts, durs[i], `${buildDir}/shot-${i}.mp4`);
+          console.log(`  [broll] review: line ${i + 1} re-picked -> ${parts.map((p) => `[${p.score ?? '-'}/10] ${p.shows}`).join(' + ')}`);
+        } else console.log(`  [broll] review: line ${i + 1} — no better clip found, kept`);
+      }
+    }
+  }
+  for (const k of Object.keys(stats)) stats[k] = 0; // count the final shots (after the review's re-picks)
+  for (const p of shots.flat()) stats[p.status] = (stats[p.status] || 0) + 1;
+  const ids = shots.flat().map((p) => p.id).filter((id) => id !== undefined && id !== null && id !== 'local-pool');
+  try { markClipsUsed(ids); } catch (e) { console.log(`  [broll] used clips not saved: ${String(e?.message || e).slice(0, 60)}`); }
+  console.log(`  [broll] per-line summary: ${stats.match} matched, ${stats.spare} best-at-6+, ${stats.fallback} scenery fallback, ${stats.kept} kept previous shot; ` +
+    `vision calls ${budget.vision} (${budget.requests} requests), new searches asked ${budget.text}`);
+  let at = 0;
+  const report = lines.map((l, i) => {
+    const row = { line: i + 1, text: l.text, visual: l.visual, start: Math.round(at * 10) / 10, seconds: durs[i], clips: shots[i].map((p) => ({ id: p.id, status: p.status, score: p.score, shows: p.shows, query: p.query })) };
+    at += durs[i];
+    return row;
+  });
+  const out = files.map((f, i) => ({ file: f.file, start: f.start || 0, duration: f.duration, id: shots[i][0]?.id, query: shots[i][0]?.query || '' }));
+  out.report = { lines: report, stats, review: reviewed, visionCalls: budget.vision, requests: budget.requests, queryRewrites: budget.text };
+  return out;
+}
+
 // opts.igVariant = { handle } (12-06): also build the Instagram cut
 // (lib/ig-short.mjs) from the same voice and clips, returned as igBuffer.
 // Every YouTube step below runs exactly as without it; an Instagram failure
@@ -1100,9 +1273,11 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
     // subject tag ("TAURI 2.13", channel accent) stays on top of every beat;
     // the hook card adds the short headline, never the spoken hook sentence
     // (the captions already show it); beats and closing are captions only.
-    { text: script.hook, kicker: script.subject || '', big: script.thumbHeadline || '' },
+    // 12-09 Everstoke story (storyKind 'moment'): the opening screen shows the
+    // short card line; the title (thumbHeadline) is a full question
+    { text: script.hook, kicker: script.subject || '', big: script.cardHeadline || script.thumbHeadline || '' },
     ...script.points.map((p) => ({ text: p.line, kicker: script.subject || '', big: '' })),
-    { text: script.closing, kicker: (brand.cardKickers && brand.cardKickers.closing) || 'YOUR TAKE?', big: '' },
+    { text: script.closing, kicker: (brand.cardKickers && brand.cardKickers.closing) || (script.storyKind === 'moment' ? 'REMEMBER THIS' : 'YOUR TAKE?'), big: '' },
   ].filter((s) => s.text) : [
     { text: script.hook, kicker: 'WATCH TILL THE END', big: script.hook },
     ...script.points.map((p, i) => {
@@ -1165,11 +1340,36 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
   // different clip per shot, least recently used first, Islamic clips only
   // for a story about religion. The search below stays as the fallback when
   // the library gives nothing (empty, or the stock site unreachable).
-  const shotCount = 1 + sceneryClipCount(sections.length);
-  const fromLibrary = await libraryShots(page, script, shotCount);
+  const buildDir = `${POOL_DIR}/yt-script-build`;
+  fs.rmSync(buildDir, { recursive: true, force: true });
+  fs.mkdirSync(buildDir, { recursive: true });
+  // 12-09 PER-LINE FOOTAGE (kit brollMode 'per-line', everstoke only, owner
+  // go): one matching clip per spoken line, chosen by search + AI vision check
+  // (lib/line-footage.mjs). Each line's length decides its clip, so the voice
+  // is recorded first; the shots are cut to 9:16 files up front.
+  let perLine = shortsFootageMode(brand) === 'per-line';
+  const speak = (sec, i) => narrate(digitNumbers ? speakableNumbers(sec.text) : sec.text, `${page.id}-s${i}`, kokoroVoice, { edgeVoice: brand.ttsFallbackVoice, keepCaps: brand.ttsKeepCaps === true });
+  let preVoice = null;
+  let preDur = null;
+  let lineShots = null;
+  if (perLine) {
+    preVoice = sections.map((sec, i) => (storyVoice ? storyVoice[i] : speak(sec, i)));
+    preDur = preVoice.map((n) => perLineDuration(n));
+    try {
+      lineShots = await perLineShots({ page, brand, script, sections, voices: preVoice, durs: preDur, buildDir });
+    } catch (e) {
+      // never lose a day: the classic scenery layout below takes over (same voice)
+      console.log(`  [broll] per-line footage failed (${String(e?.message || e).slice(0, 120)}) — classic scenery shots instead`);
+      perLine = false;
+    }
+  }
+  const shotCount = perLine ? 0 : 1 + sceneryClipCount(sections.length);
+  const fromLibrary = perLine ? [] : await libraryShots(page, script, shotCount);
   let baseClip;
   let scenery = [];
-  if (fromLibrary.length) {
+  if (perLine) {
+    baseClip = lineShots[0];
+  } else if (fromLibrary.length) {
     baseClip = fromLibrary[0];
     scenery = Array.from({ length: shotCount - 1 }, (_, k) => fromLibrary[k + 1] || null);
   } else {
@@ -1208,15 +1408,11 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
       scenery.push(clip?.file ? clip : null);
     }
   }
-  const sectionClips = planShortShots({ sectionCount: sections.length, baseClip, extraClips: scenery });
-
-  const buildDir = `${POOL_DIR}/yt-script-build`;
-  fs.rmSync(buildDir, { recursive: true, force: true });
-  fs.mkdirSync(buildDir, { recursive: true });
+  const sectionClips = perLine ? lineShots : planShortShots({ sectionCount: sections.length, baseClip, extraClips: scenery });
 
   // Instagram cut state (English kits only; null = not built)
   const ig = opts?.igVariant && !isUrdu
-    ? { handle: opts.igVariant.handle || brand.handle, shots: planIgShots(sectionClips, scenery), segs: [], used: new Map(), cum: 0, failed: false }
+    ? { handle: opts.igVariant.handle || brand.handle, shots: planIgShots(sectionClips, perLine ? [] : scenery), segs: [], used: new Map(), cum: 0, failed: false }
     : null;
   const igFail = (why) => {
     if (ig && !ig.failed) console.log(`      [IG cut] skipped (${String(why).slice(0, 120)}) — the reel will post the YouTube file`);
@@ -1241,7 +1437,7 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
     const igSeg = path.resolve(`${buildDir}/ig-seg-${String(i).padStart(2, '0')}.mp4`);
     try {
       runFfmpeg(['-y', '-stream_loop', '-1', '-ss', String(clipStartOffset(clip, used)), '-i', clip.file, '-i', scrimFile,
-        '-i', igVoice, '-i', igCard, '-filter_complex', buildIgSegmentFilter({ index: i, dur, assFile: igAss }), '-map', '[v]', '-map', '[a]',
+        '-i', igVoice, '-i', igCard, '-filter_complex', buildIgSegmentFilter({ index: i, dur, assFile: igAss, cut: perLine }), '-map', '[v]', '-map', '[a]',
         '-t', String(dur), '-r', '30', '-fps_mode', 'cfr', '-pix_fmt', 'yuv420p',
         '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20',
         '-c:a', 'aac', '-b:a', '160k', '-ar', '44100', '-ac', '2', '-video_track_timescale', '15360', igSeg]);
@@ -1257,14 +1453,14 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
   const segFiles = [];
   for (let i = 0; i < sections.length; i++) {
     const sec = sections[i];
-    const narration = storyVoice ? storyVoice[i] : narrate(digitNumbers ? speakableNumbers(sec.text) : sec.text, `${page.id}-s${i}`, kokoroVoice, { edgeVoice: brand.ttsFallbackVoice, keepCaps: brand.ttsKeepCaps === true });
+    const narration = preVoice ? preVoice[i] : storyVoice ? storyVoice[i] : speak(sec, i);
     // the voice said "0 point 19": the captions show "0.19" again (word count
     // then matches the display text, so capSkip still skips the spoken title)
     if (digitNumbers && narration?.words) narration.words = joinSpokenNumbers(narration.words);
     const lastW = narration ? narration.words[narration.words.length - 1] : null;
     // one-take voice: the section is exactly its slice of the take (its pauses
     // are already in it), so the story flows without added gaps
-    const dur = narration?.duration
+    const dur = preDur ? preDur[i] : narration?.duration
       ? Math.min(20, Math.ceil(narration.duration * 10) / 10)
       : lastW
         ? Math.max(3.5, Math.min(20, Math.round((lastW.s + lastW.d + 0.8) * 10) / 10))
@@ -1289,7 +1485,7 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
     } else {
       inputs = ['-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo'];
     }
-    const filter = buildShortSegmentFilter({ index: i, dur, assFile });
+    const filter = buildShortSegmentFilter({ index: i, dur, assFile, cut: perLine });
     const secClip = sectionClips[i] || baseClip; // per-section themed footage
     runFfmpeg(['-y', '-stream_loop', '-1', '-ss', String(secClip.start), '-i', secClip.file, '-i', scrimFile,
       ...inputs, '-i', card, '-filter_complex', filter, '-map', '[v]', '-map', '[a]',
@@ -1340,7 +1536,8 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
   } else if (ig && !ig.failed) {
     igFail('not every section rendered');
   }
-  fs.rmSync(buildDir, { recursive: true, force: true });
+  // per-line: the opening shot lives in buildDir, so it is removed after the thumbnail
+  if (!perLine) fs.rmSync(buildDir, { recursive: true, force: true });
 
   let thumb = null;
   try {
@@ -1350,7 +1547,8 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
     // moment (the most representative) with fixed offsets as fallback.
     const midOffset = Math.max(1, Math.min(6, Math.round((baseClip.duration || 12) * 0.35) - 2));
     let extracted = false;
-    for (const off of [midOffset, 3, 1, 0]) {
+    // per-line: the opening shot's first moment IS the thumbnail (the AI chose it for that)
+    for (const off of (perLine ? [0.4, 0, 1] : [midOffset, 3, 1, 0])) {
       try {
         execFileSync(FF, ['-y', '-v', 'error', '-ss', String(baseClip.start + off), '-i', baseClip.file, '-frames:v', '1', frameFile]);
         extracted = fs.existsSync(frameFile) && fs.statSync(frameFile).size > 0;
@@ -1361,14 +1559,15 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
     // Urdu Shorts: the Urdu headline (owner, 12-06), never the Roman one
     thumb = isUrdu && script.thumbHeadlineUr
       ? renderUrduShortThumbnail(script.thumbHeadlineUr, frameFile, `${POOL_DIR}/yt-thumb-ur-${page.id}.jpg`)
-      : await renderYouTubeThumbnail(script.thumbHeadline || script.hook, frameFile, { accent: brand.accent, eyebrow: brand.eyebrow || brand.label, vertical: true });
+      : await renderYouTubeThumbnail(script.cardHeadline || script.thumbHeadline || script.hook, frameFile, { accent: brand.accent, eyebrow: brand.eyebrow || brand.label, vertical: true });
     if (isUrdu && !script.thumbHeadlineUr) console.log('      [YT Script] ⚠ no Urdu thumbnail headline — Roman thumbnail used');
     fs.rmSync(frameFile, { force: true });
   } catch (e) { console.log(`      [YT Script] Thumbnail skipped (${String(e.message).slice(0, 80)})`); }
 
+  if (perLine) fs.rmSync(buildDir, { recursive: true, force: true });
   const meta = buildScriptMeta(page, script, musicOverride ? `${musicOverride.title} — ${musicOverride.credit}` : '');
   console.log(`      ✓ Script Short rendered (${Math.round(buf.length / 1024)} KB, ${total}s, ${sections.length} sections)`);
-  return { buffer: buf, thumb, meta, duration: total, igBuffer };
+  return { buffer: buf, thumb, meta, duration: total, igBuffer, ...(lineShots ? { footage: lineShots.report } : {}) };
 }
 
 export function buildScriptMeta(page, script, musicLabel = '') {

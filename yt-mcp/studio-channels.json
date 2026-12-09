@@ -57,12 +57,16 @@
         ],
         "description": "Daily motivation, stoic discipline and mental toughness in 60 seconds. Marcus Aurelius, Seneca, warrior ethos and modern mindset — one lesson every day to stoke the fire within. Subscribe and build unstoppable discipline.",
         "script": {
-          "targetSeconds": 32,
-          "points": 4,
-          "lineWords": "9-12",
-          "titleStyle": "concept-anchored hook in a varied shape (question, why/how, bold claim, number, named figure)",
-          "titleExamples": "\"Why Discipline Beats Motivation\", \"What Seneca Did When He Felt Lazy\", \"The Hardest Thing Is Starting\", \"3 Stoic Habits For A Calm Mind\", \"Can You Train Yourself To Wake Early?\""
+          "format": "story",
+          "storyKind": "moment",
+          "targetSeconds": 36,
+          "beatsMin": 8,
+          "beatsMax": 10,
+          "lineWords": "6-12",
+          "wordsMin": 80,
+          "wordsMax": 120
         },
+        "brollMode": "per-line",
         "titleSuffix": false,
         "titleVariety": true
       },

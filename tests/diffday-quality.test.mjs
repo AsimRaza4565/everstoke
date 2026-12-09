@@ -128,8 +128,12 @@ test('diffday kit: story format, Gemini voice Puck, Edge Andrew as backup, acron
   for (const slug of ['everstoke', 'ankahi-tareekh']) {
     const b = resolveBrand(slug);
     assert.equal(b.ttsFallbackVoice, undefined, `${slug}: no backup voice (Ankahi must stop on a voice failure)`);
-    assert.notEqual(b.script?.format, 'story', slug);
   }
+  assert.notEqual(resolveBrand('ankahi-tareekh').script?.format, 'story');
+  // 12-09: Everstoke tells stories too, but with its own prompt (storyKind
+  // 'moment'), never Diffday's 3-beat dev-news prompt
+  assert.equal(resolveBrand('everstoke').script.storyKind, 'moment');
+  assert.equal(kit.script.storyKind, undefined);
 });
 
 test('validStoryScript: needs hook, subject, 3+ spoken beats and a closing question', () => {
