@@ -15,6 +15,15 @@ if (process.env.THREADS_TOKEN_JSON && !fs.existsSync(TOKEN_PATH)) {
   fs.writeFileSync(TOKEN_PATH, process.env.THREADS_TOKEN_JSON);
 }
 
+// 12-09: Threads is not connected yet (no THREADS_TOKEN_JSON secret). Without
+// this guard, any day IG failed to post left a titled reel in the outbox, this
+// script picked it, publish returned null and the whole IG run went red.
+// TO ENABLE: add the THREADS_TOKEN_JSON secret (node threads-publisher.mjs auth).
+if (!fs.existsSync(TOKEN_PATH) && !process.env.THREADS_ACCESS_TOKEN) {
+  console.log('[threads] not connected (no token) — skip');
+  process.exit(0);
+}
+
 const st = loadAllStates();
 const tstate = st.threads || {};
 if (tstate.lastPostDate === today && !DRY) {
