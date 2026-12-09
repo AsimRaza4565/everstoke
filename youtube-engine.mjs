@@ -29,6 +29,7 @@ import { urduThumbLines } from './lib/urdu-doc.mjs';
 import { buildUrduShortsPrompt, buildUrduReviewPrompt, validUrduScript, validUrduReview, normalizeUrduScript, digitizeUrduYears } from './lib/urdu-script.mjs';
 import { geminiJson, DEFAULT_URDU_MODELS } from './lib/gemini-text.mjs';
 import { synthesizeSpeech } from './lib/gemini-tts.mjs';
+import { compareTranscript, transcribeAudio } from './lib/voice-check.mjs';
 import { parseSilenceDetect, expectedBoundaries, pickSectionCuts, speechWordTimings } from './lib/voice-split.mjs';
 
 loadEnv();
@@ -128,7 +129,10 @@ function resolvePython() {
   return '';
 }
 
-function narrate(scriptText, tag, voice = '') {
+// opts.edgeVoice (12-09): the Edge voice narrate.py uses (YT_EDGE_VOICE);
+// unset = its default (Brian). opts.keepCaps: acronyms stay capitals
+// (YT_TTS_KEEP_CAPS) so "AUR" is spelled, not read as "aur".
+function narrate(scriptText, tag, voice = '', opts = {}) {
   const py = resolvePython();
   if (!py) return null;
   const base = `${POOL_DIR}/yt-tts-${tag}`;
@@ -137,6 +141,8 @@ function narrate(scriptText, tag, voice = '') {
   try {
     const env = { ...process.env };
     if (voice) env.YT_KOKORO_VOICE = voice;
+    if (opts.edgeVoice) env.YT_EDGE_VOICE = opts.edgeVoice;
+    if (opts.keepCaps) env.YT_TTS_KEEP_CAPS = '1';
     execFileSync(py, ['youtube-flow/narrate.py', `${base}.txt`, `${base}.mp3`, `${base}.words.json`],
       { stdio: ['ignore', 'ignore', 'pipe'], timeout: 180000, env });
     // narrate.py writes a meta file — audio may be .mp3 (openai/edge) or .wav (kokoro)
@@ -161,11 +167,28 @@ function narrate(scriptText, tag, voice = '') {
 // (12-05: the even spread ran ahead of the voice at every pause). Unlike
 // narrate(), a failure THROWS: a silent or wrong-voice Short must never be
 // uploaded on this channel.
-export async function narrateGeminiStory(sections, tag, brand) {
+// opts (12-09, injectable for tests): synth / transcribe replace the network calls.
+export async function narrateGeminiStory(sections, tag, brand, { synth = synthesizeSpeech, transcribe = transcribeAudio } = {}) {
   fs.mkdirSync(POOL_DIR, { recursive: true });
   const full = path.resolve(`${POOL_DIR}/yt-tts-${tag}-full.wav`);
-  const { duration } = await synthesizeSpeech(sections.map((s) => s.text).join('\n\n'), { voice: brand.voice, style: brand.ttsStyle || '', outFile: full });
-  if (!duration) throw new Error('gemini-tts returned audio of unknown length');
+  const story = sections.map((s) => s.text).join('\n\n');
+  // 12-09 TAKE CHECK (kit ttsVerify, lib/voice-check.mjs): the take is
+  // transcribed and compared with the script; one fresh take on a slip, then
+  // an error (the caller's backup voice speaks the Short). No transcript
+  // (model outage) keeps the take.
+  const attempts = brand.ttsVerify === true ? 2 : 1;
+  let duration = 0;
+  for (let take = 1; take <= attempts; take++) {
+    ({ duration } = await synth(story, { voice: brand.voice, style: brand.ttsStyle || '', outFile: full }));
+    if (!duration) throw new Error('gemini-tts returned audio of unknown length');
+    if (brand.ttsVerify !== true) break;
+    const heard = await transcribe(full);
+    if (!heard) { console.log('      [voice] take check unavailable (no transcript) — take kept'); break; }
+    const check = compareTranscript(story, heard.text);
+    if (check.ok) { console.log(`      [voice] take ${take} checked (${heard.model}): every word matches the script`); break; }
+    console.log(`      [voice] take ${take} says something else for: ${check.missing.slice(0, 6).join(', ')} (heard: "${heard.text.slice(0, 160)}")`);
+    if (take === attempts) { fs.rmSync(full, { force: true }); throw new Error(`voice take does not match the script (${check.missing.slice(0, 4).join(', ')})`); }
+  }
   const sd = spawnSync(FF, ['-hide_banner', '-nostats', '-i', full, '-af', 'silencedetect=noise=-35dB:d=0.2', '-f', 'null', '-'], { encoding: 'utf8' });
   const silences = parseSilenceDetect(sd.stderr);
   const cuts = pickSectionCuts(expectedBoundaries(sections.map((s) => s.text), duration), silences, duration);
@@ -178,7 +201,7 @@ export async function narrateGeminiStory(sections, tag, brand) {
     const local = silences
       .filter((x) => x.end > edges[i] && x.start < edges[i + 1])
       .map((x) => ({ start: x.start - edges[i], end: x.end - edges[i] }));
-    let words = speechWordTimings(s.cap || s.text, len, local);
+    let words = speechWordTimings(s.cap || s.text, len, local, { splitWithoutPause: brand.cleanText === true });
     // Urdu captions show years as digits ("سَن 958") while the voice says the words
     if (s.yearDigits !== undefined) {
       words = digitizeUrduYears(words, s.yearDigits, (spoken, roman) =>
@@ -203,6 +226,54 @@ function assTime(sec) {
   return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(cs % 100).padStart(2, '0')}`;
 }
 const escAss = (s) => String(s || '').replace(/[{}\\]/g, '');
+// 12-09 CLEAN CAPTIONS (buildAssCaptions opts.clean, from kit cleanText —
+// Diffday only, owner: other channels stay exactly as they are). A caption
+// word keeps the point inside a number ("0.19", "1.92"); stripPunct turned it
+// into "019"
+// and the hyphen inside a word: "mini‑PC" showed as "MINIPC" (the AI
+// writes U+2011 non-breaking hyphens); any dash between two letters/digits
+// becomes a plain "-", dashes elsewhere are still dropped
+const captionWord = (s) => stripPunct(String(s || '')
+  .replace(/(\d)\.(?=\d)/g, '$1\u0000')
+  .replace(/([\p{L}\p{N}])[-‐‑‒](?=[\p{L}\p{N}])/gu, '$1\u0001'))
+  .replace(/\u0000/g, '.').replace(/\u0001/g, '-');
+
+// 12-09 DIGIT NUMBERS (kit script.digitNumbers, first: diffday). The script
+// keeps versions and decimals as digits ("GTK 0.19"); the voice gets
+// "GTK 0 point 19" (said "zero point nineteen", as developers say versions)
+// and the captions join those words back into "0.19". The first Tauri Short
+// had "zero-point-nineteen" in the script, and the captions showed
+// "ZEROPOINTNINETEEN". Money ("$2.50") is left to the voice as written.
+export function speakableNumbers(text) {
+  return String(text || '')
+    // "v2.13" -> "2 point 13": no added word, so the caption word count holds
+    .replace(/\b[vV](?=\d+\.\d)/g, '')
+    .replace(/(^|[^\w$€£.])(\d+(?:\.\d+)+)(?=$|[^\w.]|\.(?!\d))/g, (m, pre, num) => pre + num.split('.').join(' point '));
+}
+export function joinSpokenNumbers(words) {
+  const list = Array.isArray(words) ? words : [];
+  const bare = (w) => String(w?.w || '').replace(/[.,!?;:]+$/, '');
+  const isNum = (w) => /^\d+$/.test(bare(w));
+  const out = [];
+  for (let i = 0; i < list.length; i++) {
+    if (isNum(list[i]) && list[i].w === bare(list[i]) && /^point$/i.test(bare(list[i + 1])) && isNum(list[i + 2])) {
+      let j = i;
+      const parts = [bare(list[i])];
+      // "1 point 92 point 3" -> 1.92.3; stops at a token carrying punctuation
+      while (list[j].w === bare(list[j]) && /^point$/i.test(bare(list[j + 1])) && list[j + 1].w === bare(list[j + 1]) && isNum(list[j + 2])) {
+        parts.push(bare(list[j + 2]));
+        j += 2;
+      }
+      const last = list[j];
+      const tail = String(last.w).slice(bare(last).length);
+      out.push({ ...list[i], w: parts.join('.') + tail, d: Math.round((last.s + last.d - list[i].s) * 1000) / 1000 });
+      i = j;
+    } else {
+      out.push(list[i]);
+    }
+  }
+  return out;
+}
 
 export function buildAssCaptions(words, opts = {}) {
   const W = opts.w || 1080;
@@ -215,7 +286,7 @@ export function buildAssCaptions(words, opts = {}) {
   const urdu = opts.urdu === true;
   const SIZE = opts.size || (urdu ? 150 : 110); // Nastaliq reads ~0.6x the size of Anton
   const clean = words
-    .map((w) => ({ ...w, t: urdu ? stripUrduPunct(w.w) : stripPunct(w.w).toUpperCase() }))
+    .map((w) => ({ ...w, t: urdu ? stripUrduPunct(w.w) : (opts.clean === true ? captionWord(w.w) : stripPunct(w.w)).toUpperCase() }))
     .filter((w) => w.t);
   // group into cues of <=3 words (Urdu: up to 4 when they are short, since
   // particles such as کی، نے، میں are words of their own); break on sentence
@@ -231,6 +302,10 @@ export function buildAssCaptions(words, opts = {}) {
     // the whole year ("سَن نو سو اٹھاون"), so a year is never split across two
     // captions ("…فوج بھیج کر سَن" | "نو سو ساٹھ" in the second test video)
     if (urdu && URDU_YEAR_WORDS.has(clean[i].t)) flush();
+    // 12-09: an English cue stays one readable line — "HYPER-THREADING
+    // SINGLE-CHANNEL RAM" ran edge to edge on Diffday's preview
+    // (opts.clean only — Diffday)
+    if (opts.clean === true && !urdu && cur.length && cur.reduce((n, w) => n + w.t.length + 1, 0) + clean[i].t.length > 24) flush();
     cur.push(clean[i]);
     const punct = /[.!?…۔؟]$/.test(clean[i].w);
     const gap = i + 1 < clean.length ? clean[i + 1].s - (clean[i].s + clean[i].d) : 0;
@@ -243,12 +318,16 @@ export function buildAssCaptions(words, opts = {}) {
     if (full || punct || breaks || i === clean.length - 1) flush();
   }
 
+  // 12-09: opts.keyColor (ASS colour) paints the keyword; default Everstoke's
+  // yellow. Diffday (kit captionAccent) uses its channel accent, the colour of
+  // the point numbers on its cards.
+  const keyColor = opts.keyColor || ASS_YELLOW;
   const lines = cues.map((c) => {
     const keyword = c.words.map((w) => w.t).reduce((a, b) => (b.length > a.length ? b : a), '');
     const body = urdu
       ? c.words.map((w) => escAss(w.t)).join(' ')
       : c.words.map((w) => (w.t === keyword && w.t.length > 2
-        ? `{\\c${ASS_YELLOW}}${escAss(w.t)}{\\c${ASS_WHITE}}`
+        ? `{\\c${keyColor}}${escAss(w.t)}{\\c${ASS_WHITE}}`
         : escAss(w.t))).join(' ');
     const pop = `\\fad(30,30)\\t(0,90,\\fscx114\\fscy114)\\t(90,240,\\fscx100\\fscy100)`;
     return `Dialogue: 0,${assTime(c.start)},${assTime(Math.max(c.end, c.start + 0.35))},Hormozi,,0,0,0,,{\\an5\\pos(${CX},${CY})${pop}}${body}`;
@@ -682,6 +761,23 @@ export async function callScriptBrain({ slug = null, jobId = null, prompt, isVal
 
 // The shorts JSON contract — identical check across every retired provider arm.
 const validShortsScript = (p) => p?.hook && Array.isArray(p.points) && p.points.length >= 4;
+// 12-09 STORY FORMAT (kit script.format 'story', first: diffday, owner go):
+// one news story told in beats, no numbered points. Each beat is one spoken
+// line (no title), and a short subject tag ("TAURI 2.13") rides on screen.
+export const validStoryScript = (p) => Boolean(p?.hook && p?.subject && Array.isArray(p.points) && p.points.length >= 3 &&
+  p.points.every((b) => typeof b?.line === 'string' && b.line.trim()) && String(p.closing || '').trim());
+export function normalizeStoryScript(p, source) {
+  const subject = String(p.subject || '').toUpperCase().replace(/\s+/g, ' ').trim().slice(0, 24);
+  return {
+    ...p,
+    format: 'story',
+    subject,
+    points: p.points.slice(0, 4).map((b) => ({ title: '', line: String(b.line).trim() })),
+    closing: String(p.closing || '').trim(),
+    thumbHeadline: p.thumb_headline || subject,
+    source,
+  };
+}
 
 export async function generateYouTubeScript(page, forcedTheme = null, opts = {}) {
   const brand = resolveBrand(page);
@@ -742,9 +838,17 @@ Write in EASY, CLEAR, punchy English with high curiosity and immediate practical
   const hookRule = SC ? `\nHOOK RULES (the first 2 seconds decide the swipe — obey ALL):
 • Open with a question, a shocking number, or a stake that involves "you". NEVER a definition, a greeting, a setup, or a list announcement ("here are N things..." is BANNED).
 • The hook must open a loop that only closes at the end.` : '';
-  const pacingRule = SC ? `\nPACING RULES (viewers swipe away at the first weak line):
+  const story = SC?.format === 'story';
+  const beatCount = Number(SC?.beats) || 3;
+  const pacingRule = story ? `\nPACING RULES (viewers swipe away at the first weak line):
+• Tell ONE story, not a list: never number anything, never say "first", "number one" or "point two".
+• Exactly ${beatCount} beats, each ONE spoken line of ${SC.lineWords} words: beat 1 = what changed, beat 2 = the detail developers care about most, beat 3 = why it matters to "you" or what to do next. Each beat flows on from the one before, like a developer telling a friend the news. Zero filler, never repeat the hook.
+• Closing: a short, specific question to the viewer about THIS story (≤12 words) that makes them comment. NEVER a summary and never "follow for more".` : SC ? `\nPACING RULES (viewers swipe away at the first weak line):
 • Exactly ${SC.points} points. Each point line: ${SC.lineWords} words. One concrete idea per line, opened with the payoff itself — zero filler, zero transitions, no repeating an earlier point.
 • Closing: a punchline, challenge, or mic-drop line (≤10 words) that makes the viewer rewatch or comment. NEVER a summary and never "follow for more".` : '';
+  // 12-09 (kit script.digitNumbers, first: diffday): numbers stay digits in
+  // the script; the renderer makes them speakable (speakableNumbers)
+  const numbersRule = SC?.digitNumbers ? `\nNUMBERS: write every number, version, percentage and amount in DIGITS exactly as the story gives it (e.g. "GTK 0.19", "Rust 1.92", "45%", "3x faster"). NEVER spell a number out in words ("zero-point-nineteen", "forty-five percent" are BANNED).` : '';
   // 2026-11-23 TITLE QUALITY: generic "Do This Daily" titles consistently got
   // 13-53 views while character-anchored titles ("Marcus Aurelius' Rule…",
   // "Samurai Discipline Code") hit 500-1100 views. The prompt now explicitly
@@ -761,22 +865,26 @@ TITLE RULES (critical for algorithm reach — obey ALL):
 • VARY THE SHAPE: never reuse the structure of a recent title (e.g. a run of "Marcus' Code", "Marcus' Cure", "Marcus' Reboot"). Rotate between a question, a why/how line, a bold claim, a number, and a named figure.
 • Good: "Why Discipline Beats Motivation", "What Seneca Did When He Felt Lazy", "The Hardest Thing Is Starting", "Can You Train Yourself To Wake Early?"
 • Bad: "Do This Every Morning", "Do This Daily — No Excuses", "Rise Every Morning"` : '';
-  const structureLine = SC
-    ? `Structure: hook (≤10 words), ${SC.points} numbered points (each line ${SC.lineWords} words), closing (≤10 words). Target: ~${SC.targetSeconds} seconds spoken.`
+  const structureLine = story
+    ? `Structure: hook (≤12 words: the news itself, as a stake for "you"), ${beatCount} story beats (each ${SC.lineWords} words), closing question (≤12 words). Target: ~${SC.targetSeconds} seconds spoken.`
+    : SC
+    ?`Structure: hook (≤10 words), ${SC.points} numbered points (each line ${SC.lineWords} words), closing (≤10 words). Target: ~${SC.targetSeconds} seconds spoken.`
     : 'Structure: a curiosity-gap hook, 5 numbered points, a memorable closing line.';
   const prompt = `${styleLine}
 Write in EASY, CLEAR, punchy English.
-${themeLine}${trendBlock}${hookRule}${pacingRule}${titleRule}
+${themeLine}${trendBlock}${hookRule}${pacingRule}${numbersRule}${titleRule}
 ${structureLine}
 Return ONLY valid JSON:
-{"hook":"<=12 words","thumb_headline":"<=6 word ALL CAPS thumbnail headline","points":[{"title":"2-5 word ALL CAPS title","line":"1-2 short sentences"},{"title":"...","line":"..."},{"title":"...","line":"..."},{"title":"...","line":"..."}],"closing":"<=12 words"}`;
+${story
+    ? `{"hook":"<=12 words","thumb_headline":"<=6 word ALL CAPS thumbnail headline","subject":"1-3 word ALL CAPS on-screen tag naming the product or company (with the version if the story has one), e.g. TAURI 2.13","points":[${Array.from({ length: beatCount }, () => '{"line":"one spoken sentence"}').join(',')}],"closing":"<=12 word question"}`
+    : '{"hook":"<=12 words","thumb_headline":"<=6 word ALL CAPS thumbnail headline","points":[{"title":"2-5 word ALL CAPS title","line":"1-2 short sentences"},{"title":"...","line":"..."},{"title":"...","line":"..."},{"title":"...","line":"..."}],"closing":"<=12 words"}'}`;
   try {
     const slug = page?.ytSlug || page?.slug || page?.id || null;
     const res = await callScriptBrain({
       slug,
       jobId: `ytscript:${slug || 'unknown'}:${new Date().toISOString().slice(0, 10)}`,
       prompt,
-      isValidJson: validShortsScript,
+      isValidJson: story ? validStoryScript : validShortsScript,
       // the retired HF second-try escalation, now chain-wide (walk 2 appends
       // the suffix to whichever providers are routed)
       maxAttempts: 2,
@@ -785,6 +893,7 @@ Return ONLY valid JSON:
     });
     if (res.ok) {
       console.log(`      [YT Script] ${res.provider} script OK${res.walk > 1 ? ` (attempt ${res.walk})` : ''}`);
+      if (story) return normalizeStoryScript(res.parsed, res.provider);
       return { ...res.parsed, points: res.parsed.points.slice(0, 5), closing: res.parsed.closing || '', thumbHeadline: res.parsed.thumb_headline || `${res.parsed.points.length} RULES`, source: res.provider };
     }
   } catch (e) {
@@ -963,6 +1072,13 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
   // no big number on the card and the title is not spoken.
   const isUrdu = brand.language === 'ur' && script.language === 'ur';
   const urduCaps = isUrdu && brand.captions !== 'roman';
+  // 12-09 (diffday): caption keyword in the channel accent, numbers as digits
+  // (kit cleanText: digits, hyphens and one-line cues in captions — Diffday only)
+  const capStyle = {
+    ...(brand.captionAccent === true && brand.accent ? { keyColor: assColor(brand.accent) } : {}),
+    ...(brand.cleanText === true ? { clean: true } : {}),
+  };
+  const digitNumbers = !isUrdu && brand.script?.digitNumbers === true;
   const kick = brand.cardKickers || {};
   const sections = isUrdu ? [
     // yearDigits: the Roman line, whose digits confirm each spoken year before
@@ -979,6 +1095,14 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
       yearDigits: urduCaps ? script.closing : undefined,
       // closing: kicker + captions only (the line is heard and read once)
       ur: urduCaps ? { kicker: kick.closingUr || 'سوچیے', big: '' } : null },
+  ].filter((s) => s.text) : script.format === 'story' ? [
+    // 12-09 STORY FORMAT (diffday): no numbers and no spoken titles. The
+    // subject tag ("TAURI 2.13", channel accent) stays on top of every beat;
+    // the hook card adds the short headline, never the spoken hook sentence
+    // (the captions already show it); beats and closing are captions only.
+    { text: script.hook, kicker: script.subject || '', big: script.thumbHeadline || '' },
+    ...script.points.map((p) => ({ text: p.line, kicker: script.subject || '', big: '' })),
+    { text: script.closing, kicker: (brand.cardKickers && brand.cardKickers.closing) || 'YOUR TAKE?', big: '' },
   ].filter((s) => s.text) : [
     { text: script.hook, kicker: 'WATCH TILL THE END', big: script.hook },
     ...script.points.map((p, i) => {
@@ -1003,7 +1127,19 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
   await sharp(Buffer.from(scrimSvg)).png().toFile(scrimFile);
   // Gemini-voice channels narrate the whole story first (one request), so a
   // voice failure stops the Short before any footage is downloaded
-  const storyVoice = brand.ttsEngine === 'gemini' ? await narrateGeminiStory(sections, page.id, brand) : null;
+  // 12-09 (diffday): a kit with ttsFallbackVoice (an Edge voice) falls back to
+  // it when the Gemini voice fails (daily quota, outage). Kits without it
+  // (Ankahi) still stop: there a wrong voice is worse than a missing Short.
+  let storyVoice = null;
+  if (brand.ttsEngine === 'gemini') {
+    try {
+      storyVoice = await narrateGeminiStory(sections, page.id, brand);
+    } catch (e) {
+      if (!brand.ttsFallbackVoice) throw e;
+      console.log(`      [voice] Gemini voice failed (${String(e?.message || e).slice(0, 120)}) — backup voice ${brand.ttsFallbackVoice}`);
+    }
+  }
+  const kokoroVoice = brand.ttsEngine === 'gemini' ? '' : brand.voice;
 
   // 2026-11-29 FOUR CURATED SHOTS (owner go). Replaces the 11-27 two-clip
   // layout, which held each clip for about 20 seconds:
@@ -1040,11 +1176,14 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
     // 12-08 (kit brollMode 'brand', first: diffday): the opening shot also
     // comes from the channel's own footage list. The default AI clip query
     // asks for moody motivational scenery, which never fits tech news.
+    // 12-09: a kit with brollTags (diffday) takes only clips whose tags carry
+    // one of those words, in every shot, and never the random pool clip
+    const requireTags = Array.isArray(brand.brollTags) && brand.brollTags.length ? brand.brollTags : null;
     const openingOpts = isUrdu && script.brollQuery
       ? { query: script.brollQuery, strictTone: true, timeless }
-      : (timeless ? { timeless } : (brand.brollMode === 'brand' ? { preferBrandQuery: true } : {}));
-    baseClip = (await getTopicClip(page, topicPost, 15, [], openingOpts)) || (timeless ? null : await ensurePoolClip(page.id));
-    if (!baseClip) throw new Error('no timeless b-roll clip found for the opening shot');
+      : (timeless ? { timeless } : (brand.brollMode === 'brand' ? { preferBrandQuery: true, ...(requireTags ? { requireTags } : {}) } : {}));
+    baseClip = (await getTopicClip(page, topicPost, 15, [], openingOpts)) || (timeless || requireTags ? null : await ensurePoolClip(page.id));
+    if (!baseClip) throw new Error(requireTags ? `no b-roll clip tagged ${requireTags.slice(0, 4).join('/')}… found for the opening shot` : 'no timeless b-roll clip found for the opening shot');
     scenery = [];
     const taken = baseClip?.id ? [baseClip.id] : [];
     for (let k = 0; k < sceneryClipCount(sections.length); k++) {
@@ -1055,7 +1194,7 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
           { headline: script.thumbHeadline, insight_body: brand.niche },
           15,
           taken,
-          { preferBrandQuery: true, strictTone: true, timeless },
+          { preferBrandQuery: true, strictTone: true, timeless, ...(requireTags ? { requireTags } : {}) },
         );
       } catch (e) {
         console.log(`  [broll] scenery clip ${k + 1} fetch failed: ${String(e?.message || e).slice(0, 80)} — keeping the previous shot`);
@@ -1095,7 +1234,7 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
     const dur = Math.max(1.5, Math.min(20, Math.ceil(squeezed.duration * 10) / 10));
     const igAss = `${buildDir}/ig-cap-${i}.ass`;
     const capWords = !igPlan.captions ? [] : (sec.capSkip ? squeezed.words.slice(sec.capSkip) : squeezed.words);
-    fs.writeFileSync(igAss, buildAssCaptions(capWords), 'utf8');
+    fs.writeFileSync(igAss, buildAssCaptions(capWords, capStyle), 'utf8');
     const igCard = await renderSectionCard(page.id, brand.accent, igPlan.card, ig.handle, brand.kwShort);
     const clip = ig.shots[i] || baseClip;
     const used = ig.used.get(clip.file) || 0;
@@ -1118,7 +1257,10 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
   const segFiles = [];
   for (let i = 0; i < sections.length; i++) {
     const sec = sections[i];
-    const narration = storyVoice ? storyVoice[i] : narrate(sec.text, `${page.id}-s${i}`, brand.voice);
+    const narration = storyVoice ? storyVoice[i] : narrate(digitNumbers ? speakableNumbers(sec.text) : sec.text, `${page.id}-s${i}`, kokoroVoice, { edgeVoice: brand.ttsFallbackVoice, keepCaps: brand.ttsKeepCaps === true });
+    // the voice said "0 point 19": the captions show "0.19" again (word count
+    // then matches the display text, so capSkip still skips the spoken title)
+    if (digitNumbers && narration?.words) narration.words = joinSpokenNumbers(narration.words);
     const lastW = narration ? narration.words[narration.words.length - 1] : null;
     // one-take voice: the section is exactly its slice of the take (its pauses
     // are already in it), so the story flows without added gaps
@@ -1142,7 +1284,7 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
         sec.ur.kicker ? { text: sec.ur.kicker, y: 330, size: 84, color: assColor(brand.accent) } : null,
         sec.ur.big ? { text: sec.ur.big, y: sec.ur.kicker ? 640 : 620, size: sec.ur.kicker ? 150 : 170, color: brand.headingColor ? assColor(brand.headingColor) : ASS_YELLOW, pop: true } : null,
       ].filter(Boolean) : [];
-      fs.writeFileSync(assFile, buildAssCaptions(sec.capSkip ? narration.words.slice(sec.capSkip) : narration.words, urduCaps ? { urdu: true, headings, dur } : {}), 'utf8');
+      fs.writeFileSync(assFile, buildAssCaptions(sec.capSkip ? narration.words.slice(sec.capSkip) : narration.words, urduCaps ? { urdu: true, headings, dur } : capStyle), 'utf8');
       inputs = ['-i', narration.file];
     } else {
       inputs = ['-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo'];
@@ -1235,14 +1377,28 @@ export function buildScriptMeta(page, script, musicLabel = '') {
   const authority = brand.authority || `${brand.niche || 'Daily'} Wisdom`;
   // 12-05: a kit can drop the fixed " | authority" suffix (identical endings
   // on every title read as templated/mass-produced to YouTube's reviewers).
-  const title = (brand.titleSuffix === false ? titleCase(script.thumbHeadline) : `${titleCase(script.thumbHeadline)} | ${authority}`).replace(/\s+/g, ' ').slice(0, 95);
+  // 12-09 (story format, diffday): an acronym the script writes in capitals
+  // ("PC", "AUR", "GTK") stays in capitals in the title (was "N100 Mini Pc Limits?")
+  const storyCaps = script.format === 'story'
+    ? new Set(String([script.hook, ...(script.points || []).map((p) => p.line), script.closing].join(' ')).match(/\b[A-Z][A-Z0-9]{1,6}\b/g) || [])
+    : null;
+  const headCase = (s) => {
+    const t = titleCase(s);
+    return storyCaps ? t.replace(/\b[A-Za-z][A-Za-z0-9]{1,6}\b/g, (w) => (storyCaps.has(w.toUpperCase()) ? w.toUpperCase() : w)) : t;
+  };
+  const title = (brand.titleSuffix === false ? headCase(script.thumbHeadline) : `${headCase(script.thumbHeadline)} | ${authority}`).replace(/\s+/g, ' ').slice(0, 95);
   const visibleTags = (brand.tags?.length ? brand.tags : [brand.niche || 'shorts']).slice(0, 3).map((t) => '#' + String(t).replace(/\s+/g, '').replace(/[^a-zA-Z0-9]/g, ''));
   const musicSuffix = musicLabel ? `\n🎵 ${musicLabel}` : '';
   const maxCoreLen = Math.max(0, 4900 - musicSuffix.length);
   const rawCore = [
-    `${titleCase(script.hook)}.`.replace(/([?!])\.+$/, '$1'),
+    // 12-09 (kit cleanText, Diffday only): a hook that already ends in "." no
+    // longer gets ".."; other channels keep the original line
+    `${titleCase(script.hook)}.`.replace(brand.cleanText === true ? /([.?!])\.+$/ : /([?!])\.+$/, '$1'),
     '',
-    ...script.points.map((p, i) => `${i + 1}. ${titleCase(p.title)} — ${p.line}`),
+    // 12-09 story format: the beats read as one paragraph, no numbered list
+    ...(script.format === 'story'
+      ? [script.points.map((p) => String(p.line || '').trim()).filter(Boolean).join(' ')]
+      : script.points.map((p, i) => `${i + 1}. ${titleCase(p.title)} — ${p.line}`)),
     '',
     String(script.closing || ''),
     // 12-08 (diffday): news Shorts cite their source, as dev news channels do

@@ -31,7 +31,10 @@ test('diffday: resolves with its own topic source, footage mode and title rules'
   assert.equal(b.topicSource, 'dailydev');
   assert.equal(b.brollMode, 'brand');
   assert.equal(b.language, undefined, 'English channel');
-  assert.ok(b.script.titleRules && b.script.points >= 4, 'validator needs 4+ points');
+  // 12-09 (owner go): one story in 3 beats, no numbered points
+  assert.ok(b.script.titleRules);
+  assert.equal(b.script.format, 'story');
+  assert.equal(b.script.beats, 3);
   assert.ok(b.brollQueries.length >= 6);
 });
 

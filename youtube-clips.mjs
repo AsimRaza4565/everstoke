@@ -85,6 +85,14 @@ export function isTimelessCandidate(hit) {
   return isTimelessHit(hit) && hasHistoryTag(hit);
 }
 
+// Required-tag mode (kit brollTags): a tech word in the tags is not enough when
+// the clip is really about something else — "server" also tags waiters and wine
+// service, "network" tags social-media portraits. These tags reject the clip.
+const OFF_TOPIC_TECH_TAGS = /\b(wine|beverage|drinks?|restaurant|bar|cafe|catering|waiter|bartender|soccer|football|sports?|cows?|animals?|pasture|meadow|forest|mountains?|lake|ocean|beach|campfire|flames?|sunset|landscape|flowers?|social media|social network(ing)?|selfie)\b/i;
+export function hasRequiredTag(hit, words) {
+  return tagMatches(hit, words) && !OFF_TOPIC_TECH_TAGS.test(String(hit?.tags || ''));
+}
+
 // True when any of the given words appears as a whole word in a clip's tags
 // ("phone" matches "mobile phone, smart phone" but not "phonesickness").
 export function tagMatches(hit, words) {
@@ -338,8 +346,15 @@ export async function getTopicClip(page, postData, minDur = 12, excludeIds = [],
   // when nothing clean is found, so the caller can keep its previous shot.
   // timeless implies strictTone: no "take any hit" and no local-pool fallback
   const timeless = opts.timeless === true;
-  const strictTone = opts.strictTone === true || timeless;
-  const isClean = doc ? isDocSafeHit : timeless ? isTimelessCandidate : strictTone ? isSceneryHit : isMoodCleanHit;
+  // 12-09 REQUIRED TAGS (opt-in: kit brollTags, first: diffday). Every clip
+  // must carry at least one of these words in its tags. The stock search is
+  // fuzzy: Diffday's first two Shorts searched "laptop code night", "typing on
+  // keyboard dark" and "server room lights" and got a campfire, cows in a
+  // meadow and a mountain lake. Implies strictTone (no "any hit", no pool clip).
+  const requireTags = Array.isArray(opts.requireTags) ? opts.requireTags.map((w) => String(w).toLowerCase().trim()).filter(Boolean) : [];
+  const strictTone = opts.strictTone === true || timeless || requireTags.length > 0;
+  const toneClean = doc ? isDocSafeHit : timeless ? isTimelessCandidate : strictTone ? isSceneryHit : isMoodCleanHit;
+  const isClean = requireTags.length ? (h) => toneClean(h) && hasRequiredTag(h, requireTags) : toneClean;
   const rejected = timeless ? loadRejected() : new Set();
   const approved = timeless ? loadApproved() : new Set();
   const queries = [];

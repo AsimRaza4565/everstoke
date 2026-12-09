@@ -35,6 +35,10 @@ def clean_tts(text):
     """Replace Unicode hyphens (U+2011) and lowercase non-acronym ALL-CAPS words so Edge-TTS won't spell them out."""
     s = HYPHENS_RE.sub("-", " ".join(str(text or "").split()))
     s = re.sub(r"\b(\d+-)([A-Z]{2,})\b", lambda m: m.group(1) + m.group(2).lower(), s)
+    # 12-09 (diffday): dev news is full of acronyms (GTK, AUR, MSRV) that must
+    # be spelled; kits whose scripts never speak ALL-CAPS titles keep capitals
+    if os.environ.get("YT_TTS_KEEP_CAPS") == "1":
+        return s
 
     def fix_word(m):
         w = m.group(0)
