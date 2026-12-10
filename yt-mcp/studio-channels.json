@@ -68,7 +68,8 @@
         },
         "brollMode": "per-line",
         "titleSuffix": false,
-        "titleVariety": true
+        "titleVariety": true,
+        "firstComment": "What would you have done in their place? 👇 Subscribe for one true story every day."
       },
       "voice": "am_adam",
       "accent": "#FF6B1A",

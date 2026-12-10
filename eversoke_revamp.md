@@ -50,6 +50,19 @@ When to dry-run: outside Tiny Whys' windows (08:40–11:00, 14:40–17:20 UTC). 
 reset, 08:00–08:25 UTC (the script brain's Gemini call works again; a run takes ~12 min), or 11:20–14:00 UTC.
 Before 08:00 UTC the script falls to Groq (weaker facts, see run 1) but the footage checks work on flash-lite.
 
+## 12-10 go-live (merged to main)
+
+- Branch merged into main. Dry run 6 (Franklin, "Why Franklin Woke Up At Five") uploaded by hand
+  into the 12-10 22:35 UTC slot as `7H_ZoLL5xNI` (old-code "Can You Reset Your Mind?" deleted).
+- `pausedUntil: 2026-12-11` in yt-mcp/state/everstoke.json: no Everstoke Short on 12-11 UTC
+  (owner). First CI run of the new code: 12-12 01:07 UTC (publishes 22:35 UTC).
+- Instagram: the deleted video's reel is skipped (`skipTitles` in yt-mcp/ig-state.json); Franklin's
+  IG cut is archived as `7H_ZoLL5xNI.ig.mp4` and queued by `ig-inject.mjs` from
+  yt-mcp/ig-inject.json. IG is one day behind since the 12-08 upload failure (one reel per slot,
+  oldest first): 12-10 22:20 posts the 12-09 reel, 12-11 22:20 Franklin.
+- Everstoke kit `firstComment`: "What would you have done in their place? 👇 Subscribe for one
+  true story every day." (was the list-era "Which one hit hardest?").
+
 ## 12-10 update 2: dry runs 3-6, three fixes (owner go)
 
 Testing key: `BACKUP_KEY` in `.env` (owner 12-10, its own Google project, for tests

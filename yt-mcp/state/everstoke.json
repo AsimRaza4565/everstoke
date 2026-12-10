@@ -208,16 +208,16 @@
       "at": "2026-12-09T22:35:00Z"
     },
     {
-      "t": "Can You Reset Your Mind?",
+      "t": "Why Franklin Woke Up At Five",
       "at": "2026-12-10T22:35:00Z"
     }
   ],
   "lastVideos": [
     {
-      "videoId": "Qo0tTgK-Z94",
+      "videoId": "7H_ZoLL5xNI",
       "publishAt": "2026-12-10T22:35:00Z",
-      "title": "Can You Reset Your Mind?",
-      "comment": "Which one hit hardest? 👇 Subscribe for daily motivation."
+      "title": "Why Franklin Woke Up At Five",
+      "comment": "What would you have done in their place? 👇 Subscribe for one true story every day."
     }
   ],
   "deepdiveDate": "2026-12-06",
@@ -242,5 +242,6 @@
     "publishAt": "2026-12-06T21:00:00Z",
     "title": "Why Your 4 AM Ritual Is Killing Your Focus (Stoic Truth)",
     "comment": "Do you feel more productive when you wake before sunrise, or does it drain you? Share your experience below!"
-  }
+  },
+  "pausedUntil": "2026-12-11"
 }

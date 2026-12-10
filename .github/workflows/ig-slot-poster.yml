@@ -47,12 +47,15 @@ jobs:
             ig-outbox-everstoke-
             ig-outbox-everstoke-sweep-
 
-      - name: ♻️ Restore everstoke reels
-        uses: actions/cache@v4
-        with:
-          path: fb-outbox/everstoke
-          key: ig-outbox-everstoke-${{ github.run_id }}
-          restore-keys: ig-outbox-everstoke-
+      # 12-10: the duplicate restore step (same path + key) was removed — its
+      # save always failed with "another job may be creating this cache"
+
+      # 12-10: reels handed over by hand (yt-mcp/ig-inject.json, archived IG cut)
+      - name: 📥 Queue hand-picked reels
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: node ig-inject.mjs || true
 
       - name: 📸 Post one reel per channel
         env:

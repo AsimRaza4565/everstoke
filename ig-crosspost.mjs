@@ -238,7 +238,15 @@ if (process.argv.includes('--one')) {
         return { filename: f, metaFile: mf, meta: m, videoPath: vp, videoExists, fileBytes };
       });
 
-    const { chosen, skippedIneligible, missingVideo, deferred } = selectNextIgSlot(entries, posted, { force: forceSlot });
+    const { chosen, skippedIneligible, missingVideo, deferred, skippedTitle } = selectNextIgSlot(entries, posted, { force: forceSlot, skipTitles: st[dir]?.skipTitles || [] });
+    // 12-10: a reel the owner removed (its YouTube video was deleted) is marked done, never posted
+    for (const item of skippedTitle || []) {
+      console.log(`[ig] ${dir}: skipped by owner (${item.filename})`);
+      st[dir] = st[dir] || { posted: [] };
+      if (!st[dir].posted.includes(item.stampKey)) st[dir].posted.push(item.stampKey);
+      if (st[dir].posted.length > 12) st[dir].posted = st[dir].posted.slice(-12);
+      saveSlotState(st);
+    }
     for (const f of skippedIneligible) console.log(`[ig] ${dir}: skipped non-reel/oversized (${f})`);
     for (const f of missingVideo) console.log(`[ig] ${dir}: missing video for ${f} — skipped`);
     for (const item of deferred) console.log(`[ig] ${dir}: deferred early reel (${item.filename}, scheduled ${item.publishAt})`);

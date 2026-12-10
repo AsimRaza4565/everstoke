@@ -1694,7 +1694,10 @@ export function buildScriptMeta(page, script, musicLabel = '') {
   const rawCore = [
     // 12-09 (kit cleanText, Diffday only): a hook that already ends in "." no
     // longer gets ".."; other channels keep the original line
-    `${titleCase(script.hook)}.`.replace(brand.cleanText === true ? /([.?!])\.+$/ : /([?!])\.+$/, '$1'),
+    // 12-10 (Everstoke moment stories): the hook as written, one full stop, no Title Case
+    script.storyKind === 'moment'
+      ? String(script.hook || '').trim().replace(/([.?!])[.?!]*$/, '$1').replace(/([^.?!])$/, '$1.')
+      : `${titleCase(script.hook)}.`.replace(brand.cleanText === true ? /([.?!])\.+$/ : /([?!])\.+$/, '$1'),
     '',
     // 12-09 story format: the beats read as one paragraph, no numbered list
     ...(script.format === 'story'
