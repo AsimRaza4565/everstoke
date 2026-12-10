@@ -32,9 +32,8 @@ import { synthesizeSpeech } from './lib/gemini-tts.mjs';
 import { compareTranscript, transcribeAudio } from './lib/voice-check.mjs';
 import { parseSilenceDetect, expectedBoundaries, pickSectionCuts, speechWordTimings } from './lib/voice-split.mjs';
 // 12-09 Everstoke story Shorts (kit script.storyKind 'moment') + per-line footage (kit brollMode 'per-line')
-import { buildMomentStoryPrompt, momentScriptProblems, normalizeMomentScript, momentLines } from './lib/moment-script.mjs';
-import { collectLineFootage, findLineClip, makeLineDeps, makeAskVision, sharedKeyBusy, splitPoint, cropFilter, pickFile, reviewPrompt, parseProblems, frameAt, MAX_VISION_CALLS } from './lib/line-footage.mjs';
-import { VISION_MODELS } from './lib/clip-vision.mjs';
+import { buildMomentStoryPrompt, momentScriptProblems, normalizeMomentScript, momentLines, buildMomentReviewPrompt, momentReviewProblems } from './lib/moment-script.mjs';
+import { collectLineFootage, findLineClip, makeLineDeps, makeAskVision, sharedKeyBusy, splitPoint, cropFilter, pickFile, reviewPrompt, parseProblems, frameAt, MAX_VISION_CALLS, LINE_VISION_MODELS } from './lib/line-footage.mjs';
 
 loadEnv();
 const FF = resolveBinary('ffmpeg');
@@ -846,7 +845,7 @@ Write in EASY, CLEAR, punchy English with high curiosity and immediate practical
   // 12-09 EVERSTOKE STORY (kit script.storyKind 'moment', owner go): one real,
   // checkable moment told line by line, each line with what must be on screen
   // (lib/moment-script.mjs). Diffday's news prompt below is not touched.
-  if (story && SC.storyKind === 'moment') return generateMomentScript({ page, brand, SC, themeLine, trendBlock, pillars: subNichesStr, fallback, injected: opts.injected || null });
+  if (story && SC.storyKind === 'moment') return generateMomentScript({ page, brand, SC, themeLine, trendBlock, pillars: subNichesStr, fallback, injected: opts.injected || null, review: opts.geminiJson || null });
   const beatCount = Number(SC?.beats) || 3;
   const pacingRule = story ? `\nPACING RULES (viewers swipe away at the first weak line):
 • Tell ONE story, not a list: never number anything, never say "first", "number one" or "point two".
@@ -910,33 +909,61 @@ ${story
   return { ...fallback, source: 'fallback' };
 }
 
-async function generateMomentScript({ page, brand, SC, themeLine, trendBlock, pillars, fallback, injected }) {
+// Everstoke's fact check (12-10, owner go): Gemini models in turn, so one
+// model that is busy (503) or out of quota just hands over to the next.
+export const MOMENT_REVIEW_MODELS = [...DEFAULT_URDU_MODELS, 'gemini-flash-lite-latest'];
+
+async function generateMomentScript({ page, brand, SC, themeLine, trendBlock, pillars, fallback, injected, review: reviewImpl }) {
   const prompt = buildMomentStoryPrompt({ label: page.name || brand.label, niche: brand.niche, pillars, themeLine, trendBlock, SC });
   const slug = page?.ytSlug || page?.slug || page?.id || null;
-  let lastProblems = [];
-  try {
-    const res = await callScriptBrain({
-      slug,
-      jobId: `ytscript:${slug || 'unknown'}:${new Date().toISOString().slice(0, 10)}`,
-      prompt,
-      isValidJson: (p) => {
-        const problems = momentScriptProblems(p, SC);
-        if (problems.length) lastProblems = problems;
-        return problems.length === 0;
-      },
-      maxAttempts: 2,
-      suffix: '\nIMPORTANT: reply with the raw JSON object ONLY, no other text.',
-      injected,
-    });
-    if (res.ok) {
-      const s = normalizeMomentScript(res.parsed, res.provider);
-      console.log(`      [YT Script] ${res.provider} story script OK${res.walk > 1 ? ` (attempt ${res.walk})` : ''}: ${s.figure || s.subject} — ${s.moment}`);
-      console.log(`      [YT Script] facts to check: ${s.facts.join(' | ')}`);
-      return s;
+  const ask = reviewImpl || geminiJson; // injectable for tests
+  // draft (shared script brain) -> strict Gemini fact check (ok / fixed / reject); two drafts at most
+  for (let draftNo = 1; draftNo <= 2; draftNo++) {
+    let lastProblems = [];
+    let res;
+    try {
+      res = await callScriptBrain({
+        slug,
+        jobId: `ytscript:${slug || 'unknown'}:${new Date().toISOString().slice(0, 10)}${draftNo > 1 ? `:d${draftNo}` : ''}`,
+        prompt,
+        isValidJson: (p) => {
+          const problems = momentScriptProblems(p, SC);
+          if (problems.length) lastProblems = problems;
+          return problems.length === 0;
+        },
+        maxAttempts: 2,
+        suffix: '\nIMPORTANT: reply with the raw JSON object ONLY, no other text.',
+        injected,
+      });
+    } catch (e) {
+      console.log(`      [YT Script] story script failed (${String(e?.message || e).slice(0, 80)})`);
+      break;
     }
-    console.log(`      [YT Script] no usable story script${lastProblems.length ? ` (last reply: ${lastProblems.slice(0, 4).join('; ')})` : ''}`);
-  } catch (e) {
-    console.log(`      [YT Script] story script failed (${String(e?.message || e).slice(0, 80)})`);
+    if (!res?.ok) {
+      console.log(`      [YT Script] no usable story script${lastProblems.length ? ` (last reply: ${lastProblems.slice(0, 4).join('; ')})` : ''}`);
+      break;
+    }
+    const draft = normalizeMomentScript(res.parsed, res.provider);
+    console.log(`      [YT Script] ${res.provider} story draft ${draftNo}${res.walk > 1 ? ` (attempt ${res.walk})` : ''}: ${draft.figure || draft.subject} — ${draft.moment}`);
+    let rv;
+    try {
+      rv = await ask(buildMomentReviewPrompt(res.parsed, SC), { models: MOMENT_REVIEW_MODELS, accept: (r) => momentReviewProblems(r, SC).length === 0, temperature: 0.2 });
+    } catch (e) {
+      rv = { ok: false, errors: [String(e?.message || e).slice(0, 80)] };
+    }
+    if (!rv?.ok) {
+      // never lose a day: an unreviewed draft is used, and the log says so
+      console.log(`      [YT Script] fact check unavailable (${(rv?.errors || []).join('; ').slice(0, 200)}) — using the UNREVIEWED draft`);
+      console.log(`      [YT Script] facts to check: ${draft.facts.join(' | ')}`);
+      return { ...draft, review: { verdict: 'unavailable', issues: [] } };
+    }
+    const { verdict, issues = [] } = rv.parsed;
+    if (issues.length) console.log(`      [YT Script] fact check (${verdict}, ${rv.model}): ${issues.join(' | ')}`);
+    if (verdict === 'reject') { console.log(`      [YT Script] draft ${draftNo} rejected by the fact check`); continue; }
+    const s = verdict === 'fixed' ? normalizeMomentScript(rv.parsed.script, res.provider) : draft;
+    console.log(`      [YT Script] story script OK (draft ${res.provider}, fact check ${rv.model}: ${verdict}): ${s.figure || s.subject} — ${s.moment}`);
+    console.log(`      [YT Script] facts to check: ${s.facts.join(' | ')}`);
+    return { ...s, review: { verdict, issues } };
   }
   return { ...fallback, source: 'fallback' };
 }
@@ -1160,7 +1187,7 @@ async function perLineShots({ page, brand, script, sections, voices, durs, build
   }));
   const narration = lines.map((l) => l.text).join(' ');
   const budget = { vision: 0, max: MAX_VISION_CALLS, requests: 0, text: 0 };
-  const askVision = makeAskVision({ geminiJson, models: VISION_MODELS, budget });
+  const askVision = makeAskVision({ geminiJson, models: LINE_VISION_MODELS, budget });
   const askText = (prompt) => askQueryModel(prompt, (o) => Array.isArray(o?.queries) && o.queries.some((q) => typeof q === 'string' && q.trim()));
   const download = async (hit) => ensureClipFile(hit, hit._query || 'per-line', pickFile(hit).url);
   const deps = await makeLineDeps({ budget, askVision, askText, download, fontsCss: EMBEDDED_FONTS_CSS });
@@ -1200,7 +1227,7 @@ async function perLineShots({ page, brand, script, sections, voices, durs, build
         for (const [k, old] of shots[i].entries()) {
           const r = await findLineClip(lines[i], { isHook: i === 0 && k === 0, seconds: old.seconds + 0.4, script: narration, taken, budget, deps, log: (m) => console.log(`  [broll] line ${i + 1}: ${m}`) })
             .catch((e) => ({ status: 'none', why: String(e?.message || e) }));
-          if (r.status === 'match' || (r.status === 'spare' && old.status !== 'match')) {
+          if (r.status === 'match' || (r.status === 'spare' && old.status !== 'match' && (old.score ?? 0) < r.score)) {
             parts.push({ file: r.file, start: r.start, seconds: old.seconds, duration: r.duration, focusX: r.focusX, id: r.id, status: r.status, score: r.score, shows: r.shows, query: r.query });
             changed = true;
           } else parts.push(old);
@@ -1217,8 +1244,8 @@ async function perLineShots({ page, brand, script, sections, voices, durs, build
   for (const p of shots.flat()) stats[p.status] = (stats[p.status] || 0) + 1;
   const ids = shots.flat().map((p) => p.id).filter((id) => id !== undefined && id !== null && id !== 'local-pool');
   try { markClipsUsed(ids); } catch (e) { console.log(`  [broll] used clips not saved: ${String(e?.message || e).slice(0, 60)}`); }
-  console.log(`  [broll] per-line summary: ${stats.match} matched, ${stats.spare} best-at-6+, ${stats.fallback} scenery fallback, ${stats.kept} kept previous shot; ` +
-    `vision calls ${budget.vision} (${budget.requests} requests), new searches asked ${budget.text}`);
+  console.log(`  [broll] per-line summary: ${stats.match} matched, ${stats.spare} best-at-6+, ${stats.fallback} scenery fallback, ${stats.kept} kept previous shot, ${stats.borrowed || 0} opening borrowed; ` +
+    `vision calls ${budget.vision} (${budget.requests} requests), new searches asked ${budget.text}${budget.down ? ` — ${budget.down}` : ''}`);
   let at = 0;
   const report = lines.map((l, i) => {
     const row = { line: i + 1, text: l.text, visual: l.visual, start: Math.round(at * 10) / 10, seconds: durs[i], clips: shots[i].map((p) => ({ id: p.id, status: p.status, score: p.score, shows: p.shows, query: p.query })) };

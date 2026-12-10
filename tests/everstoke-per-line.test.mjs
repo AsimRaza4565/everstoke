@@ -12,10 +12,10 @@ import path from 'node:path';
 process.env.PIXABAY_API_KEY ||= 'test-key';
 const { resolveBrand } = await import('../lib/brand-resolve.mjs');
 const { shortsFootageMode, perLineDuration, buildShortSegmentFilter, generateYouTubeScript, buildScriptMeta } = await import('../youtube-engine.mjs');
-const { momentScriptProblems, validMomentScript, normalizeMomentScript, momentLines, buildMomentStoryPrompt } = await import('../lib/moment-script.mjs');
+const { momentScriptProblems, validMomentScript, normalizeMomentScript, momentLines, buildMomentStoryPrompt, buildMomentReviewPrompt, momentReviewProblems } = await import('../lib/moment-script.mjs');
 const {
   collectLineFootage, findLineClip, cachedSearch, sharedKeyBusy, splitPoint, parsePicks, parseProblems, momentStarts, momentOptions,
-  isUsableHit, pickFile, cropFilter, MIN_HOOK_SCORE, MAX_VISION_CALLS,
+  isUsableHit, pickFile, cropFilter, MIN_HOOK_SCORE, MAX_VISION_CALLS, makeAskVision, LINE_VISION_MODELS, RULES, reviewPrompt,
 } = await import('../lib/line-footage.mjs');
 const { buildIgSegmentFilter, planIgShots } = await import('../lib/ig-short.mjs');
 
@@ -124,7 +124,7 @@ test('Everstoke prompt: one real moment with facts and a picture per line; not D
 
 test('generateYouTubeScript: everstoke uses the moment prompt; an unusable reply falls back (fake AI, no network)', async () => {
   const kit = resolveBrand('everstoke');
-  const run = async (reply) => {
+  const run = async (reply, review = async (p, o) => ({ ok: true, model: 'fake-gemini', parsed: { verdict: 'ok', issues: [], script: reply } })) => {
     const prompts = [];
     const fetchStub = async (url, init) => {
       prompts.push(String(init?.body || ''));
@@ -132,6 +132,7 @@ test('generateYouTubeScript: everstoke uses the moment prompt; an unusable reply
       return { ok: true, status: 200, statusText: '', json: async () => body, text: async () => JSON.stringify(body) };
     };
     const script = await generateYouTubeScript({ id: 'yt-everstoke', ytSlug: 'everstoke', name: 'EVERSTOKE', niche: kit.niche, ytBrand: kit }, 'Sub-niche focus: stoic discipline', {
+      geminiJson: review,
       injected: {
         realRouting: { resolveCapability: async () => [{ providerId: 'groq', priority: 1, source: 'channel' }] },
         keys: (slug, env) => { env.GROQ_API_KEY = 'gsk_x'; return ['groq']; },
@@ -149,6 +150,38 @@ test('generateYouTubeScript: everstoke uses the moment prompt; an unusable reply
   assert.doesNotMatch(ok.prompt, /Tell ONE story, not a list/, 'Diffday prompt not used');
   const listy = await run({ ...MOMENT, beats: MOMENT.beats.map((b, i) => ({ ...b, line: `Step ${i + 1}: ${b.line}` })) });
   assert.equal(listy.script.source, 'fallback', 'a numbered list is never published as a story');
+  globalThis.__momentRun = run;
+});
+
+test('fact check: a fixed script replaces the draft; a rejected story is redrafted, then falls back; no checker -> unreviewed draft, logged', async () => {
+  const run = globalThis.__momentRun;
+  const fixedHook = { ...MOMENT.hook, line: 'He ruled an empire and wrote to himself.' };
+  const fixed = await run(MOMENT, async (p, o) => {
+    assert.match(p, /strict fact-checking editor/);
+    assert.ok(o.models.length >= 3, 'several Gemini models, so a busy one (503) hands over');
+    const parsed = { verdict: 'fixed', issues: ['wrong year'], script: { ...MOMENT, hook: fixedHook } };
+    assert.ok(o.accept(parsed));
+    return { ok: true, model: 'fake-gemini', parsed };
+  });
+  assert.equal(fixed.script.hook, fixedHook.line);
+  assert.deepEqual(fixed.script.review, { verdict: 'fixed', issues: ['wrong year'] });
+  let reviews = 0;
+  const rejected = await run(MOMENT, async () => { reviews++; return { ok: true, model: 'fake-gemini', parsed: { verdict: 'reject', issues: ['invented story'] } }; });
+  assert.equal(reviews, 2, 'two drafts at most');
+  assert.equal(rejected.script.source, 'fallback');
+  const down = await run(MOMENT, async () => ({ ok: false, errors: ['gemini-3.8-flash: HTTP 503'] }));
+  assert.equal(down.script.storyKind, 'moment', 'never lose a day: the draft is used');
+  assert.equal(down.script.review.verdict, 'unavailable');
+});
+
+test('fact check contract: a fixed script must still pass the story checks', () => {
+  assert.deepEqual(momentReviewProblems({ verdict: 'reject' }), []);
+  assert.deepEqual(momentReviewProblems({ verdict: 'ok', script: MOMENT }), []);
+  assert.ok(momentReviewProblems({ verdict: 'fixed', script: { ...MOMENT, beats: MOMENT.beats.slice(0, 3) } }).length > 0);
+  assert.ok(momentReviewProblems({ verdict: 'maybe' }).length > 0);
+  const p = buildMomentReviewPrompt(MOMENT);
+  assert.match(p, /every morning/);
+  assert.match(p, /"verdict":"ok\|fixed\|reject"/);
 });
 
 // ---------------------------------------------------------------- footage picking
@@ -204,8 +237,14 @@ test('fallback: no clip at 6 or above after the retries -> scenery-pool clip for
     lines: LINES, script: 'x', deps: fakeDeps(() => 4, budget, calls), budget, log: (m) => logs.push(m),
     fallback: async (i) => { asked.push(i); return { file: `scenery-${i}.mp4`, start: 2, id: 900 + i, query: 'dark misty mountains', duration: 30 }; },
   });
-  assert.deepEqual(asked, [0, 1, 2]);
-  assert.ok(r.shots.flat().every((c) => c.status === 'fallback' && c.file.startsWith('scenery-')));
+  // no real match anywhere: each line takes scenery (a scenery shot never runs on);
+  // the opening has nothing to borrow -> scenery last
+  assert.deepEqual(asked, [1, 2, 0]);
+  const [hook, two, three] = r.shots.map((s) => s[0]);
+  assert.equal(two.status, 'fallback');
+  assert.equal(three.status, 'fallback');
+  assert.equal(hook.status, 'fallback');
+  assert.ok(hook.file.startsWith('scenery-'));
   assert.ok(calls.suggest >= 2, 'new searches were asked for before giving up');
   assert.ok(logs.some((m) => /scenery-pool fallback/.test(m)));
 });
@@ -219,7 +258,9 @@ test('fallback: no scenery clip either -> the previous shot continues; a lost op
   assert.equal(three.status, 'kept');
   assert.equal(three.file, two.file);
   assert.equal(three.start, two.start + two.seconds, 'continues where the previous shot stopped');
-  assert.equal(hook.file, two.file, 'the opening borrows the first real shot');
+  assert.equal(hook.file, two.file, 'the opening borrows the best later shot');
+  assert.equal(hook.status, 'borrowed');
+  assert.equal(hook.start, two.start, 'exactly the moment the vision check approved');
   await assert.rejects(
     collectLineFootage({ lines: LINES, script: 'x', deps: fakeDeps(() => 0, { vision: 0, max: 99 }), fallback: async () => null, budget: { vision: 0, max: 99 }, log: quiet }),
     /no footage for any line/,
@@ -240,7 +281,8 @@ test('vision calls are capped per video; once used up, lines go straight to the 
   const r = await collectLineFootage({ lines: LINES, script: 'x', deps: fakeDeps(() => 9, budget), fallback: async (i) => { fb++; return { file: `s${i}`, id: i, start: 0 }; }, budget, log: quiet });
   assert.ok(budget.vision <= 4);
   assert.equal(r.stats.match, 2);
-  assert.equal(fb, 1);
+  assert.equal(r.stats.kept, 1, 'the last good shot runs on before any scenery');
+  assert.equal(fb, 0);
 });
 
 test('a long line takes two different clips', async () => {
@@ -257,6 +299,7 @@ test('findLineClip: clips used by earlier Shorts or unfit tags are never offered
   const taken = new Set(['1']);
   assert.equal(isUsableHit(hit(1), 3, taken), false);
   assert.equal(isUsableHit(hit(2, { tags: 'cartoon, man' }), 3), false);
+  assert.equal(isUsableHit(hit(8, { tags: 'statue, sculpture, nude sculpture, garden' }), 3), false, 'no nude statues');
   assert.equal(isUsableHit(hit(3, { duration: 3 }), 3), false);
   assert.equal(isUsableHit(hit(4), 3), true);
   assert.equal(isUsableHit(hit(5, { videos: { small: { url: 'u', width: 1280, height: 720 } } }), 3), false, 'too small for a vertical crop');
@@ -338,4 +381,90 @@ test('cropFilter: the chosen vertical window, clamped inside the frame', () => {
   assert.equal(cropFilter(0.2), "crop='min(iw,ih*9/16)':'min(ih,iw*16/9)':'max(0,min(iw-ow,iw*0.2-ow/2))':'(ih-oh)/2'");
   assert.match(cropFilter(undefined), /iw\*0\.5-ow/);
   assert.match(cropFilter(7), /iw\*1-ow/);
+});
+
+// ---------------------------------------------------------------- Gemini quota (12-10)
+// The free tier allows 20 requests a day per flash model; two dry runs used
+// them all up and every later look came back 429 on all four models.
+const quietLog = () => {};
+test('vision models: flash-lite first (own daily allowance), the flash models as backup', () => {
+  assert.equal(LINE_VISION_MODELS[0], 'gemini-flash-lite-latest');
+  assert.ok(LINE_VISION_MODELS.includes('gemini-3.8-flash'));
+});
+
+test('makeAskVision: a model out of quota is dropped after two 429s and never asked again', async () => {
+  const asked = [];
+  const geminiJson = async (prompt, { models, onRequest }) => {
+    asked.push([...models]);
+    for (const m of models) {
+      onRequest(m);
+      if (m === 'b') return { ok: true, parsed: { pick: 1 }, model: 'b', errors: models.filter((x) => x !== 'b').map((x) => `${x}: HTTP 429`) };
+    }
+    return { ok: false, errors: models.map((m) => `${m}: HTTP 429`) };
+  };
+  const budget = { vision: 0, max: 48, requests: 0 };
+  const ask = makeAskVision({ geminiJson, models: ['a', 'b'], budget, waitMs: 0, spacingMs: 0, log: quietLog });
+  for (let i = 0; i < 4; i++) assert.deepEqual(await ask('p', []), { pick: 1 });
+  assert.deepEqual(asked.slice(0, 2), [['a', 'b'], ['a', 'b']]);
+  assert.deepEqual(asked.slice(2), [['b'], ['b']], '"a" is skipped once it hit its daily cap twice');
+  assert.equal(budget.requests, 6);
+});
+
+test('makeAskVision: every model out of quota -> budget.down, no more requests, no waits', async () => {
+  let calls = 0;
+  const geminiJson = async (prompt, { models, onRequest }) => { calls++; models.forEach(onRequest); return { ok: false, errors: models.map((m) => `${m}: HTTP 429`) }; };
+  const budget = { vision: 0, max: 48, requests: 0 };
+  const logs = [];
+  const ask = makeAskVision({ geminiJson, models: ['a', 'b'], budget, waitMs: 60000, spacingMs: 0, log: (m) => logs.push(m) });
+  const t0 = Date.now();
+  assert.equal(await ask('p', []), null);
+  assert.equal(await ask('p', []), null);
+  assert.ok(Date.now() - t0 < 5000, 'no 60 s wait on a quota error');
+  assert.equal(calls, 2);
+  assert.match(budget.down, /out of quota/);
+  assert.equal(logs.filter((m) => /vision check unavailable/.test(m)).length, 1, 'logged once');
+});
+
+test('vision down: the picker skips its searches and the line goes straight to the fallback', async () => {
+  const budget = { vision: 0, max: 48, down: 'every vision model is out of quota (HTTP 429)' };
+  const calls = { search: 0, suggest: 0 };
+  const r = await collectLineFootage({
+    lines: LINES, script: 'x', deps: fakeDeps(() => 9, budget, calls), budget, log: quiet,
+    fallback: async (i) => ({ file: `s${i}`, id: 500 + i, start: 0 }),
+  });
+  assert.equal(calls.search, 0, 'no Pixabay searches spent on clips nobody can check');
+  assert.equal(r.stats.fallback, 3);
+  assert.equal(r.stats.kept, 0);
+});
+
+test('fallback order (12-10): the opening borrows the BEST later match, never mood scenery while one exists', async () => {
+  const budget = { vision: 0, max: MAX_VISION_CALLS };
+  let fb = 0;
+  const scores = new Map([[LINES[0], 2], [LINES[1], 7], [LINES[2], 9]]);
+  const r = await collectLineFootage({ lines: LINES, script: 'x', deps: fakeDeps((l) => scores.get(l), budget), fallback: async () => { fb++; return { file: 'mood.mp4', id: 1, start: 0 }; }, budget, log: quiet });
+  const [hook, , three] = r.shots.map((s) => s[0]);
+  assert.equal(fb, 0);
+  assert.equal(hook.status, 'borrowed');
+  assert.equal(hook.file, three.file, 'the 9/10 clip, not the 7/10 one');
+  assert.equal(r.stats.borrowed, 1);
+});
+
+test('fallback order (12-10): a missed line continues a real match once, then scenery (scenery never runs on)', async () => {
+  const budget = { vision: 0, max: MAX_VISION_CALLS };
+  const lines = [...LINES, { text: 'Rome burned.', visual: 'fire', queries: ['fire'], seconds: 3 }];
+  const asked = [];
+  const r = await collectLineFootage({
+    lines, script: 'x', deps: fakeDeps((l) => (l === lines[0] ? 9 : 2), budget), budget, log: quiet,
+    fallback: async (i) => { asked.push(i); return { file: `s${i}`, id: 700 + i, start: 0, duration: 30 }; },
+  });
+  const st = r.shots.map((s) => s[0].status);
+  assert.deepEqual(st, ['match', 'kept', 'fallback', 'fallback']);
+  assert.deepEqual(asked, [2, 3]);
+  assert.equal(r.shots[1][0].score, null, 'a continued shot carries no score of its own');
+});
+
+test('picker rules: stories before 1900 reject modern people and streets on every line', () => {
+  assert.match(RULES, /before 1900/);
+  assert.match(RULES, /sailors/);
+  assert.match(reviewPrompt(LINES), /before 1900/);
 });

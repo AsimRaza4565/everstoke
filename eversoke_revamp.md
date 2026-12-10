@@ -1,6 +1,6 @@
 # Everstoke revamp: story Shorts + per-line footage
 
-Status as of 2026-12-09 ~14:00 UTC. All times are UTC (PKT = UTC+5).
+Status as of 2026-12-10 ~05:40 UTC (first written 2026-12-09 ~14:00 UTC). All times are UTC (PKT = UTC+5).
 
 ## Why
 
@@ -17,11 +17,71 @@ switching to one clear story with footage that matches every spoken line. This r
 | Per-line footage picker (search + Gemini vision check) | done, tested |
 | Kit option routing (`brollMode: 'per-line'` on everstoke only) | done, tested |
 | Fallback chain (never lose a day) | done, tested |
-| `npm test` | **521/521 passing** (23 new tests in `tests/everstoke-per-line.test.mjs`) |
+| `npm test` | **525/525 passing** (27 tests in `tests/everstoke-per-line.test.mjs`) |
+| Gemini quota handling (12-10) | done, tested: flash-lite first, models out of quota dropped, picker stops when vision is down |
 | Dry run 1 (13:20–13:34 UTC) | rendered, NOT uploaded; 4/10 lines matched, see below |
 | Fixes after dry run 1 | done (thumbnail, review log, call spacing, simpler visuals in the prompt) |
-| Dry run 2 (13:52 UTC) | **stopped part-way**: every vision call got HTTP 429 (free-tier Gemini limit), so every line fell back to scenery. Re-run needed. |
+| Ready for the first dry run | **yes** (see "12-10 update") |
+| Dry run 2 (2026-12-09 13:52 UTC) | **stopped part-way**: every vision call got HTTP 429 (free-tier Gemini limit), so every line fell back to scenery. Re-run needed. |
 | Live in CI | **NOT yet**: the next real Everstoke run after this branch is merged uses the new path |
+
+## 12-10 update: Gemini quota
+
+Cause of the dry-run-2 failures, confirmed from the API's error: the free tier allows **20 requests per day per
+flash model** (`GenerateRequestsPerDayPerProjectPerModel-FreeTier`, resets ~08:00 UTC = midnight Pacific). Five
+flash models ≈ 100/day on Everstoke's key; dry run 1 alone sent 52 (each failover between models counts), plus
+the 01:07 CI run. At 05:16 UTC on 12-10 every flash model still answered 429; `gemini-flash-lite-latest` answered.
+
+Changes (`lib/line-footage.mjs`, `lib/gemini-text.mjs`, `youtube-engine.mjs`):
+- `LINE_VISION_MODELS`: `gemini-flash-lite-latest` first (own, larger daily allowance), then the flash models.
+  Checked on dry-run-1 clips: right clips scored 8/8/8 and wrong ones 2/0/2, the same verdicts the flash models
+  gave; on line 1's real contact sheet it shortlisted the two marble statues (the right answer). 7 requests.
+- `makeAskVision`: a model that answers 429 twice is not asked again in the run (`geminiJson` now also
+  returns the errors of models that failed before the one that answered); when every model is out,
+  `budget.down` is set, logged once, and the remaining lines go straight to the fallback with no 20 s waits and
+  no Pixabay searches. The summary log line names it.
+- Nude/naked/bikini/lingerie tags are filtered before the AI sees a clip; the scoring rules name nudity.
+- 4 new tests (27 in the file).
+
+Still unknown: flash-lite's exact daily allowance (only visible when exceeded). Watch the per-line summary's
+"(N requests)" in the dry run.
+
+When to dry-run: outside Tiny Whys' windows (08:40–11:00, 14:40–17:20 UTC). Best right after the flash quota
+reset, 08:00–08:25 UTC (the script brain's Gemini call works again; a run takes ~12 min), or 11:20–14:00 UTC.
+Before 08:00 UTC the script falls to Groq (weaker facts, see run 1) but the footage checks work on flash-lite.
+
+## 12-10 update 2: dry runs 3-6, three fixes (owner go)
+
+Testing key: `BACKUP_KEY` in `.env` (owner 12-10, its own Google project, for tests
+and new channel setup; never borrow another channel's key). The dry-run script uses it
+when run with `USE_BACKUP_KEY=1`; production still uses `GEMINI_API_KEY`.
+
+Fixes, all in the everstoke-only path:
+1. **Fallback order** (`lib/line-footage.mjs`): an opening with no match borrows the
+   best-scoring later shot (exactly its vision-checked moment); a missed line keeps a
+   real match running once; only then mood scenery; a scenery shot never runs on.
+2. **Period rule** in the picker and the review: stories before 1900 score modern
+   people, uniforms, cars, streets and buildings 0-4 on every line (the viewer line may
+   show present-day life). Close-ups of hands/objects that show the line count.
+3. **Fact check** (`buildMomentReviewPrompt`, `generateMomentScript`): Gemini reviews
+   every draft (ok / fixed / reject; reject -> one redraft -> fallback script), keeps
+   the draft's simple stock visuals, tries 4 Gemini models in turn (a 503 hands over).
+   If every model is unavailable the UNREVIEWED draft is used and logged (never lose a
+   day) — owner may prefer Ankahi's rule (skip the day instead).
+
+| Run | Story | Matched | Kept | Borrowed | Scenery | Vision calls |
+|---|---|---|---|---|---|---|
+| 3b (old code) | Marcus at dawn | 7 | 0 | – | 3 | 37 |
+| 4 (old code) | Musashi cave | 7 + 1 spare | 0 | – | 2 | 42 |
+| 5 (fixes 1-3) | Napoleon, Ulm 1805 | 3 | 4 | 1 | 2 | 44 |
+| 6 (tuned) | Franklin's 5 a.m. question | 9 | 1 | 0 | 0 | 35 |
+
+Run 5 showed the fact check rewriting visuals into staged scenes ("Napoleon standing
+over a map table") — fixed in run 6 by keeping the draft's visuals. Run 6 contact
+sheet: `tmp/dry-run-everstoke-2026-12-10-run6/contact-sheet.jpg` (local only).
+Run 6 weak spots: line 5 (a nearly empty frame, pen tip at the edge), line 6
+(handwriting in Spanish is readable). Local music download from incompetech can
+trickle for minutes (dry-run script now prefers cached approved tracks).
 
 ## What changed
 
@@ -115,7 +175,7 @@ Dry-run output (gitignored, only on the first machine): `tmp/dry-run-everstoke-2
 
 ## Open items / next steps
 
-1. **Gemini vision quota (blocking).** The free tier ran out after ~1 video's worth of calls (52 requests) +
+1. **Gemini vision quota (mitigated 12-10, see above; was blocking).** The free tier ran out after ~1 video's worth of calls (52 requests) +
    script calls. In CI that would turn most lines into scenery fallbacks. Options (owner decision): paid tier
    on Everstoke's key, a separate key for footage checks (e.g. `GEMINI_API_KEY_EVERSTOKE`, wired through
    `lib/channel-keys.mjs`), fewer calls (1 moment per round, 2 rounds), or a cheaper model first. Never use the
