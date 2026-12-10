@@ -34,6 +34,7 @@ import { parseSilenceDetect, expectedBoundaries, pickSectionCuts, speechWordTimi
 // 12-09 Everstoke story Shorts (kit script.storyKind 'moment') + per-line footage (kit brollMode 'per-line')
 import { buildMomentStoryPrompt, momentScriptProblems, normalizeMomentScript, momentLines, buildMomentReviewPrompt, momentReviewProblems } from './lib/moment-script.mjs';
 import { collectLineFootage, findLineClip, makeLineDeps, makeAskVision, sharedKeyBusy, splitPoint, cropFilter, pickFile, reviewPrompt, parseProblems, frameAt, MAX_VISION_CALLS, LINE_VISION_MODELS } from './lib/line-footage.mjs';
+import { alignWords, cutsFromWords, tempoFor } from './lib/word-align.mjs';
 
 loadEnv();
 const FF = resolveBinary('ffmpeg');
@@ -171,7 +172,35 @@ function narrate(scriptText, tag, voice = '', opts = {}) {
 // narrate(), a failure THROWS: a silent or wrong-voice Short must never be
 // uploaded on this channel.
 // opts (12-09, injectable for tests): synth / transcribe replace the network calls.
-export async function narrateGeminiStory(sections, tag, brand, { synth = synthesizeSpeech, transcribe = transcribeAudio } = {}) {
+// 12-10 (kit captionAlign 'whisper', diffday): when each word of a take is
+// said, from youtube-flow/align_words.py (local faster-whisper model, no API
+// quota). null when Python, the package or the model is missing: the caller
+// then keeps the estimated times. YT_ALIGN_PYTHON picks another interpreter
+// (a local virtual env).
+export function whisperWords(file) {
+  const py = process.env.YT_ALIGN_PYTHON || resolvePython();
+  if (!py) return null;
+  const wav = file.replace(/\.wav$/i, '') + '-16k.wav';
+  const out = file.replace(/\.wav$/i, '') + '-words.json';
+  try {
+    runFfmpeg(['-y', '-i', file, '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', wav]);
+    const r = spawnSync(py, ['youtube-flow/align_words.py', wav, out], { encoding: 'utf8', timeout: 300000 });
+    if (r.status !== 0) {
+      console.log(`      [captions] word timing unavailable (${String(r.stderr || r.error || '').trim().split('\n').pop().slice(0, 120)}) — estimated times`);
+      return null;
+    }
+    const words = JSON.parse(fs.readFileSync(out, 'utf8'));
+    return Array.isArray(words) && words.length ? words : null;
+  } catch (e) {
+    console.log(`      [captions] word timing unavailable (${String(e?.message || e).slice(0, 120)}) — estimated times`);
+    return null;
+  } finally {
+    fs.rmSync(wav, { force: true });
+    fs.rmSync(out, { force: true });
+  }
+}
+
+export async function narrateGeminiStory(sections, tag, brand, { synth = synthesizeSpeech, transcribe = transcribeAudio, align = whisperWords } = {}) {
   fs.mkdirSync(POOL_DIR, { recursive: true });
   const full = path.resolve(`${POOL_DIR}/yt-tts-${tag}-full.wav`);
   const story = sections.map((s) => s.text).join('\n\n');
@@ -192,19 +221,61 @@ export async function narrateGeminiStory(sections, tag, brand, { synth = synthes
     console.log(`      [voice] take ${take} says something else for: ${check.missing.slice(0, 6).join(', ')} (heard: "${heard.text.slice(0, 160)}")`);
     if (take === attempts) { fs.rmSync(full, { force: true }); throw new Error(`voice take does not match the script (${check.missing.slice(0, 4).join(', ')})`); }
   }
+  // 12-10 REAL WORD TIMES + PACE (kit captionAlign 'whisper' / ttsWordsPerSec,
+  // diffday). Owner: "the video is too fast" and captions ran ahead of the
+  // voice. The take is heard word by word (whisperWords); a take still faster
+  // than the kit's words per second is slowed with atempo (pitch kept, at most
+  // 15%), and the word times are scaled with it. Kits without these fields
+  // skip this block: same take, same cuts, same captions as before.
+  const sectionWords = sections.map((s) => String(s.cap || s.text).split(/\s+/).filter(Boolean));
+  let wordTimes = null;
+  if (brand.captionAlign === 'whisper') {
+    const heard = align(full);
+    const all = sectionWords.flat();
+    wordTimes = heard ? alignWords(all, heard, { start: 0, end: duration }) : null;
+    if (heard && !wordTimes) console.log('      [captions] word timing did not match the script — estimated times');
+    if (wordTimes) {
+      const spoken = wordTimes[wordTimes.length - 1].e - wordTimes[0].s;
+      const tempo = tempoFor(all.length, spoken, Number(brand.ttsWordsPerSec) || 0);
+      console.log(`      [voice] ${(all.length / spoken * 60).toFixed(0)} words/min${tempo < 1 ? ` — slowed to ${(tempo * 100).toFixed(0)}% (target ${(Number(brand.ttsWordsPerSec) * 60).toFixed(0)})` : ''}`);
+      if (tempo < 1) {
+        const slow = full.replace(/\.wav$/i, '') + '-slow.wav';
+        runFfmpeg(['-y', '-i', full, '-af', `atempo=${tempo}`, '-c:a', 'pcm_s16le', slow]);
+        fs.renameSync(slow, full);
+        duration = duration / tempo;
+        wordTimes = wordTimes.map((t) => ({ s: Math.round(t.s / tempo * 1000) / 1000, e: Math.round(t.e / tempo * 1000) / 1000 }));
+      }
+      // the voice stops right after the last word: the take was cut short
+      const tail = duration - wordTimes[wordTimes.length - 1].e;
+      if (tail < 0.15) console.log(`      [voice] the take ends ${tail.toFixed(2)}s after the last word (clipped ending) — soft fade + end hold`);
+    }
+  }
   const sd = spawnSync(FF, ['-hide_banner', '-nostats', '-i', full, '-af', 'silencedetect=noise=-35dB:d=0.2', '-f', 'null', '-'], { encoding: 'utf8' });
   const silences = parseSilenceDetect(sd.stderr);
-  const cuts = pickSectionCuts(expectedBoundaries(sections.map((s) => s.text), duration), silences, duration);
+  const cuts = (wordTimes && cutsFromWords(sectionWords.map((w) => w.length), wordTimes))
+    || pickSectionCuts(expectedBoundaries(sections.map((s) => s.text), duration), silences, duration);
   const edges = [0, ...cuts, duration];
-  console.log(`      [voice] one take ${duration.toFixed(1)}s, ${silences.length} pauses, cuts at ${cuts.map((c) => c.toFixed(1)).join(' / ')}s`);
+  console.log(`      [voice] one take ${duration.toFixed(1)}s, ${silences.length} pauses, cuts at ${cuts.map((c) => c.toFixed(1)).join(' / ')}s${wordTimes ? ' (word times)' : ''}`);
+  let wordAt = 0;
   const parts = sections.map((s, i) => {
     const file = path.resolve(`${POOL_DIR}/yt-tts-${tag}-s${i}.wav`);
-    runFfmpeg(['-y', '-i', full, '-ss', String(edges[i]), '-to', String(edges[i + 1]), '-c:a', 'pcm_s16le', file]);
     const len = edges[i + 1] - edges[i];
+    // 12-10 (kit endHold, diffday): the take's last sound fades over 60 ms, so
+    // a voice cut off mid-word ends softly instead of with a click
+    const tailFade = brand.endHold > 0 && i === sections.length - 1 && len > 0.2
+      ? ['-af', `afade=t=out:st=${(len - 0.06).toFixed(3)}:d=0.06`] : [];
+    runFfmpeg(['-y', '-i', full, '-ss', String(edges[i]), '-to', String(edges[i + 1]), ...tailFade, '-c:a', 'pcm_s16le', file]);
     const local = silences
       .filter((x) => x.end > edges[i] && x.start < edges[i + 1])
       .map((x) => ({ start: x.start - edges[i], end: x.end - edges[i] }));
-    let words = speechWordTimings(s.cap || s.text, len, local, { splitWithoutPause: brand.cleanText === true });
+    const mine = wordTimes ? wordTimes.slice(wordAt, wordAt + sectionWords[i].length) : null;
+    wordAt += sectionWords[i].length;
+    let words = mine
+      ? sectionWords[i].map((w, k) => {
+        const st = Math.max(0, mine[k].s - edges[i]);
+        return { w, s: Math.round(st * 1000) / 1000, d: Math.round(Math.max(0.05, Math.min(len, mine[k].e - edges[i]) - st) * 1000) / 1000 };
+      })
+      : speechWordTimings(s.cap || s.text, len, local, { splitWithoutPause: brand.cleanText === true });
     // Urdu captions show years as digits ("سَن 958") while the voice says the words
     if (s.yearDigits !== undefined) {
       words = digitizeUrduYears(words, s.yearDigits, (spoken, roman) =>
@@ -1487,8 +1558,12 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
     const lastW = narration ? narration.words[narration.words.length - 1] : null;
     // one-take voice: the section is exactly its slice of the take (its pauses
     // are already in it), so the story flows without added gaps
+    // 12-10 (kit sectionGap / endHold, diffday): a short breath after each
+    // beat and the music playing on after the last word (owner: the end
+    // "sounds like the video is cut off"). Kits without them: 0, as before.
+    const after = Number(i === sections.length - 1 ? brand.endHold : brand.sectionGap) || 0;
     const dur = preDur ? preDur[i] : narration?.duration
-      ? Math.min(20, Math.ceil(narration.duration * 10) / 10)
+      ? Math.min(20, Math.ceil((narration.duration + after) * 10) / 10)
       : lastW
         ? Math.max(3.5, Math.min(20, Math.round((lastW.s + lastW.d + 0.8) * 10) / 10))
         : 4.5;

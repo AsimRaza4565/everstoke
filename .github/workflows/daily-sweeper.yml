@@ -65,6 +65,10 @@ jobs:
         run: |
           # Keep TTS identical to setup-render (no kokoro model downloads) so sweeper heals use the same Edge-TTS voice as daily autopilot
           python3 -m pip install --quiet --user edge-tts || pip install --quiet edge-tts || true
+          # 12-10: word timing for Diffday captions (kit captionAlign); a heal
+          # without it keeps estimated caption times
+          python3 -m pip install --quiet --user faster-whisper || pip install --quiet faster-whisper || true
+          echo "YT_ALIGN_PYTHON=$(command -v python3)" >> "$GITHUB_ENV"
 
       - name: 🛠️ Sweep & heal
         env:

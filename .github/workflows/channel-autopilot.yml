@@ -131,6 +131,23 @@ jobs:
       - name: 🎨 Setup Render Environment
         uses: ./.github/actions/setup-render
 
+      # 12-10: real caption timing for kits with captionAlign 'whisper' (Diffday
+      # only; youtube-flow/align_words.py, a local CPU model, no API quota).
+      # Other channels skip both steps. If the install fails, the renderer
+      # keeps its estimated caption times.
+      - name: 🎯 Cache word-timing model
+        if: ${{ matrix.slug.slug == 'diffday' }}
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: whisper-base-en-v1
+
+      - name: 🎯 Install word timing (faster-whisper)
+        if: ${{ matrix.slug.slug == 'diffday' }}
+        run: |
+          python3 -m pip install --quiet faster-whisper || true
+          echo "YT_ALIGN_PYTHON=$(command -v python3)" >> "$GITHUB_ENV"
+
       - name: 🔑 Resolve this channel's token
         env:
           DYN_TOKEN: ${{ secrets[format('YT_TOKEN_{0}', matrix.slug.envSlug)] }}
