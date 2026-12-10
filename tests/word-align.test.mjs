@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { alignWords, mergeHeard, cutsFromWords, tempoFor, sameWord } from '../lib/word-align.mjs';
 import { compareTranscript } from '../lib/voice-check.mjs';
 import { resolveBinary } from '../lib/ffmpeg.mjs';
@@ -91,6 +91,9 @@ test('kit: pace, word timing, beat pause and end hold are Diffday-only', () => {
 
 // a real 4 s WAV (ffmpeg tone) stands in for the voice
 const FF = resolveBinary('ffmpeg');
+// the Test Suite workflow has no ffmpeg (the autopilot installs it): these
+// three make real audio, so they skip there
+const NO_FF = spawnSync(FF, ['-version']).error ? 'needs ffmpeg (not installed on this machine)' : false;
 const toneSynth = (calls) => async (text, { outFile }) => {
   calls.push(text);
   fs.mkdirSync('pixabay-pool', { recursive: true });
@@ -103,7 +106,7 @@ const heard4 = [
   { w: 'Four', s: 2.1, e: 2.8 }, { w: 'five?', s: 2.8, e: 3.95 },
 ];
 
-test('narrateGeminiStory + captionAlign: cuts and captions follow the heard words; a fast take is slowed', async () => {
+test('narrateGeminiStory + captionAlign: cuts and captions follow the heard words; a fast take is slowed', { skip: NO_FF }, async () => {
   const parts = await narrateGeminiStory(sections, 'wa-test', { voice: 'Puck', captionAlign: 'whisper', ttsWordsPerSec: 1, endHold: 1 }, {
     synth: toneSynth([]), align: () => heard4,
   });
@@ -121,7 +124,7 @@ test('narrateGeminiStory + captionAlign: cuts and captions follow the heard word
   for (const p of parts) fs.rmSync(p.file, { force: true });
 });
 
-test('narrateGeminiStory: kits without captionAlign never run the word timing (Ankahi, Everstoke unchanged)', async () => {
+test('narrateGeminiStory: kits without captionAlign never run the word timing (Ankahi, Everstoke unchanged)', { skip: NO_FF }, async () => {
   let called = 0;
   const parts = await narrateGeminiStory(sections, 'wa-test2', { voice: 'Puck' }, {
     synth: toneSynth([]), align: () => { called++; return heard4; },
@@ -131,7 +134,7 @@ test('narrateGeminiStory: kits without captionAlign never run the word timing (A
   for (const p of parts) fs.rmSync(p.file, { force: true });
 });
 
-test('narrateGeminiStory: word timing unavailable keeps the estimated captions', async () => {
+test('narrateGeminiStory: word timing unavailable keeps the estimated captions', { skip: NO_FF }, async () => {
   const parts = await narrateGeminiStory(sections, 'wa-test3', { voice: 'Puck', captionAlign: 'whisper', ttsWordsPerSec: 1 }, {
     synth: toneSynth([]), align: () => null,
   });
