@@ -19,6 +19,14 @@ test('dueVideos: slot passed by the grace period, within 36h, Shorts and the doc
   assert.equal(doc[0].kind, 'Documentary');
 });
 
+test('dueVideos: a paused day stays quiet (owner deleted the video on purpose)', () => {
+  const state = { pausedUntil: '2026-12-10', lastVideos: [{ videoId: 'gone', publishAt: '2026-12-10T13:00:00Z' }] };
+  assert.deepEqual(dueVideos(state, at('2026-12-10T13:50:00Z')), []);
+  // the day after the pause, videos are checked again
+  const next = { pausedUntil: '2026-12-10', lastVideos: [{ videoId: 'v', publishAt: '2026-12-11T13:00:00Z' }] };
+  assert.equal(dueVideos(next, at('2026-12-11T13:50:00Z')).length, 1);
+});
+
 test('videoEvents: live once, missed once, a late publish after a miss says so', () => {
   const v = [{ videoId: 'a', kind: 'Short', title: 'A', publishAt: '2026-12-10T22:35:00Z' }];
   assert.deepEqual(videoEvents(v, { a: 'public' }, {}).map((e) => [e.type, e.key, e.late]), [['published', 'published:a', false]]);
