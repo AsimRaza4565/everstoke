@@ -35,6 +35,7 @@ async function alert(text) {
     title: `Upload verification FAILED: ${slug}`,
     issueTitle: `verify-run: upload verification FAILED (${slug})`,
     issueSearch: 'verify-run: upload verification in:title',
+    slug,
   });
   console.log(`[verify] alert delivered via ${r.channel}${r.ok ? '' : ' — NOT delivered (all channels failed)'}`);
 }

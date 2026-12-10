@@ -26,6 +26,7 @@ concurrency:
 # State commits below need write access (default-token restrictions would silently break them — see issue #70)
 permissions:
   contents: write
+  actions: read # 12-10: the Slack failure notice reads which step failed
 
 jobs:
   sweep:
@@ -87,6 +88,8 @@ jobs:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY }}
           MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+          # 12-10: heal alerts + scheduled notices for healed Shorts go to Slack too
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
         run: |
           if [ "${{ inputs.dry_run }}" = "true" ]; then
             node sweeper.mjs --dry-run
@@ -121,4 +124,15 @@ jobs:
           git config user.email "bot@everstoke.local"
           git add logs/ state/ yt-mcp/state/ yt-mcp/schedule-state.json || true
           git diff --cached --quiet || git commit -m "sweeper log: $(date -u +%F)"
+          # 12-10: publish-watch also commits to main (13:50 UTC) — rebase first
+          # so this push is not rejected and the heal state lost
+          git pull --rebase --autostash origin main || true
           git push || true
+
+      - name: 📣 Tell Slack this job failed
+        if: ${{ failure() || cancelled() }}
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          JOB_STATUS: ${{ job.status }}
+          GH_TOKEN: ${{ github.token }}
+        run: node slack-notify.mjs run-failed
