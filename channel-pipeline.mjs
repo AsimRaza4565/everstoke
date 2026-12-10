@@ -6,7 +6,8 @@
 // Each step is independent: if one fails, the rest continue.
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import os from 'node:os';
+import { spawn } from 'node:child_process';
 
 const slug = process.argv[2];
 const FORCE = process.argv.includes('--force');
@@ -42,16 +43,88 @@ const log = (msg) => console.log(`[${slug}] ${msg}`);
 const results = { shorts: false, episode: false, fbReels: false, igReels: false, poster: false };
 const errors = [];
 
+// 12-10 SLACK: alerts raised during this run (here and in the child scripts,
+// which inherit the env) are collected in this file and sent as ONE summary
+// at the end (postRunSummary) instead of a burst of separate messages.
+const { readDeferred, runSummaryText, postSlack, pickErrorLine } = await import('./lib/slack.mjs');
+process.env.SLACK_DEFER_FILE = path.join(os.tmpdir(), `slack-defer-${slug}-${process.pid}.jsonl`);
+// the last error line of every child script that failed: { script, line }
+const childFailures = [];
+
+// 12-10: output is passed through live (same log as before) and its tail is
+// kept, so a failure can be explained in the Slack summary. Was spawnSync
+// with stdio 'inherit', which left nothing to read afterwards.
 function run(script, args = [], timeout = 900000) {
   log(`▶ ${script} ${args.join(' ')}`);
-  try {
-    const r = spawnSync('node', [script, ...args], { stdio: 'inherit', timeout });
-    if (r.error) {
-      log(`✖ ${script} error: ${r.error.message}`);
-      errors.push(`${script}: ${r.error.message}`);
+  return new Promise((resolve) => {
+    let tail = '';
+    let timedOut = false;
+    const keep = (d) => { tail = (tail + d.toString()).slice(-8000); };
+    let child;
+    try {
+      child = spawn('node', [script, ...args], { stdio: ['inherit', 'pipe', 'pipe'] });
+    } catch (e) {
+      errors.push(`${script}: ${e.message}`);
+      childFailures.push({ script, line: e.message });
+      resolve(false);
+      return;
     }
-    return r.status === 0;
-  } catch (e) { errors.push(`${script}: ${e.message}`); return false; }
+    child.stdout.on('data', (d) => { process.stdout.write(d); keep(d); });
+    child.stderr.on('data', (d) => { process.stderr.write(d); keep(d); });
+    const timer = setTimeout(() => { timedOut = true; child.kill('SIGTERM'); }, timeout);
+    child.on('error', (e) => {
+      log(`✖ ${script} error: ${e.message}`);
+      errors.push(`${script}: ${e.message}`);
+    });
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      if (timedOut) {
+        log(`✖ ${script} error: timed out after ${Math.round(timeout / 60000)} min`);
+        errors.push(`${script}: timed out`);
+      }
+      if (code !== 0) childFailures.push({ script, line: timedOut ? `timed out after ${Math.round(timeout / 60000)} min` : pickErrorLine(tail) });
+      resolve(code === 0);
+    });
+  });
+}
+
+const STEP_NAMES = {
+  'yt-daily.mjs': 'Making the Short',
+  'yt-deepdive.mjs': 'Making the documentary',
+  'yt-deepdive-ur.mjs': 'Making the documentary',
+  'verify-run.mjs': 'Checking the upload on YouTube',
+  'longvideo/shorts-clips.mjs': 'Clips lane',
+  'fb-crosspost.mjs': 'Facebook cross-post',
+  'fb-images.mjs': 'Facebook poster',
+};
+
+// One Slack message per run, only when something went wrong or warned.
+// Never throws; removes the collected-alerts file.
+async function postRunSummary() {
+  const file = process.env.SLACK_DEFER_FILE;
+  delete process.env.SLACK_DEFER_FILE;
+  try {
+    const alerts = readDeferred(file);
+    try { fs.rmSync(file, { force: true }); } catch { }
+    if (!errors.length && !alerts.length) return;
+    const problems = [
+      ...childFailures.map((f) => ({ what: STEP_NAMES[f.script] || f.script, detail: f.line })),
+      ...alerts.map((a) => ({ what: String(a.title || 'Alert').replace(/^\[[a-z0-9-]+\]\s*/, ''), detail: a.text })),
+    ];
+    if (!problems.length) errors.forEach((e) => problems.push({ what: e, detail: '' }));
+    // Will today's Short still go out? Only the Shorts lane decides this.
+    let noShort = false;
+    // (not SHORTS_OFF_DAY: this can run from the preflight exit, before that const exists)
+    const shortsExpected = !NO_UPLOAD && new Date().getUTCDay() !== 0 && isShortDay(b);
+    if (shortsExpected) {
+      const st = loadState()[slug] || {};
+      noShort = !(st.lastVideos || []).some((v) => v && v.videoId && Date.parse(v.publishAt) > Date.now());
+    }
+    const noDoc = errors.some((e) => /Episode/.test(e));
+    await postSlack(runSummaryText({ name: b.label, problems, noShort, noDoc, warningsOnly: !errors.length }), { slug });
+  } catch (e) {
+    log(`[slack] summary failed: ${String(e?.message || e).slice(0, 80)}`);
+  }
 }
 
 // ---- Load state ----
@@ -167,6 +240,8 @@ if (TEMPLATE_PREFLIGHT_ENABLED) {
         text: `${slug}: generation BLOCKED by template preflight — ${codes}. Fix the mismatch in Studio > Templates, or unassign the channel there.`,
         title: `[${slug}] template preflight blocked generation`,
       });
+      errors.push('Template preflight blocked generation');
+      await postRunSummary();
       process.exit(1);
     }
     const v = pre.verdict;
@@ -195,7 +270,7 @@ if (NO_UPLOAD) {
 } else if (shortsSource === 'clips') {
   log(`Phase 1 — Clips lane (shortsSource=clips) for ${b.label}...`);
   if (await quotaGate('Shorts (clips)')) {
-    if (run('longvideo/shorts-clips.mjs', ['post-next', slug])) { results.shorts = true; log(`✓ Clip Short processed`); }
+    if (await run('longvideo/shorts-clips.mjs', ['post-next', slug])) { results.shorts = true; log(`✓ Clip Short processed`); }
     else { errors.push('Clip Short posting failed'); log(`✗ Clip posting failed`); }
   } else { errors.push('Shorts skipped — daily quota budget'); }
 } else if ((!shortsDone || FORCE || TOPUP_N > 0) && (await quotaGate('Shorts production'))) {
@@ -204,7 +279,7 @@ if (NO_UPLOAD) {
   // NOTHING since Oct 21 (caught by the 3-day audit; doctor STALE flags +
   // ntfy alerts were firing the whole time).
   log(`Phase 1 — Producing ${TOPUP_N > 0 ? `topup ${TOPUP_N}/${b.slots.length}` : b.slots.length} Shorts for ${b.label}...`);
-  const ok = run('yt-daily.mjs', [slug, '--no-episode', ...(FORCE ? ['--force'] : []), ...(TOPUP_N > 0 ? [`--topup=${TOPUP_N}`] : [])]);
+  const ok = await run('yt-daily.mjs', [slug, '--no-episode', ...(FORCE ? ['--force'] : []), ...(TOPUP_N > 0 ? [`--topup=${TOPUP_N}`] : [])]);
   if (ok) { results.shorts = true; log(`✓ Shorts queued`); }
   else { errors.push('Shorts production failed'); log(`✗ Shorts failed`); }
 } else if (!shortsDone && !FORCE && TOPUP_N === 0) {
@@ -221,7 +296,7 @@ if (NO_UPLOAD) {
 // (Clips lane self-verifies inside post-next — running it twice would double
 // alert on the same upload.)
 if (results.shorts && shortsSource !== 'clips') {
-  if (run('verify-run.mjs', [slug])) log(`✓ Uploads verified on YouTube`);
+  if (await run('verify-run.mjs', [slug])) log(`✓ Uploads verified on YouTube`);
   else errors.push('Upload verification failed — check ntfy alert');
 }
 
@@ -230,7 +305,7 @@ if (PLATFORMS_PAUSED) {
   log(`Phase 2 — FB Reels skipped (platforms paused — YouTube-only focus)`);
 } else {
   log(`Phase 2 — Cross-posting to Facebook...`);
-  if (run('fb-crosspost.mjs')) { results.fbReels = true; log(`✓ FB Reels done`); }
+  if (await run('fb-crosspost.mjs')) { results.fbReels = true; log(`✓ FB Reels done`); }
   else errors.push('FB cross-post failed');
 }
 
@@ -252,7 +327,7 @@ if (PLATFORMS_PAUSED) {
   log(`Phase 4 — FB poster skipped (platforms paused — YouTube-only focus)`);
 } else {
   log(`Phase 4 — Posting niche poster...`);
-  if (run('fb-images.mjs', [slug])) { results.poster = true; log(`✓ Poster done`); }
+  if (await run('fb-images.mjs', [slug])) { results.poster = true; log(`✓ Poster done`); }
   else errors.push('Poster failed');
 }
 
@@ -262,7 +337,7 @@ if (!SKIP_EPISODE && (isDoc || FORCE || NO_UPLOAD) && (!episodeDone || FORCE || 
   log(`Phase 5 — Producing episode${NO_UPLOAD ? ' (test render: --no-upload)' : ''}...`);
   // 12-06: Urdu channels have their own episode renderer (yt-deepdive-ur.mjs);
   // the English engine is unchanged for everyone else
-  const ok = run(b.language === 'ur' ? 'yt-deepdive-ur.mjs' : 'yt-deepdive.mjs', [slug, ...(FORCE || NO_UPLOAD ? ['--force'] : []), ...(NO_UPLOAD ? ['--no-upload'] : [])], 2700000);
+  const ok = await run(b.language === 'ur' ? 'yt-deepdive-ur.mjs' : 'yt-deepdive.mjs', [slug, ...(FORCE || NO_UPLOAD ? ['--force'] : []), ...(NO_UPLOAD ? ['--no-upload'] : [])], 2700000);
   if (ok) { results.episode = true; log(`✓ Episode done`); }
   else errors.push('Episode failed');
 } else if (SKIP_EPISODE) {
@@ -323,8 +398,8 @@ try {
     fs.copyFileSync(path.join('tt-lf', `lf-meta-${slug}.json`), path.join(feedDir, 'meta.json'));
     // --max 4: 2 doc-days/week × 4 clips = 8/week supply for 7 short-days
     // (#101) — 2/doc starved the queue ~3 days a week at daily Shorts cadence
-    if (run('longvideo/shorts-clips.mjs', ['ensure-queue', slug, '--local', feedDir, '--max', '4'])) {
-      run('longvideo/shorts-clips.mjs', ['post-next', slug]);
+    if (await run('longvideo/shorts-clips.mjs', ['ensure-queue', slug, '--local', feedDir, '--max', '4'])) {
+      await run('longvideo/shorts-clips.mjs', ['post-next', slug]);
     } else { errors.push('Doc-day clip feed failed'); log(`✗ doc-day clip feed failed`); }
   }
 } catch (e) {
@@ -340,6 +415,9 @@ log(`  Poster: ${results.poster ? '✓' : '✗'}`);
 log(`  Episode: ${results.episode ? '✓' : (SKIP_EPISODE ? '⏸ paused' : (!isDocDay(b) ? '📅 docDay only' : '✗'))}`);
 log(`  Errors: ${errors.length}`);
 if (errors.length) errors.forEach(e => log(`    ! ${e}`));
+
+// 12-10: one Slack summary when anything failed or warned (silent on a clean run)
+await postRunSummary();
 
 // Always exit 0 — individual failures are logged, not fatal
 process.exit(0);
