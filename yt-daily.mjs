@@ -10,6 +10,7 @@ import { spawnSync, execFileSync } from 'node:child_process';
 import { google } from 'googleapis';
 import { loadAllStates, saveChannelState } from './lib/state.mjs';
 import { fbPageId } from './lib/registry.mjs';
+import { notifyScheduled } from './lib/slack.mjs';
 
 // NEVER crash the CI mid-production — log and continue, but leave a NON-ZERO
 // exit code (#35: a silent exit 0 made verify-run verify yesterday's uploads).
@@ -289,6 +290,7 @@ if (RUN_SHORTS) {
 
   const slotLimit = TOPUP_N > 0 ? Math.min(TOPUP_N, b.slots.length) : b.slots.length;
   let slotErrors = 0; // #35: a mid-loop throw used to kill the whole run silently
+  const slotErrorMsgs = []; // 12-10: the reason goes into the alert (Slack explains it in plain words)
   for (let i = 0; i < slotLimit; i++) {
     let publishAt = null;
     try {
@@ -454,6 +456,8 @@ EXISTING VIDEO TITLES on this channel — your thumb_headline MUST NOT duplicate
     state[slug] = state[slug] || {};
     state[slug].uploadsToday = nextCounter(state[slug].uploadsToday);
     console.log(`  ✓ queued ${videoId} → https://youtube.com/shorts/${videoId}`);
+    // 12-10: Slack "scheduled" notice (no-op without SLACK_WEBHOOK_URL, never throws)
+    await notifyScheduled({ slug, name: b.label, kind: 'Short', title: meta.title, videoId, publishAt });
     if (out.thumb) {
       await waitForVideoProcessing(yt, videoId);
       try { await yt.thumbnails.set({ videoId, media: { body: Readable.from(out.thumb) } }); console.log('  ✓ thumbnail set'); } catch (e) { console.log(`  ⚠ thumbnail set FAILED (${String(e?.message || e).slice(0, 120)})`); }
@@ -501,6 +505,7 @@ EXISTING VIDEO TITLES on this channel — your thumb_headline MUST NOT duplicate
     } catch (e) {
       // #35: isolate the slot failure — record it, keep the remaining slots
       slotErrors++;
+      slotErrorMsgs.push(String(e?.message || e).slice(0, 160));
       console.log(`  ✗ slot ${i + 1} failed: ${String(e.message).slice(0, 140)} — continuing to next slot`);
       results.push({ videoId: null, publishAt: publishAt || null, title: null, slotError: true });
     }
@@ -541,7 +546,7 @@ EXISTING VIDEO TITLES on this channel — your thumb_headline MUST NOT duplicate
   if (slotErrors) {
     try {
       const { sendAlert } = await import('./lib/ntfy-alert.mjs');
-      await sendAlert({ text: `${slug}: ${slotErrors} Shorts slot(s) failed mid-run — state saved with error markers, remaining slots were still attempted. Check the run log.`, title: `[${slug}] Shorts slots failed` });
+      await sendAlert({ text: `${slug}: ${slotErrors} Shorts slot(s) failed mid-run — state saved with error markers, remaining slots were still attempted. Error: ${slotErrorMsgs.join(' | ') || 'unknown'}`, title: `[${slug}] Shorts slots failed` });
     } catch { }
     process.exit(1);
   }

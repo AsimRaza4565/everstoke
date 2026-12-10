@@ -1,33 +1,38 @@
 {
   "uploadsToday": {
-    "date": "2026-12-08",
+    "date": "2026-12-09",
     "count": 1
   },
-  "lastRunDate": "2026-12-09",
-  "pausedUntil": "2026-12-09",
+  "lastRunDate": "2026-12-10",
+  "pausedUntil": "2026-12-10",
   "healedDate": "2026-12-08",
   "healedCount": 1,
   "usedTrendSeeds": [
-    "dd:4sMBipytd"
+    "dd:4sMBipytd",
+    "dd:NxnTbehyr"
   ],
   "cooldownSeeds": [],
   "todayTopics": [
     {
-      "at": "2026-12-08",
-      "topic": "dd:4sMBipytd"
+      "at": "2026-12-10",
+      "topic": "dd:NxnTbehyr"
     }
   ],
   "titleHistory": [
     {
       "t": "Ai Code Review Crisis",
       "at": "2026-12-09T13:00:00Z"
+    },
+    {
+      "t": "Can AI Fix Self-Hosted Email?",
+      "at": "2026-12-10T13:00:00Z"
     }
   ],
   "lastVideos": [
     {
-      "videoId": "LanGIYsujWs",
-      "publishAt": "2026-12-09T13:00:00Z",
-      "title": "Ai Code Review Crisis",
+      "videoId": "WnBBSyVMJnA",
+      "publishAt": "2026-12-10T13:00:00Z",
+      "title": "Can AI Fix Self-Hosted Email?",
       "comment": "Will this change how you work? 👇 Tell us in the comments."
     }
   ],

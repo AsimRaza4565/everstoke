@@ -1810,6 +1810,74 @@
           "dur": 23,
           "added": "2026-12-06",
           "check": "frames-manual"
+        },
+        {
+          "id": 21472,
+          "cat": "history",
+          "tags": [
+            "colonnade",
+            "portico",
+            "column",
+            "architecture",
+            "historic-building",
+            "neoclassical",
+            "greenwich",
+            "london"
+          ],
+          "dur": 15,
+          "added": "2026-12-09",
+          "check": "ai:gemini-3.5-flash"
+        },
+        {
+          "id": 126815,
+          "cat": "history",
+          "tags": [
+            "cemetery",
+            "grave",
+            "graveyard",
+            "tombstone",
+            "islamic",
+            "muslim",
+            "tomb",
+            "thriller"
+          ],
+          "dur": 18,
+          "added": "2026-12-09",
+          "check": "ai:gemini-3.5-flash"
+        },
+        {
+          "id": 327764,
+          "cat": "history",
+          "tags": [
+            "river",
+            "ancient",
+            "empire",
+            "civilization",
+            "egypt",
+            "mesopotamia",
+            "nile",
+            "pyramid"
+          ],
+          "dur": 20,
+          "added": "2026-12-09",
+          "check": "ai:gemini-3.5-flash"
+        },
+        {
+          "id": 144121,
+          "cat": "history",
+          "tags": [
+            "stonehenge",
+            "monument",
+            "ancient",
+            "mistery",
+            "stars",
+            "galaxy",
+            "night",
+            "circling"
+          ],
+          "dur": 60,
+          "added": "2026-12-09",
+          "check": "ai:gemini-3.5-flash"
         }
       ],
       "rejected": [
@@ -1852,7 +1920,29 @@
         "126788",
         "82471",
         "255331",
-        "225905"
+        "225905",
+        "215421",
+        "205792",
+        "201281",
+        "215289",
+        "215259",
+        "214822",
+        "131159",
+        "207717",
+        "131375",
+        "201280",
+        "172779",
+        "91095",
+        "70824",
+        "65786",
+        "111996",
+        "167385",
+        "167349",
+        "1279",
+        "115543",
+        "53834",
+        "137379",
+        "207396"
       ]
     }
   }

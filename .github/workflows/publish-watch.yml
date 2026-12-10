@@ -1,0 +1,75 @@
+name: "📣 Publish Watch — tells Slack which videos went live"
+
+# 12-10 (owner go): after each slot, check every scheduled video on YouTube and
+# post to Slack: "is live", "did NOT go public", or "no video for this slot".
+# Logic: publish-watch.mjs + lib/publish-watch.mjs. Uses no Pixabay key and
+# only 1 YouTube quota unit per channel, so it may run inside tiny-whys'
+# windows.
+on:
+  # cron-job.org external trigger: 50 13,15,22 * * * (UTC) — after Diffday
+  # 13:00, Ankahi Tareekh 15:00 and Everstoke 22:35.
+  repository_dispatch:
+    types: [publish-watch]
+  schedule:
+    # backup only: GitHub cron on this repo runs hours late (observed 4-8h);
+    # repeat runs are safe, nothing is announced twice
+    - cron: '50 23 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run (print the messages, send and save nothing)'
+        default: false
+        type: boolean
+
+concurrency:
+  group: publish-watch
+  cancel-in-progress: false
+
+permissions:
+  contents: write # commits yt-mcp/slack-notified.json (what was already announced)
+  actions: read   # the failure notice reads which step failed
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: 📥 Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: ⚙️ Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: "📦 Install Dependencies (no install scripts, only googleapis is needed)"
+        run: npm ci --ignore-scripts || npm install --ignore-scripts
+
+      - name: 📣 Check published videos and tell Slack
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YT_TOKEN_EVERSTOKE: ${{ secrets.YT_TOKEN_EVERSTOKE }}
+          YT_TOKEN_ANKAHI_TAREEKH: ${{ secrets.YT_TOKEN_ANKAHI_TAREEKH }}
+          YT_TOKEN_DIFFDAY: ${{ secrets.YT_TOKEN_DIFFDAY }}
+        run: node publish-watch.mjs ${{ inputs.dry_run && '--dry-run' || '' }}
+
+      - name: 💾 Remember what was announced
+        # also after a partial failure: notices already sent must not repeat
+        if: ${{ !cancelled() && !inputs.dry_run }}
+        run: |
+          git config user.name "everstoke-bot"
+          git config user.email "bot@everstoke.local"
+          git add yt-mcp/slack-notified.json || true
+          git diff --cached --quiet || git commit -m "publish watch: slack notices [skip ci]"
+          git pull --rebase --autostash origin main || true
+          git push || echo "::warning::slack-notified push failed — a later run may repeat a notice"
+
+      - name: 📣 Tell Slack this job failed
+        if: ${{ failure() || cancelled() }}
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          JOB_STATUS: ${{ job.status }}
+          GH_TOKEN: ${{ github.token }}
+        run: node slack-notify.mjs run-failed

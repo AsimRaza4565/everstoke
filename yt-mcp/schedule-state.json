@@ -1,12 +1,11 @@
 {
   "everstoke": {
     "uploadsToday": {
-      "date": "2026-12-08",
+      "date": "2026-12-09",
       "count": 1
     },
-    "lastRunDate": "2026-12-09",
+    "lastRunDate": "2026-12-10",
     "usedTrendSeeds": [
-      "La Disciplina Humana (Marco Aurelio)",
       "the hard truth that was told By Marcus Aurelius #shorts#quotes#marcusaurelius#stoicism",
       "##Early Morning Cleaning of the Golden Temple##",
       "Joe Rogan on The Mark of a Real Man 🔥 #shorts",
@@ -45,7 +44,8 @@
       "Gobernó el mundo. Y aun así hacía esto cada mañana. #Estoicismo #MarcusAurelius #Stoicism",
       "​When Something Sucks, Say \"GOOD\" | Mental Toughness Mindset 🔥 | Jocko Willink Motivation",
       "How to Rewire Your Brain for Focus | Stop Wasting Time & Build Deep Focus",
-      "RISE AFTER FAILURE | 10 Stoic Lessons to Rebuild Yourself"
+      "RISE AFTER FAILURE | 10 Stoic Lessons to Rebuild Yourself",
+      "👊 Rising Above Failure: A Story of Resilience"
     ],
     "cooldownSeeds": [
       "#Stoicism#StoicQuotes #SelfRespect#Mentaliy #Philosophy#InnerPeace #Discipline#Wisdom #StoicMindset",
@@ -63,8 +63,8 @@
     ],
     "todayTopics": [
       {
-        "at": "2026-12-09",
-        "topic": "RISE AFTER FAILURE | 10 Stoic Lessons to Rebuild Yourself"
+        "at": "2026-12-10",
+        "topic": "👊 Rising Above Failure: A Story of Resilience"
       }
     ],
     "titleHistory": [
@@ -207,13 +207,17 @@
       {
         "t": "How Seneca Won After Ruin",
         "at": "2026-12-09T22:35:00Z"
+      },
+      {
+        "t": "Can You Reset Your Mind?",
+        "at": "2026-12-10T22:35:00Z"
       }
     ],
     "lastVideos": [
       {
-        "videoId": "xAe3VlKrfp8",
-        "publishAt": "2026-12-09T22:35:00Z",
-        "title": "How Seneca Won After Ruin",
+        "videoId": "Qo0tTgK-Z94",
+        "publishAt": "2026-12-10T22:35:00Z",
+        "title": "Can You Reset Your Mind?",
         "comment": "Which one hit hardest? 👇 Subscribe for daily motivation."
       }
     ],
@@ -253,22 +257,23 @@
       "comment": "Aap ke khayal mein Lal Qila ki tameer ka sab se pur-asar hissa konsa hai: Diwan-e-Khas ya Nahr-e-Bihisht ka nizam?"
     },
     "uploadsToday": {
-      "date": "2026-12-08",
+      "date": "2026-12-09",
       "count": 1
     },
-    "lastRunDate": "2026-12-09",
+    "lastRunDate": "2026-12-10",
     "healedDate": "2026-12-06",
     "healedCount": 1,
     "usedTrendSeeds": [
       "153 साल तक मुगल अपने पुराने वतन क्यों नहीं लौट पाए? | Why Mughals Never Returned to Fergana?",
       "MANSA MUSA: The Richest Man in History? | The Forgotten Muslim Golden Age of Mali",
-      "Battle Cries of Countries 🔥 Part 1 #shorts #history #country #map"
+      "Battle Cries of Countries 🔥 Part 1 #shorts #history #country #map",
+      "This Hidden Maya City May Be the Largest Ever Found | Full Documentary"
     ],
     "cooldownSeeds": [],
     "todayTopics": [
       {
-        "at": "2026-12-09",
-        "topic": "Battle Cries of Countries 🔥 Part 1 #shorts #history #country #map"
+        "at": "2026-12-10",
+        "topic": "This Hidden Maya City May Be the Largest Ever Found | Full Documentary"
       }
     ],
     "titleHistory": [
@@ -283,46 +288,56 @@
       {
         "t": "Mohacs 1526: Do Ghante Mein Tabahi",
         "at": "2026-12-09T15:00:00Z"
+      },
+      {
+        "t": "Mughal Underground Water System 1615",
+        "at": "2026-12-10T15:00:00Z"
       }
     ],
     "lastVideos": [
       {
-        "videoId": "ITo7SdOknpE",
-        "publishAt": "2026-12-09T15:00:00Z",
-        "title": "Mohacs 1526: Do Ghante Mein Tabahi",
+        "videoId": "6GEf2MWkt9Q",
+        "publishAt": "2026-12-10T15:00:00Z",
+        "title": "Mughal Underground Water System 1615",
         "comment": "Is kahani ka kaun sa lamha aapko sab se hairat angez laga? 👇 Agli kahani kis par ho, comment mein batayein."
       }
     ]
   },
   "diffday": {
     "uploadsToday": {
-      "date": "2026-12-08",
+      "date": "2026-12-09",
       "count": 1
     },
-    "lastRunDate": "2026-12-09",
+    "lastRunDate": "2026-12-10",
+    "pausedUntil": "2026-12-09",
     "healedDate": "2026-12-08",
     "healedCount": 1,
     "usedTrendSeeds": [
-      "dd:4sMBipytd"
+      "dd:4sMBipytd",
+      "dd:NxnTbehyr"
     ],
     "cooldownSeeds": [],
     "todayTopics": [
       {
-        "at": "2026-12-08",
-        "topic": "dd:4sMBipytd"
+        "at": "2026-12-10",
+        "topic": "dd:NxnTbehyr"
       }
     ],
     "titleHistory": [
       {
         "t": "Ai Code Review Crisis",
         "at": "2026-12-09T13:00:00Z"
+      },
+      {
+        "t": "Can AI Fix Self-Hosted Email?",
+        "at": "2026-12-10T13:00:00Z"
       }
     ],
     "lastVideos": [
       {
-        "videoId": "LanGIYsujWs",
-        "publishAt": "2026-12-09T13:00:00Z",
-        "title": "Ai Code Review Crisis",
+        "videoId": "WnBBSyVMJnA",
+        "publishAt": "2026-12-10T13:00:00Z",
+        "title": "Can AI Fix Self-Hosted Email?",
         "comment": "Will this change how you work? 👇 Tell us in the comments."
       }
     ],
