@@ -23,6 +23,7 @@ concurrency:
 
 permissions:
   contents: read
+  actions: read # 12-10: the Slack failure notice reads which step failed
 
 jobs:
   comment:
@@ -48,3 +49,11 @@ jobs:
           YT_TOKEN_ANKAHI_TAREEKH: ${{ secrets.YT_TOKEN_ANKAHI_TAREEKH }}
           YT_TOKEN_DIFFDAY: ${{ secrets.YT_TOKEN_DIFFDAY }}
         run: node first-comments.mjs ${{ inputs.dry_run && '--dry-run' || '' }}
+
+      - name: 📣 Tell Slack this job failed
+        if: ${{ failure() || cancelled() }}
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          JOB_STATUS: ${{ job.status }}
+          GH_TOKEN: ${{ github.token }}
+        run: node slack-notify.mjs run-failed

@@ -43,6 +43,7 @@ on:
 permissions:
   contents: write
   issues: write # verify-run second alert channel (#91)
+  actions: read # 12-10: the Slack failure notice reads which step failed
 
 # 12-06: one production run at a time across every trigger (cron-job.org,
 # GitHub cron, manual). Every scheduled run covers all channels, so a queued
@@ -161,6 +162,8 @@ jobs:
           # Template registry preflight (issue #102): unassigned channels keep the legacy
           # path (preflight degrades to legacy+ntfy warning if the DB is unreachable).
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          # 12-10: Slack notices (scheduled + one end-of-run summary when something failed)
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
         run: node channel-pipeline.mjs "$SLUG" ${{ inputs.topup && format('--topup={0}', inputs.topup) || '' }} ${{ inputs.no_upload == 'true' && '--no-upload' || '' }}
 
       - name: ♻️ Merge prior unposted IG reels before saving queue
@@ -216,3 +219,11 @@ jobs:
           git diff --cached --quiet || git commit -m "autopilot ${SLUG} daily state [skip ci]"
           git pull --rebase --autostash origin main || true
           git push || echo "::warning::state push failed for ${SLUG} — state stays local to this run"
+
+      - name: 📣 Tell Slack this job failed
+        if: ${{ failure() || cancelled() }}
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          JOB_STATUS: ${{ job.status }}
+          GH_TOKEN: ${{ github.token }}
+        run: node slack-notify.mjs run-failed

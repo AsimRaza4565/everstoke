@@ -24,6 +24,7 @@ import { Readable } from 'node:stream';
 import sharp from 'sharp';
 import { google } from 'googleapis';
 import { loadEnv } from './lib/env.mjs';
+import { notifyScheduled } from './lib/slack.mjs';
 loadEnv();
 import { applyChannelKeys } from './lib/channel-keys.mjs';
 
@@ -392,4 +393,6 @@ st[slug].usedLongSeeds = [...(st[slug].usedLongSeeds || []), ep.title].slice(-40
 st[slug].deepdiveVideo = { videoId: res.data.id, publishAt, title: meta.title, comment: ep.pinnedComment || b.firstComment || '' };
 st[slug].uploadsToday = nextCounter(st[slug].uploadsToday);
 saveChannelState(slug, st[slug]);
+// 12-10: Slack "scheduled" notice (no-op without SLACK_WEBHOOK_URL, never throws)
+await notifyScheduled({ slug, name: b.label, kind: 'Documentary', title: meta.title, videoId: res.data.id, publishAt });
 log(`✅ ${b.label} EPISODE scheduled: https://youtube.com/watch?v=${res.data.id} → public ${publishAt} (${(total / 60).toFixed(1)} min)`);

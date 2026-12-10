@@ -30,6 +30,7 @@ const { resolveBrand } = await import('./lib/brand-resolve.mjs');
 import { resolveBinary } from './lib/ffmpeg.mjs';
 import { applyChannelKeys } from './lib/channel-keys.mjs';
 import { loadEnv } from './lib/env.mjs';
+import { notifyScheduled } from './lib/slack.mjs';
 loadEnv();
 const FF = resolveBinary('ffmpeg');
 const FP = resolveBinary('ffprobe');
@@ -617,6 +618,8 @@ st[slug].deepdiveVideo = { videoId: res.data.id, publishAt, title: docTitle, com
 // #99 shared-pool ledger: count this successful upload against the daily budget
 st[slug].uploadsToday = nextCounter(st[slug].uploadsToday);
 saveChannelState(slug, st[slug]);
+// 12-10: Slack "scheduled" notice (no-op without SLACK_WEBHOOK_URL, never throws)
+await notifyScheduled({ slug, name: b.label, kind: 'Documentary', title: docTitle, videoId: res.data.id, publishAt });
 
 // FB/IG outbox — episode cross-post (fb-crosspost posts it as scheduled video,
 // ig-crosspost posts it as feed VIDEO; long content is not a Reel)
