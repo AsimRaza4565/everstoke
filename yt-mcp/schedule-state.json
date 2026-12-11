@@ -257,23 +257,24 @@
       "comment": "Aap ke khayal mein Lal Qila ki tameer ka sab se pur-asar hissa konsa hai: Diwan-e-Khas ya Nahr-e-Bihisht ka nizam?"
     },
     "uploadsToday": {
-      "date": "2026-12-09",
+      "date": "2026-12-10",
       "count": 1
     },
-    "lastRunDate": "2026-12-10",
+    "lastRunDate": "2026-12-11",
     "healedDate": "2026-12-06",
     "healedCount": 1,
     "usedTrendSeeds": [
       "153 साल तक मुगल अपने पुराने वतन क्यों नहीं लौट पाए? | Why Mughals Never Returned to Fergana?",
       "MANSA MUSA: The Richest Man in History? | The Forgotten Muslim Golden Age of Mali",
       "Battle Cries of Countries 🔥 Part 1 #shorts #history #country #map",
-      "This Hidden Maya City May Be the Largest Ever Found | Full Documentary"
+      "This Hidden Maya City May Be the Largest Ever Found | Full Documentary",
+      "Australia Travel Urdu 2.0|Amazing Facts & Documentary about Australia|آسٹریلیا کی سیر"
     ],
     "cooldownSeeds": [],
     "todayTopics": [
       {
-        "at": "2026-12-10",
-        "topic": "This Hidden Maya City May Be the Largest Ever Found | Full Documentary"
+        "at": "2026-12-11",
+        "topic": "Australia Travel Urdu 2.0|Amazing Facts & Documentary about Australia|آسٹریلیا کی سیر"
       }
     ],
     "titleHistory": [
@@ -292,13 +293,17 @@
       {
         "t": "Mughal Underground Water System 1615",
         "at": "2026-12-10T15:00:00Z"
+      },
+      {
+        "t": "Baghdad Mein Kitabon Ka Sona",
+        "at": "2026-12-11T15:00:00Z"
       }
     ],
     "lastVideos": [
       {
-        "videoId": "6GEf2MWkt9Q",
-        "publishAt": "2026-12-10T15:00:00Z",
-        "title": "Mughal Underground Water System 1615",
+        "videoId": "hh2OwD-sLfI",
+        "publishAt": "2026-12-11T15:00:00Z",
+        "title": "Baghdad Mein Kitabon Ka Sona",
         "comment": "Is kahani ka kaun sa lamha aapko sab se hairat angez laga? 👇 Agli kahani kis par ho, comment mein batayein."
       }
     ]
