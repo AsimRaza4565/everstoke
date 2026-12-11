@@ -1,5 +1,6 @@
 // 12-08 DIFFDAY: registry + cadence wiring. Switched ON 12-08 after the owner's
-// channel cleanup (renamed, handle claimed); the other channels resolve exactly as before.
+// channel cleanup (renamed, handle claimed); temporarily paused 12-11 while
+// video issues are fixed. Other channels resolve exactly as before.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -8,10 +9,11 @@ import { resolveBrand } from '../lib/brand-resolve.mjs';
 const reg = JSON.parse(fs.readFileSync('yt-mcp/studio-channels.json', 'utf8'));
 const cad = JSON.parse(fs.readFileSync('yt-mcp/cadence.json', 'utf8'));
 
-test('diffday: registry entry in the shared 01:07 window, Mon-Fri, no docs', () => {
+test('diffday: registry entry in the shared 01:07 window, Mon-Fri, no docs (currently paused)', () => {
   const e = reg.channels.find((c) => c.slug === 'diffday');
   assert.ok(e, 'diffday registered');
-  assert.equal(e.active, true, 'diffday switched on');
+  assert.equal(e.active, false, 'diffday temporarily paused');
+  assert.equal(e.autopilot, false, 'diffday autopilot off');
   assert.equal(e.handle, '@diffday-a5h', 'claimed handle');
   assert.equal(e.cron, '07 1 * * *');
   assert.deepEqual(e.slots, ['13:00']);

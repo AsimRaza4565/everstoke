@@ -30,11 +30,17 @@ test('filterChannels: preserves scheduled cron offsets for legacy channels', () 
   flipped.channels.find(c => c.slug === 'everstoke').tokenSecretSaved = true;
   // 12-06: every active channel shares the 01:07 window, everstoke first
   const es = filterChannels(flipped.channels, { scheduleCron: '07 1 * * *' });
-  // 12-08: diffday switched on — produced last, after the two existing channels
-  assert.deepEqual(es.map(c => c.slug), ['everstoke', 'ankahi-tareekh', 'diffday']);
+  // 12-11: diffday temporarily switched off while owner fixes video issues
+  assert.deepEqual(es.map(c => c.slug), ['everstoke', 'ankahi-tareekh']);
   assert.equal(es[0].envSlug, 'EVERSTOKE');
   assert.equal(es[1].envSlug, 'ANKAHI_TAREEKH');
-  assert.equal(es[2].envSlug, 'DIFFDAY');
+
+  // when diffday is re-enabled, it runs third in the shared 01:07 window
+  const reEnabled = JSON.parse(JSON.stringify(flipped));
+  const dd = reEnabled.channels.find(c => c.slug === 'diffday');
+  dd.active = true;
+  dd.autopilot = true;
+  assert.deepEqual(filterChannels(reEnabled.channels, { scheduleCron: '07 1 * * *' }).map(c => c.slug), ['everstoke', 'ankahi-tareekh', 'diffday']);
 
   // dormant inherited channels never run on schedule regardless of flag state
   assert.equal(filterChannels(reg.channels, { scheduleCron: '13 2 * * *' }).length, 0);
