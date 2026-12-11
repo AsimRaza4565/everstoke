@@ -1,21 +1,22 @@
 {
   "uploadsToday": {
-    "date": "2026-12-09",
+    "date": "2026-12-10",
     "count": 1
   },
-  "lastRunDate": "2026-12-10",
+  "lastRunDate": "2026-12-11",
   "pausedUntil": "2026-12-10",
   "healedDate": "2026-12-08",
   "healedCount": 1,
   "usedTrendSeeds": [
     "dd:4sMBipytd",
-    "dd:NxnTbehyr"
+    "dd:NxnTbehyr",
+    "dd:NhKTYPMPG"
   ],
   "cooldownSeeds": [],
   "todayTopics": [
     {
-      "at": "2026-12-10",
-      "topic": "dd:NxnTbehyr"
+      "at": "2026-12-11",
+      "topic": "dd:NhKTYPMPG"
     }
   ],
   "titleHistory": [
@@ -26,13 +27,17 @@
     {
       "t": "Can AI Fix Self-Hosted Email?",
       "at": "2026-12-10T13:00:00Z"
+    },
+    {
+      "t": "How Spotify Cut Claude Tokens 90%",
+      "at": "2026-12-11T13:00:00Z"
     }
   ],
   "lastVideos": [
     {
-      "videoId": "WnBBSyVMJnA",
-      "publishAt": "2026-12-10T13:00:00Z",
-      "title": "Can AI Fix Self-Hosted Email?",
+      "videoId": "jUbr0y2-RXs",
+      "publishAt": "2026-12-11T13:00:00Z",
+      "title": "How Spotify Cut Claude Tokens 90%",
       "comment": "Will this change how you work? 👇 Tell us in the comments."
     }
   ],
