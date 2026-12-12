@@ -9,6 +9,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { alignWords, mergeHeard, cutsFromWords, tempoFor, sameWord } from '../lib/word-align.mjs';
 import { compareTranscript } from '../lib/voice-check.mjs';
 import { resolveBinary } from '../lib/ffmpeg.mjs';
+import { wavSamples16, wavLevelDb, quietSections } from '../lib/voice-split.mjs';
 
 process.env.PIXABAY_API_KEY ||= 'test-key';
 const { narrateGeminiStory } = await import('../youtube-engine.mjs');
@@ -91,8 +92,8 @@ test('kit: pace, word timing, beat pause and end hold are Diffday-only', () => {
 
 // a real 4 s WAV (ffmpeg tone) stands in for the voice
 const FF = resolveBinary('ffmpeg');
-// the Test Suite workflow has no ffmpeg (the autopilot installs it): these
-// three make real audio, so they skip there
+// the Test Suite workflow has no ffmpeg (the autopilot installs it): the
+// real-audio tests below skip there
 const NO_FF = spawnSync(FF, ['-version']).error ? 'needs ffmpeg (not installed on this machine)' : false;
 const toneSynth = (calls) => async (text, { outFile }) => {
   calls.push(text);
@@ -142,4 +143,98 @@ test('narrateGeminiStory: word timing unavailable keeps the estimated captions',
   assert.ok(Math.abs(parts[0].duration + parts[1].duration - 4) < 0.01, 'no tempo change without word times');
   assert.equal(parts[0].words.length, 3);
   for (const p of parts) fs.rmSync(p.file, { force: true });
+});
+
+// ---------------------------------------------------------------------------
+// 12-12 Diffday owner report: "the last sentence was written in the captions
+// but not spoken — the video was mute for the last sentence". The 12-10 end
+// fade ran on the whole take's clock; by the last section it had long ended
+// and the section came out silent. The section is now cut on its own sample
+// clock before the fade, and a section without sound stops the voice.
+// ---------------------------------------------------------------------------
+const wavOf = (samples) => {
+  const data = Buffer.alloc(samples.length * 2);
+  samples.forEach((v, i) => data.writeInt16LE(v, i * 2));
+  const head = Buffer.alloc(44);
+  head.write('RIFF', 0); head.writeUInt32LE(36 + data.length, 4); head.write('WAVE', 8);
+  head.write('fmt ', 12); head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20); head.writeUInt16LE(1, 22);
+  head.writeUInt32LE(24000, 24); head.writeUInt32LE(48000, 28); head.writeUInt16LE(2, 32); head.writeUInt16LE(16, 34);
+  head.write('data', 36); head.writeUInt32LE(data.length, 40);
+  return Buffer.concat([head, data]);
+};
+const tone = (n, amp = 8000) => Array.from({ length: n }, (_, i) => Math.round(amp * Math.sin(2 * Math.PI * 300 * i / 24000)));
+const rmsDb = (s, from = 0, to = s.length) => {
+  let sum = 0;
+  for (let i = from; i < to; i++) sum += s[i] * s[i];
+  return from < to ? 10 * Math.log10(sum / (to - from) / 32768 / 32768) : -Infinity;
+};
+
+test('wavLevelDb / quietSections: a muted section stands out, a quiet sentence does not', () => {
+  const sine = 20 * Math.log10(8000 / Math.SQRT2 / 32768);
+  const loud = wavLevelDb(wavOf(tone(24000)));
+  assert.ok(Math.abs(loud - sine) < 0.1, `a sine at amplitude 8000 measures ${sine.toFixed(1)} dB, got ${loud}`);
+  assert.equal(wavLevelDb(wavOf(new Array(24000).fill(0))), -Infinity);
+  assert.equal(wavLevelDb(Buffer.from('not a wav')), null);
+  assert.deepEqual(quietSections([loud, loud - 2, loud - 6]), []);
+  assert.deepEqual(quietSections([loud, loud - 2, loud - 12]), [], 'a quieter sentence with its pauses is still speech');
+  assert.deepEqual(quietSections([loud, loud - 2, -Infinity]), [2], 'the muted last section');
+  assert.deepEqual(quietSections([-Infinity, -Infinity]), [0, 1], 'a take with no sound at all');
+  assert.deepEqual(quietSections([loud, null]), [], 'an unreadable file raises no false alarm');
+});
+
+const diffday = { voice: 'Puck', captionAlign: 'whisper', ttsWordsPerSec: 1, endHold: 1 };
+const leftBehind = (tag) => fs.readdirSync('pixabay-pool').filter((f) => f.includes(tag));
+
+test('narrateGeminiStory + endHold: the last section keeps its sound, only its last 60 ms fade (12-12 regression)', { skip: NO_FF }, async () => {
+  const parts = await narrateGeminiStory(sections, 'wa-fix', diffday, { synth: toneSynth([]), align: () => heard4 });
+  try {
+    const bufs = parts.map((p) => fs.readFileSync(p.file));
+    const levels = bufs.map(wavLevelDb);
+    assert.ok(Math.abs(levels[1] - levels[0]) < 0.5, `the last section is as loud as the first: ${levels[1]} dB against ${levels[0]} dB`);
+    assert.deepEqual(quietSections(levels), []);
+    const last = wavSamples16(bufs[1]);
+    const fadeAt = last.length - Math.round(0.06 * 24000);
+    assert.ok(Math.abs(rmsDb(last, 0, fadeAt) - levels[0]) < 0.5, 'full level right up to the last 60 ms');
+    assert.ok(rmsDb(last, last.length - Math.round(0.02 * 24000)) < levels[0] - 6, 'the final 20 ms fade out');
+  } finally {
+    for (const p of parts) fs.rmSync(p.file, { force: true });
+  }
+});
+
+test('narrateGeminiStory + endHold: a section that came out silent stops the voice (the backup voice speaks the Short)', { skip: NO_FF }, async () => {
+  // the "take" is a tone that stops right at the section cut: its last section carries no sound
+  const stopsAtCut = async (text, { outFile }) => {
+    fs.mkdirSync('pixabay-pool', { recursive: true });
+    execFileSync(FF, ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'sine=frequency=300:duration=1.8:sample_rate=24000', '-af', 'apad', '-t', '4', '-ac', '1', '-c:a', 'pcm_s16le', outFile]);
+    return { file: outFile, duration: 4 };
+  };
+  await assert.rejects(
+    narrateGeminiStory(sections, 'wa-silent', diffday, { synth: stopsAtCut, align: () => heard4 }),
+    /silent/,
+  );
+  assert.deepEqual(leftBehind('wa-silent'), [], 'the unusable sections are not left behind');
+});
+
+test('narrateGeminiStory without endHold: every section is still the plain cut of the take (Ankahi, Everstoke unchanged)', { skip: NO_FF }, async () => {
+  let keep = null;
+  const synth = async (text, opts) => {
+    const r = await toneSynth([])(text, opts);
+    keep = `${r.file}.keep.wav`;
+    fs.copyFileSync(r.file, keep);
+    return r;
+  };
+  const parts = await narrateGeminiStory(sections, 'wa-plain', { voice: 'Puck' }, { synth, align: () => heard4 });
+  try {
+    let at = 0;
+    parts.forEach((p, i) => {
+      const ref = `pixabay-pool/wa-plain-ref-${i}.wav`;
+      execFileSync(FF, ['-v', 'error', '-y', '-i', keep, '-ss', String(at), '-to', String(at + p.duration), '-c:a', 'pcm_s16le', ref]);
+      assert.ok(fs.readFileSync(ref).equals(fs.readFileSync(p.file)), `section ${i + 1} is byte for byte the cut the engine has always made`);
+      fs.rmSync(ref, { force: true });
+      at += p.duration;
+    });
+  } finally {
+    for (const p of parts) fs.rmSync(p.file, { force: true });
+    fs.rmSync(keep, { force: true });
+  }
 });

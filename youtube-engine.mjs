@@ -30,7 +30,7 @@ import { buildUrduShortsPrompt, buildUrduReviewPrompt, validUrduScript, validUrd
 import { geminiJson, DEFAULT_URDU_MODELS } from './lib/gemini-text.mjs';
 import { synthesizeSpeech } from './lib/gemini-tts.mjs';
 import { compareTranscript, transcribeAudio } from './lib/voice-check.mjs';
-import { parseSilenceDetect, expectedBoundaries, pickSectionCuts, speechWordTimings } from './lib/voice-split.mjs';
+import { parseSilenceDetect, expectedBoundaries, pickSectionCuts, speechWordTimings, wavLevelDb, quietSections } from './lib/voice-split.mjs';
 // 12-09 Everstoke story Shorts (kit script.storyKind 'moment') + per-line footage (kit brollMode 'per-line')
 import { buildMomentStoryPrompt, momentScriptProblems, normalizeMomentScript, momentLines, buildMomentReviewPrompt, momentReviewProblems } from './lib/moment-script.mjs';
 import { collectLineFootage, findLineClip, makeLineDeps, makeAskVision, sharedKeyBusy, splitPoint, cropFilter, pickFile, reviewPrompt, parseProblems, frameAt, MAX_VISION_CALLS, LINE_VISION_MODELS } from './lib/line-footage.mjs';
@@ -261,10 +261,17 @@ export async function narrateGeminiStory(sections, tag, brand, { synth = synthes
     const file = path.resolve(`${POOL_DIR}/yt-tts-${tag}-s${i}.wav`);
     const len = edges[i + 1] - edges[i];
     // 12-10 (kit endHold, diffday): the take's last sound fades over 60 ms, so
-    // a voice cut off mid-word ends softly instead of with a click
-    const tailFade = brand.endHold > 0 && i === sections.length - 1 && len > 0.2
-      ? ['-af', `afade=t=out:st=${(len - 0.06).toFixed(3)}:d=0.06`] : [];
-    runFfmpeg(['-y', '-i', full, '-ss', String(edges[i]), '-to', String(edges[i + 1]), ...tailFade, '-c:a', 'pcm_s16le', file]);
+    // a voice cut off mid-word ends softly instead of with a click.
+    // 12-12: this section is cut INSIDE the filter graph, on its own sample
+    // clock (atrim gives the same samples as -ss/-to). Cut with -ss/-to and
+    // faded in one command, the fade ran on the whole take's clock: by the
+    // last section it had long ended, and the section came out silent (owner:
+    // "the video is mute for the last sentence" — captions, no voice).
+    if (brand.endHold > 0 && i === sections.length - 1 && len > 0.2) {
+      runFfmpeg(['-y', '-i', full, '-af', `atrim=start=${edges[i]}:end=${edges[i + 1]},asetpts=N/SR/TB,afade=t=out:st=${(len - 0.06).toFixed(3)}:d=0.06`, '-c:a', 'pcm_s16le', file]);
+    } else {
+      runFfmpeg(['-y', '-i', full, '-ss', String(edges[i]), '-to', String(edges[i + 1]), '-c:a', 'pcm_s16le', file]);
+    }
     const local = silences
       .filter((x) => x.end > edges[i] && x.start < edges[i + 1])
       .map((x) => ({ start: x.start - edges[i], end: x.end - edges[i] }));
@@ -283,6 +290,19 @@ export async function narrateGeminiStory(sections, tag, brand, { synth = synthes
     }
     return { file, words, duration: len, engine: 'gemini' };
   });
+  // 12-12 (kit endHold, diffday): a section that came out silent must never
+  // reach the upload. The take check above listens to the whole take, before
+  // the cuts, so it cannot see this — the cut sections are measured instead.
+  // A failure here makes the caller's backup voice speak the Short. Kits
+  // without endHold skip it, as before.
+  if (brand.endHold > 0) {
+    const quiet = quietSections(parts.map((p) => wavLevelDb(fs.readFileSync(p.file))));
+    if (quiet.length) {
+      for (const p of parts) fs.rmSync(p.file, { force: true });
+      fs.rmSync(full, { force: true });
+      throw new Error(`voice section(s) ${quiet.map((i) => i + 1).join(', ')} of ${sections.length} came out silent`);
+    }
+  }
   fs.rmSync(full, { force: true });
   return parts;
 }
