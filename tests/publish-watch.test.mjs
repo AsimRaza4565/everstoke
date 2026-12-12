@@ -27,6 +27,14 @@ test('dueVideos: a paused day stays quiet (owner deleted the video on purpose)',
   assert.equal(dueVideos(next, at('2026-12-11T13:50:00Z')).length, 1);
 });
 
+test('dueVideos: a pause set for a later day does not silence an earlier video (12-12 fix)', () => {
+  // Thu 10 Dec, pausedUntil 12-11 ("no Short on 11 Dec"): the 10 Dec Short the owner swapped in still gets its "published"
+  const state = { pausedUntil: '2026-12-11', lastVideos: [{ videoId: 'thu', publishAt: '2026-12-10T22:35:00Z' }] };
+  const due = dueVideos(state, at('2026-12-10T22:50:00Z'));
+  assert.deepEqual(due.map((v) => v.videoId), ['thu']);
+  assert.deepEqual(videoEvents(due, { thu: 'public' }, {}).map((e) => [e.type, e.key]), [['published', 'published:thu']]);
+});
+
 test('videoEvents: live once, missed once, a late publish after a miss says so', () => {
   const v = [{ videoId: 'a', kind: 'Short', title: 'A', publishAt: '2026-12-10T22:35:00Z' }];
   assert.deepEqual(videoEvents(v, { a: 'public' }, {}).map((e) => [e.type, e.key, e.late]), [['published', 'published:a', false]]);
@@ -35,6 +43,18 @@ test('videoEvents: live once, missed once, a late publish after a miss says so',
   assert.deepEqual(videoEvents(v, {}, {}).map((e) => [e.type, e.status]), [['missed', 'missing']]);
   assert.deepEqual(videoEvents(v, { a: 'private' }, { 'missed:a': 'x' }), [], 'a miss is reported once');
   assert.equal(videoEvents(v, { a: 'public' }, { 'missed:a': 'x' })[0].late, true);
+});
+
+test('videoEvents: inside a paused stretch a removed video is not news, one that exists is reported', () => {
+  // the owner removed the video and paused the channel for several days
+  const state = { pausedUntil: '2026-12-31', lastVideos: [{ videoId: 'gone', publishAt: '2026-12-10T22:35:00Z' }] };
+  const due = dueVideos(state, at('2026-12-10T22:50:00Z'));
+  assert.deepEqual(videoEvents(due, {}, {}), [], 'removed by the owner: no message');
+  assert.deepEqual(videoEvents(due, { gone: 'private' }, {}).map((e) => [e.type, e.status]), [['missed', 'private']], 'still there, not public: reported');
+  assert.deepEqual(videoEvents(due, { gone: 'public' }, {}).map((e) => e.type), ['published']);
+  // once the pause is over, a removed video is news again
+  const later = { ...state, pausedUntil: '2026-12-09' };
+  assert.deepEqual(videoEvents(dueVideos(later, at('2026-12-10T22:50:00Z')), {}, {}).map((e) => [e.type, e.status]), [['missed', 'missing']]);
 });
 
 const everstoke = { slots: ['22:35'], longSlot: '21:00', shortDays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], docDays: ['Sun'] };
