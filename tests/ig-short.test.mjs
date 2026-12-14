@@ -92,5 +92,5 @@ test('IG segment filter: no fade from black, hook pushes in, captions + voice wi
 
 test('only channels with an Instagram account get the IG cut', () => {
   assert.equal(igHandle('everstoke'), '@everstoke_a5h');
-  assert.equal(igHandle('ankahi-tareekh'), '');
+  assert.equal(igHandle('ankahi-tareekh'), '@ankahi_tareekh_a5h');
 });

@@ -13,14 +13,18 @@ const FB_PAGE_TOKEN = process.env.FB_PAGE_TOKEN || '';
 
 const PAGE_MAP = {
   // everstoke adoption: Everstoke Page linked to IG @everstoke_a5h
-  'everstoke': '1454565747743660'
+  'everstoke': '1454565747743660',
+  // TO ENABLE ankahi-tareekh: set the Facebook Page ID linked to Ankahi's IG account
+  'ankahi-tareekh': '',
 };
 const HASHTAGS = {
   'everstoke': '#motivation #discipline #stoicism #mindset #selfimprovement',
+  'ankahi-tareekh': '#tareekh #urduhistory #historyinurdu #islamichistory #ankahitareekh',
 };
 
 let tokensCache = null;
 async function getPageToken(pageId) {
+  if (!pageId) return {};
   if (!tokensCache) {
     tokensCache = {};
     try {
@@ -111,6 +115,7 @@ async function createResumableReelContainer(igId, pageToken, videoBuffer, mediaT
 
 async function postIgReel(slug, videoBuffer, meta) {
   const pageId = PAGE_MAP[slug];
+  if (!pageId) { console.log(`  [ig] ${slug}: no FB Page ID in PAGE_MAP — skipped`); return null; }
   const { token: pageToken, igId } = await getPageToken(pageId);
   if (!pageToken || !igId) { console.log(`  ✗ IG: no linked account for ${slug}`); return null; }
 
@@ -253,6 +258,7 @@ if (process.argv.includes('--one')) {
 
     if (!chosen) { console.log(`[ig] ${dir}: nothing pending for this slot`); continue; }
     const { metaFile, stampKey, meta, videoPath } = chosen;
+    if (!PAGE_MAP[meta.slug]) { console.log(`[ig] ${dir}: no FB Page ID configured in PAGE_MAP — skipped`); continue; }
     let id = null;
     // #62 idempotency: a lost media_publish response or a crash between post
     // and mark must not double-publish — recent IG media captions are checked

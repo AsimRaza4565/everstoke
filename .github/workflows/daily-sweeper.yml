@@ -111,6 +111,16 @@ jobs:
             ig-outbox-everstoke-
             ig-outbox-everstoke-sweep-
 
+      - name: ♻️ Merge prior unposted IG reels (ankahi-tareekh)
+        if: ${{ hashFiles('fb-outbox/ankahi-tareekh/*.json*') != '' }}
+        uses: actions/cache/restore@v4
+        with:
+          path: fb-outbox/ankahi-tareekh
+          key: ig-outbox-restore-ankahi-tareekh-${{ github.run_id }}
+          restore-keys: |
+            ig-outbox-ankahi-tareekh-
+            ig-outbox-ankahi-tareekh-sweep-
+
       - name: 🧹 Prune episodes and already-posted IG reels
         if: ${{ hashFiles('fb-outbox/*/*') != '' }}
         run: node ig-crosspost.mjs --prune
@@ -121,6 +131,13 @@ jobs:
         with:
           path: fb-outbox/everstoke
           key: ig-outbox-everstoke-sweep-${{ github.run_id }}
+
+      - name: 📦 Keep healed reels for IG slot poster (ankahi-tareekh)
+        if: ${{ hashFiles('fb-outbox/ankahi-tareekh/*.json*') != '' }}
+        uses: actions/cache/save@v4
+        with:
+          path: fb-outbox/ankahi-tareekh
+          key: ig-outbox-ankahi-tareekh-sweep-${{ github.run_id }}
 
       - name: 💾 Commit logs back
         run: |

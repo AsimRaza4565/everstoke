@@ -47,6 +47,15 @@ jobs:
             ig-outbox-everstoke-
             ig-outbox-everstoke-sweep-
 
+      - name: ♻️ Restore ankahi-tareekh reels
+        uses: actions/cache@v4
+        with:
+          path: fb-outbox/ankahi-tareekh
+          key: ig-outbox-ankahi-tareekh-${{ github.run_id }}
+          restore-keys: |
+            ig-outbox-ankahi-tareekh-
+            ig-outbox-ankahi-tareekh-sweep-
+
       # 12-10: the duplicate restore step (same path + key) was removed — its
       # save always failed with "another job may be creating this cache"
 
