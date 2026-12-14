@@ -332,23 +332,24 @@
   },
   "diffday": {
     "uploadsToday": {
-      "date": "2026-12-10",
+      "date": "2026-12-13",
       "count": 1
     },
-    "lastRunDate": "2026-12-11",
+    "lastRunDate": "2026-12-14",
     "pausedUntil": "2026-12-10",
     "healedDate": "2026-12-08",
     "healedCount": 1,
     "usedTrendSeeds": [
       "dd:4sMBipytd",
       "dd:NxnTbehyr",
-      "dd:NhKTYPMPG"
+      "dd:NhKTYPMPG",
+      "software engineering in 2026"
     ],
     "cooldownSeeds": [],
     "todayTopics": [
       {
-        "at": "2026-12-11",
-        "topic": "dd:NhKTYPMPG"
+        "at": "2026-12-14",
+        "topic": "software engineering in 2026"
       }
     ],
     "titleHistory": [
@@ -363,13 +364,17 @@
       {
         "t": "How Spotify Cut Claude Tokens 90%",
         "at": "2026-12-11T13:00:00Z"
+      },
+      {
+        "t": "Software Engineering In 2026?",
+        "at": "2026-12-14T13:00:00Z"
       }
     ],
     "lastVideos": [
       {
-        "videoId": "jUbr0y2-RXs",
-        "publishAt": "2026-12-11T13:00:00Z",
-        "title": "How Spotify Cut Claude Tokens 90%",
+        "videoId": "M4IhRyosjY4",
+        "publishAt": "2026-12-14T13:00:00Z",
+        "title": "Software Engineering In 2026?",
         "comment": "Will this change how you work? 👇 Tell us in the comments."
       }
     ],
