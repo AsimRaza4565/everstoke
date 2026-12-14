@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { hostImagePublicly } from './threads-publisher.mjs';
-import { buildIgCaption, isIgReelEligible, selectNextIgSlot } from './lib/ig-format.mjs';
+import { ankahiBackfillSlotPolicy, buildIgCaption, isIgReelEligible, selectNextIgSlot } from './lib/ig-format.mjs';
 
 import { loadEnv } from './lib/env.mjs';
 loadEnv();
@@ -231,6 +231,10 @@ if (process.argv.includes('--one')) {
   for (const dir of fs.existsSync('fb-outbox') ? fs.readdirSync('fb-outbox') : []) {
     const d = path.join('fb-outbox', dir);
     if (!fs.statSync(d).isDirectory()) continue;
+    // TEMP (ankahi-backfill, 2026-12-14): keep Ankahi on 03:05 UTC (old) + 15:05 UTC (new)
+    // and skip Everstoke's 22:20 UTC slot. Remove these 3 lines + import once backlog clears.
+    const backfill = ankahiBackfillSlotPolicy(dir, { force: forceSlot });
+    if (backfill.skip) { console.log(`[ig] ${dir}: outside backfill slot window (03:05 / 15:05 UTC) — skipped`); continue; }
     const posted = new Set(st[dir]?.posted || []);
     const entries = fs.readdirSync(d)
       .filter(f => (f.endsWith('.json') || f.endsWith('.fb-done')) && !f.endsWith('.done'))
@@ -243,7 +247,11 @@ if (process.argv.includes('--one')) {
         return { filename: f, metaFile: mf, meta: m, videoPath: vp, videoExists, fileBytes };
       });
 
-    const { chosen, skippedIneligible, missingVideo, deferred, skippedTitle } = selectNextIgSlot(entries, posted, { force: forceSlot, skipTitles: st[dir]?.skipTitles || [] });
+    const { chosen, skippedIneligible, missingVideo, deferred, skippedTitle } = selectNextIgSlot(entries, posted, {
+      force: forceSlot,
+      skipTitles: st[dir]?.skipTitles || [],
+      newest: backfill.newest, // TEMP (ankahi-backfill, 2026-12-14): remove once backlog clears
+    });
     // 12-10: a reel the owner removed (its YouTube video was deleted) is marked done, never posted
     for (const item of skippedTitle || []) {
       console.log(`[ig] ${dir}: skipped by owner (${item.filename})`);
