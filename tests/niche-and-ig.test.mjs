@@ -217,3 +217,25 @@ test('isReadyForIgSlot and selectNextIgSlot defer future YT Shorts and pick olde
   const res4 = selectNextIgSlot([tomorrowScheduled], new Set(), { nowMs: manualRunAt, force: true });
   assert.equal(res4.chosen?.filename, '1796260272639-s0.json');
 });
+
+test('buildIgCaption formats ankahi-tareekh captions without duplicating Roman Urdu follow line', () => {
+  const caption = buildIgCaption({
+    slug: 'ankahi-tareekh',
+    title: 'Baghdad Ki Khoi Hui Kitab',
+    description: [
+      'San 1258 mein Baghdad ke andar kya hua tha?',
+      '',
+      'Bait-ul-Hikma ki tareekh aur woh raaz jo aaj bhi zinda hai.',
+      '',
+      'Tareekh ki aur ankahi kahaniyon ke liye Ankahi Tareekh ko follow karein.',
+      '#urduhistory #tareekh #history',
+    ].join('\n'),
+  }, '#tareekh #urduhistory #historyinurdu #islamichistory #ankahitareekh');
+
+  assert.ok(caption.includes('Baghdad Ki Khoi Hui Kitab'));
+  assert.ok(!caption.includes('Ankahi Tareekh ko follow karein'));
+  assert.ok(!caption.includes('#urduhistory #tareekh #history\n'));
+  assert.ok(caption.includes('Tareekh ki aur ankahi kahaniyon ke liye'));
+  assert.ok(caption.includes('#islamichistory #ankahitareekh'));
+  assert.ok(!caption.includes('daily discipline'));
+});
