@@ -14,8 +14,8 @@ const FB_PAGE_TOKEN = process.env.FB_PAGE_TOKEN || '';
 const PAGE_MAP = {
   // everstoke adoption: Everstoke Page linked to IG @everstoke_a5h
   'everstoke': '1454565747743660',
-  // TO ENABLE ankahi-tareekh: set the Facebook Page ID linked to Ankahi's IG account
-  'ankahi-tareekh': '',
+  // Ankahi Tareekh Page linked to IG @ankahi_tareekh_a5h
+  'ankahi-tareekh': '1542832752243055',
 };
 const HASHTAGS = {
   'everstoke': '#motivation #discipline #stoicism #mindset #selfimprovement',
