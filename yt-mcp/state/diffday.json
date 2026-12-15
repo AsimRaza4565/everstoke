@@ -1,9 +1,9 @@
 {
   "uploadsToday": {
-    "date": "2026-12-13",
+    "date": "2026-12-14",
     "count": 1
   },
-  "lastRunDate": "2026-12-14",
+  "lastRunDate": "2026-12-15",
   "pausedUntil": "2026-12-10",
   "healedDate": "2026-12-08",
   "healedCount": 1,
@@ -11,13 +11,14 @@
     "dd:4sMBipytd",
     "dd:NxnTbehyr",
     "dd:NhKTYPMPG",
-    "software engineering in 2026"
+    "software engineering in 2026",
+    "dd:dtgt2WW77"
   ],
   "cooldownSeeds": [],
   "todayTopics": [
     {
-      "at": "2026-12-14",
-      "topic": "software engineering in 2026"
+      "at": "2026-12-15",
+      "topic": "dd:dtgt2WW77"
     }
   ],
   "titleHistory": [
@@ -36,13 +37,17 @@
     {
       "t": "Software Engineering In 2026?",
       "at": "2026-12-14T13:00:00Z"
+    },
+    {
+      "t": "Mitchell Hashimoto Runs Dozens Of Agents",
+      "at": "2026-12-15T13:00:00Z"
     }
   ],
   "lastVideos": [
     {
-      "videoId": "M4IhRyosjY4",
-      "publishAt": "2026-12-14T13:00:00Z",
-      "title": "Software Engineering In 2026?",
+      "videoId": "ulXj40Jomss",
+      "publishAt": "2026-12-15T13:00:00Z",
+      "title": "Mitchell Hashimoto Runs Dozens Of Agents",
       "comment": "Will this change how you work? 👇 Tell us in the comments."
     }
   ],
