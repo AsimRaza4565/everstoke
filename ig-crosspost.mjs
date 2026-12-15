@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { hostImagePublicly } from './threads-publisher.mjs';
 import { ankahiBackfillSlotPolicy, buildIgCaption, isIgReelEligible, selectNextIgSlot } from './lib/ig-format.mjs';
+import { channelName, igFailedText, postSlack, publishedText } from './lib/slack.mjs';
 
 import { loadEnv } from './lib/env.mjs';
 loadEnv();
@@ -23,15 +24,18 @@ const HASHTAGS = {
 };
 
 let tokensCache = null;
+let tokensCacheErr = '';
 async function getPageToken(pageId) {
   if (!pageId) return {};
   if (!tokensCache) {
     tokensCache = {};
+    tokensCacheErr = '';
     try {
       const res = await fetch(`https://graph.facebook.com/v20.0/me/accounts?fields=id,name,access_token,instagram_business_account{username,id}&limit=500&access_token=${encodeURIComponent(FB_PAGE_TOKEN)}`);
       const data = await res.json();
+      if (data.error?.message) tokensCacheErr = data.error.message;
       for (const p of data.data || []) tokensCache[p.id] = { token: p.access_token, igId: p.instagram_business_account?.id || null };
-    } catch { }
+    } catch (e) { tokensCacheErr = e?.message || ''; }
 
     // If FB_PAGE_TOKEN is a direct Page Access Token, /me IS the Page itself
     if (!tokensCache[pageId]) {
@@ -44,14 +48,14 @@ async function getPageToken(pageId) {
       } catch { }
     }
   }
-  return tokensCache[pageId] || {};
+  return tokensCache[pageId] || { error: tokensCacheErr };
 }
 
 function seoCaption(meta) {
   return buildIgCaption(meta, HASHTAGS[meta.slug] || '#motivation #mindset #success');
 }
 
-async function createIgContainer(igId, pageToken, payload) {
+async function createIgContainer(igId, pageToken, payload, onError) {
   const res = await fetch(`https://graph.facebook.com/v21.0/${igId}/media?access_token=${encodeURIComponent(pageToken)}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -59,13 +63,15 @@ async function createIgContainer(igId, pageToken, payload) {
   });
   const data = await res.json();
   if (!data.id) {
-    console.log('  ✗ IG container failed:', JSON.stringify(data).slice(0, 140));
+    const msg = `IG container failed: ${JSON.stringify(data).slice(0, 140)}`;
+    console.log(`  ✗ ${msg}`);
+    onError?.(msg);
     return null;
   }
   return data;
 }
 
-async function waitForIgContainer(pageToken, creationId) {
+async function waitForIgContainer(pageToken, creationId, onError) {
   let status = 'IN_PROGRESS';
   for (let i = 0; i < 60; i++) { // #64: 6 min — longer encodes were dropped for the slot at 3 min
     await new Promise(r => setTimeout(r, 6000));
@@ -74,23 +80,27 @@ async function waitForIgContainer(pageToken, creationId) {
     status = stData.status_code;
     if (status === 'FINISHED') return true;
     if (status === 'ERROR') {
-      console.log('  ✗ IG container ERROR:', JSON.stringify(stData.status || stData).slice(0, 160));
+      const msg = `IG container ERROR: ${JSON.stringify(stData.status || stData).slice(0, 160)}`;
+      console.log(`  ✗ ${msg}`);
+      onError?.(msg);
       return false;
     }
     console.log(`  [ig] processing... (${status})`);
   }
-  console.log('  ✗ IG: container not FINISHED —', status);
+  const msg = `IG: container not FINISHED — ${status}`;
+  console.log(`  ✗ ${msg}`);
+  onError?.(msg);
   return false;
 }
 
-async function createResumableReelContainer(igId, pageToken, videoBuffer, mediaType, caption) {
+async function createResumableReelContainer(igId, pageToken, videoBuffer, mediaType, caption, onError) {
   console.log('  [ig] trying Meta resumable upload fallback...');
   const init = await createIgContainer(igId, pageToken, {
     media_type: mediaType,
     upload_type: 'resumable',
     caption,
     share_to_feed: true
-  });
+  }, onError);
   if (!init?.id) return null;
 
   const uploadUrl = init.uri || `https://rupload.facebook.com/ig-api-upload/v21.0/${init.id}`;
@@ -107,17 +117,24 @@ async function createResumableReelContainer(igId, pageToken, videoBuffer, mediaT
   });
   if (!upRes.ok) {
     const errTxt = (await upRes.text()).slice(0, 160);
-    console.log(`  ✗ IG resumable upload failed (HTTP ${upRes.status}): ${errTxt}`);
+    const msg = `IG resumable upload failed (HTTP ${upRes.status}): ${errTxt}`;
+    console.log(`  ✗ ${msg}`);
+    onError?.(msg);
     return null;
   }
-  return (await waitForIgContainer(pageToken, init.id)) ? init.id : null;
+  return (await waitForIgContainer(pageToken, init.id, onError)) ? init.id : null;
 }
 
-async function postIgReel(slug, videoBuffer, meta) {
+async function postIgReel(slug, videoBuffer, meta, { onError } = {}) {
   const pageId = PAGE_MAP[slug];
   if (!pageId) { console.log(`  [ig] ${slug}: no FB Page ID in PAGE_MAP — skipped`); return null; }
-  const { token: pageToken, igId } = await getPageToken(pageId);
-  if (!pageToken || !igId) { console.log(`  ✗ IG: no linked account for ${slug}`); return null; }
+  const { token: pageToken, igId, error: tokenErr } = await getPageToken(pageId);
+  if (!pageToken || !igId) {
+    const msg = tokenErr ? `IG token/account error for ${slug}: ${tokenErr}` : `IG: no linked account for ${slug}`;
+    console.log(`  ✗ ${msg}`);
+    onError?.(msg);
+    return null;
+  }
 
   const mediaType = meta.kind === 'episode' ? 'VIDEO' : 'REELS';
   const caption = seoCaption(meta);
@@ -131,8 +148,8 @@ async function postIgReel(slug, videoBuffer, meta) {
       video_url: hosted,
       caption,
       share_to_feed: true
-    });
-    if (created?.id && await waitForIgContainer(pageToken, created.id)) {
+    }, onError);
+    if (created?.id && await waitForIgContainer(pageToken, created.id, onError)) {
       creationId = created.id;
     }
   } else {
@@ -140,7 +157,7 @@ async function postIgReel(slug, videoBuffer, meta) {
   }
 
   if (!creationId) {
-    creationId = await createResumableReelContainer(igId, pageToken, videoBuffer, mediaType, caption);
+    creationId = await createResumableReelContainer(igId, pageToken, videoBuffer, mediaType, caption, onError);
   }
   if (!creationId) return null;
 
@@ -154,7 +171,9 @@ async function postIgReel(slug, videoBuffer, meta) {
     pubData = await fetch(`https://graph.facebook.com/v21.0/${igId}/media_publish?creation_id=${creationId}&access_token=${encodeURIComponent(pageToken)}`, { method: 'POST' }).then(r => r.json());
   }
   if (pubData.id) { console.log(`  ✓ IG Reel PUBLISHED → @${(await getPageToken(pageId), '')}${meta.slug} (post ${pubData.id})`); return pubData.id; }
-  console.log('  ✗ IG publish failed:', JSON.stringify(pubData).slice(0, 140));
+  const msg = `IG publish failed: ${JSON.stringify(pubData).slice(0, 140)}`;
+  console.log(`  ✗ ${msg}`);
+  onError?.(msg);
   return null;
 }
 
@@ -289,9 +308,10 @@ if (process.argv.includes('--one')) {
         }
       }
     } catch { }
+    let lastErr = '';
     for (let a = 1; a <= 2 && !id; a++) {
-      try { id = await postIgReel(meta.slug, fs.readFileSync(videoPath), meta); }
-      catch (e) { console.log(`  ✗ attempt ${a} network error: ${e.message}`); if (a < 2) await new Promise(r => setTimeout(r, 5000)); }
+      try { id = await postIgReel(meta.slug, fs.readFileSync(videoPath), meta, { onError: (m) => { lastErr = m; } }); }
+      catch (e) { lastErr = e.message; console.log(`  ✗ attempt ${a} network error: ${e.message}`); if (a < 2) await new Promise(r => setTimeout(r, 5000)); }
     }
     if (id) {
       st[dir] = st[dir] || { posted: [] };
@@ -300,8 +320,10 @@ if (process.argv.includes('--one')) {
       saveSlotState(st);
       try { fs.renameSync(metaFile, metaFile + '.done'); } catch (e) { console.log(`  ⚠ [ig] mark rename failed: ${e.message} — state marks it posted`); }
       console.log(`[ig] ${dir}: slot reel posted (${stampKey})`);
+      await postSlack(publishedText({ name: channelName(meta.slug), kind: 'IG Reel' }), { slug: meta.slug });
     } else {
       console.log(`[ig] ${dir}: post failed — retrying at next slot`);
+      await postSlack(igFailedText({ name: channelName(meta.slug), reason: lastErr }), { slug: meta.slug });
     }
     await new Promise(r => setTimeout(r, 3000));
   }

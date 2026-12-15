@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {
   webhookFor, fmtTime, plainReason, briefReason, plainStep, pickErrorLine, postSlack, slackAlert,
-  readDeferred, slugFromTitle, scheduledText, publishedText, missedText, noVideoText, alertText, runSummaryText, runFailedText, channelName,
+  readDeferred, slugFromTitle, scheduledText, publishedText, missedText, noVideoText, igFailedText, alertText, runSummaryText, runFailedText, channelName,
 } from '../lib/slack.mjs';
 import { sendAlert } from '../lib/ntfy-alert.mjs';
 
@@ -144,4 +144,21 @@ test('slugFromTitle and channelName', () => {
   assert.equal(slugFromTitle('Everstoke Sweeper Report'), null);
   assert.equal(channelName('everstoke'), 'Everstoke');
   assert.equal(channelName('some-new-channel', '/no/such/file.json'), 'Some New Channel');
+});
+
+test('IG Reel Slack notices match YouTube format and map Meta errors cleanly', () => {
+  assert.equal(publishedText({ name: 'Ankahi Tareekh', kind: 'IG Reel' }), ':white_check_mark: *Ankahi Tareekh*: IG Reel published');
+  assert.equal(publishedText({ name: 'Everstoke', kind: 'IG Reel' }), ':white_check_mark: *Everstoke*: IG Reel published');
+  assert.equal(
+    igFailedText({ name: 'Ankahi Tareekh', reason: 'IG resumable upload failed (HTTP 400): {"debug_info":{"type":"ProcessingFailedError"}}' }),
+    ':x: *Ankahi Tareekh*: IG Reel not published — Instagram upload processing failed (will retry next slot)'
+  );
+  assert.equal(
+    igFailedText({ name: 'Everstoke', reason: 'IG token/account error for everstoke: Error validating access token' }),
+    ':x: *Everstoke*: IG Reel not published — Meta/IG token expired or page unlinked'
+  );
+  assert.equal(
+    igFailedText({ name: 'Ankahi Tareekh' }),
+    ':x: *Ankahi Tareekh*: IG Reel not published — upload failed (will retry next slot)'
+  );
 });

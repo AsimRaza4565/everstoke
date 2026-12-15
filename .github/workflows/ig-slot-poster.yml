@@ -20,6 +20,7 @@ concurrency:
 # State commits below need write access (default-token restrictions would silently break them — see issue #70)
 permissions:
   contents: write
+  actions: read # the Slack failure notice reads which step failed
 
 jobs:
   post:
@@ -69,6 +70,7 @@ jobs:
       - name: 📸 Post one reel per channel
         env:
           FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
         run: |
           mkdir -p fb-outbox
           node ig-crosspost.mjs --one
@@ -85,3 +87,11 @@ jobs:
           git add yt-mcp/ig-state.json yt-mcp/state/ || true
           git diff --cached --quiet || git commit -m "ig slot state [skip ci]"
           git push || true
+
+      - name: 📣 Tell Slack this job failed
+        if: ${{ failure() || cancelled() }}
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          JOB_STATUS: ${{ job.status }}
+          GH_TOKEN: ${{ github.token }}
+        run: node slack-notify.mjs run-failed
