@@ -1,11 +1,10 @@
 {
   "uploadsToday": {
-    "date": "2026-12-14",
+    "date": "2026-12-15",
     "count": 1
   },
-  "lastRunDate": "2026-12-15",
+  "lastRunDate": "2026-12-16",
   "usedTrendSeeds": [
-    "Failure Fueled Eminem's Rise: Meet Slim Shady! #shorts",
     "His Favorite Player Got Traded And He Didn't Believe It 😭💔",
     "Stop relying on motivation. Watch this. #shorts",
     "El hombre más poderoso del mundo escribía un diario secreto para regañarse",
@@ -44,7 +43,8 @@
     "Discipline Now, Freedom Later",
     "🥾 Preparing For Duty: A Soldier's Morning Routine #india #army #indianarmy #ekmotahathighumechala",
     "001 - You've always been nobody. #motivation #masteringdiscipline #mindset",
-    "Distraction vs Monk Mode: Which are you? #discipline #focus #mindset"
+    "Distraction vs Monk Mode: Which are you? #discipline #focus #mindset",
+    "Everyone Swam Back Up. Monk Mode Hit Gold."
   ],
   "cooldownSeeds": [
     "#Stoicism#StoicQuotes #SelfRespect#Mentaliy #Philosophy#InnerPeace #Discipline#Wisdom #StoicMindset",
@@ -63,7 +63,7 @@
   "todayTopics": [
     {
       "at": "2026-12-16",
-      "topic": "Distraction vs Monk Mode: Which are you? #discipline #focus #mindset"
+      "topic": "Everyone Swam Back Up. Monk Mode Hit Gold."
     }
   ],
   "titleHistory": [
@@ -222,9 +222,20 @@
     {
       "t": "The Emperor Who Reminded Himself He Was Nobody",
       "at": "2026-12-15T22:35:00Z"
+    },
+    {
+      "t": "Why He Wrote On The Frontlines",
+      "at": "2026-12-16T22:35:00Z"
     }
   ],
-  "lastVideos": [],
+  "lastVideos": [
+    {
+      "videoId": "goZL0ZruOzo",
+      "publishAt": "2026-12-16T22:35:00Z",
+      "title": "Why He Wrote On The Frontlines",
+      "comment": "What would you have done in their place? 👇 Subscribe for one true story every day."
+    }
+  ],
   "deepdiveDate": "2026-12-13",
   "healedDate": "2026-12-02",
   "healedCount": 1,
