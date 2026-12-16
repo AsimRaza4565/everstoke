@@ -422,13 +422,42 @@ export function joinSpokenNumbers(words) {
 }
 
 // Build Nastaliq ASS heading specs for Urdu Shorts (shared between YouTube and IG cuts).
-export function buildUrduHeadings(ur, brand = {}, { pop = true } = {}) {
+export function buildUrduHeadings(ur, brand = {}, { pop = true, shadow = undefined } = {}) {
   if (!ur) return [];
   const bigColor = brand.headingColor ? assColor(brand.headingColor) : ASS_YELLOW;
-  return [
-    ur.kicker ? { text: ur.kicker, y: 330, size: 84, color: assColor(brand.accent) } : null,
-    ur.big ? { text: ur.big, y: ur.kicker ? 640 : 620, size: ur.kicker ? 150 : 170, color: bigColor, pop } : null,
-  ].filter(Boolean);
+  const out = [];
+  if (ur.kicker) out.push({ text: ur.kicker, y: 330, size: 84, color: assColor(brand.accent) });
+  if (ur.big) {
+    if (ur.multiline) {
+      const lines = urduThumbLines(ur.big);
+      const longest = Math.max(1, ...lines.map((l) => l.length));
+      const size = Math.min(lines.length === 1 ? 300 : lines.length === 2 ? 260 : 220, Math.floor(5200 / longest));
+      const gap = Math.round(size * 0.62);
+      const center = ur.kicker ? 760 : 700;
+      const top = center - ((lines.length - 1) * gap) / 2;
+      lines.forEach((text, k) => {
+        out.push({
+          text,
+          y: Math.round(top + k * gap),
+          size,
+          outline: Math.max(8, Math.round(size / 16)),
+          shadow: shadow ?? 6,
+          color: k === lines.length - 1 ? bigColor : ASS_WHITE,
+          pop,
+        });
+      });
+    } else {
+      out.push({
+        text: ur.big,
+        y: ur.kicker ? 640 : 620,
+        size: ur.kicker ? 150 : 170,
+        color: bigColor,
+        pop,
+        ...(shadow !== undefined ? { shadow } : {}),
+      });
+    }
+  }
+  return out;
 }
 
 export function buildAssCaptions(words, opts = {}) {
@@ -1205,7 +1234,7 @@ function runFfmpeg(args, opts = {}) {
  */
 // cut (12-09, per-line footage): hard cuts, no fade from black on the first
 // frame and no dip to black at the end of each ~3 s shot. Off = unchanged.
-export function buildShortSegmentFilter({ index, dur, assFile = null, cut = false, zoomHook = false }) {
+export function buildShortSegmentFilter({ index, dur, assFile = null, cut = false, zoomHook = false, noFadeIn = false }) {
   // min(iw,ih*9/16) handles both landscape and narrow/portrait clips; setsar=1 +
   // fps=30 + format=yuv420p prevent SAR/timebase mismatches in concat when sections
   // use different source clips (yuv420p odd-width crop rounds 1215->1214 and shifts SAR).
@@ -1214,7 +1243,7 @@ export function buildShortSegmentFilter({ index, dur, assFile = null, cut = fals
       ? `fps=30,scale=1620:2880,zoompan=z='min(1+0.0009*on,1.12)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1080x1920:fps=30,`
       : `scale=1080:1920,`);
   const chain = frame + `setsar=1,setpts=PTS-STARTPTS,format=yuv420p,eq=saturation=1.04:contrast=1.06` +
-    (cut ? '' : (index === 0 ? `,fade=t=in:st=0:d=0.4` : ``) + `,fade=t=out:st=${Math.max(0, dur - 0.35).toFixed(1)}:d=0.35`) + `[bv];` +
+    (cut ? '' : (index === 0 && !noFadeIn ? `,fade=t=in:st=0:d=0.4` : ``) + `,fade=t=out:st=${Math.max(0, dur - 0.35).toFixed(1)}:d=0.35`) + `[bv];` +
     `[1:v]scale=1080:1920,setsar=1[sc];[bv][sc]overlay=0:0[base];[base][3:v]overlay=0:0[ov]`;
   if (assFile) {
     return chain + `;[ov]ass=${assFile}:fontsdir=image-tools/fonts,fps=fps=30:round=near,setsar=1,format=yuv420p[v];[2:a]apad,atrim=0:${dur},asetpts=PTS-STARTPTS[a]`;
@@ -1432,10 +1461,16 @@ export function buildShortSections(script, brand = {}) {
       ? (script.subject || '')
       : (script.storyKind === 'moment' ? 'REMEMBER THIS' : 'YOUR TAKE?');
   if (isUrdu) {
+    const frame0Hook = brand.frame0Hook === true;
+    const hookKicker = kick.hook !== undefined ? kick.hook : 'AAKHIR TAK DEKHEIN';
+    const hookKickerUr = kick.hookUr !== undefined ? kick.hookUr : 'آخر تک دیکھیں';
+    const hookUrBig = frame0Hook ? (script.hookUr || script.screenHookUr || '') : (script.screenHookUr || '');
     return [
-      { text: script.hookUr, cap: urduCaps ? script.hookUr : script.hook, kicker: kick.hook || 'AAKHIR TAK DEKHEIN', big: script.hook,
+      { text: script.hookUr, cap: urduCaps ? script.hookUr : script.hook, kicker: hookKicker, big: script.hook,
         yearDigits: urduCaps ? script.hook : undefined,
-        ur: urduCaps ? { kicker: kick.hookUr || 'آخر تک دیکھیں', big: script.screenHookUr || '' } : null },
+        hideCaptions: frame0Hook && urduCaps && Boolean(hookUrBig),
+        noPopFade: frame0Hook,
+        ur: urduCaps ? { kicker: hookKickerUr, big: hookUrBig, ...(frame0Hook ? { multiline: true } : {}) } : null },
       ...(script.points || []).map((p) => ({ text: p.ur, cap: urduCaps ? p.ur : p.line, big: p.title,
         yearDigits: urduCaps ? p.line : undefined,
         ur: urduCaps && p.titleUr ? { big: p.titleUr } : null })),
@@ -1636,7 +1671,7 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
     const capWords = !igPlan.captions ? [] : (sec.capSkip ? squeezed.words.slice(sec.capSkip) : squeezed.words);
     const igUr = igPlan.card.ur;
     // Hook heading renders without fade-in (pop: false) so frame 0 shows the title cleanly
-    const igHeadings = buildUrduHeadings(igUr, brand, { pop: i > 0 });
+    const igHeadings = buildUrduHeadings(igUr, brand, { pop: i > 0, ...(igUr?.multiline ? { shadow: 6 } : {}) });
     fs.writeFileSync(igAss, buildAssCaptions(capWords, urduCaps ? { urdu: true, headings: igHeadings, dur } : capStyle), 'utf8');
     const igCard = await renderSectionCard(page.id, brand.accent, igUr ? { kicker: '', big: '' } : { ...igPlan.card, noFooter: false }, ig.handle, brand.kwShort);
     const clip = ig.shots[i] || baseClip;
@@ -1687,13 +1722,14 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
       // kicker in the channel accent; the title (beat title or the hook's short
       // text hook) in Everstoke's caption yellow with shadow + pop, while the
       // captions stay white: title and captions never look alike
-      const headings = buildUrduHeadings(sec.ur, brand, { pop: true });
-      fs.writeFileSync(assFile, buildAssCaptions(sec.capSkip ? narration.words.slice(sec.capSkip) : narration.words, urduCaps ? { urdu: true, headings, dur } : capStyle), 'utf8');
+      const headings = buildUrduHeadings(sec.ur, brand, { pop: !sec.noPopFade, ...(sec.noPopFade ? { shadow: 6 } : {}) });
+      const capWords = sec.hideCaptions ? [] : (sec.capSkip ? narration.words.slice(sec.capSkip) : narration.words);
+      fs.writeFileSync(assFile, buildAssCaptions(capWords, urduCaps ? { urdu: true, headings, dur } : capStyle), 'utf8');
       inputs = ['-i', narration.file];
     } else {
       inputs = ['-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo'];
     }
-    const filter = buildShortSegmentFilter({ index: i, dur, assFile, cut: perLine, zoomHook: brand.zoomHook === true });
+    const filter = buildShortSegmentFilter({ index: i, dur, assFile, cut: perLine, zoomHook: brand.zoomHook === true, noFadeIn: brand.frame0Hook === true });
     const secClip = sectionClips[i] || baseClip; // per-section themed footage
     runFfmpeg(['-y', '-stream_loop', '-1', '-ss', String(secClip.start), '-i', secClip.file, '-i', scrimFile,
       ...inputs, '-i', card, '-filter_complex', filter, '-map', '[v]', '-map', '[a]',
