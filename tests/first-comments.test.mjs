@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { dueComments, hasOwnComment } from '../lib/first-comments.mjs';
 
 const now = new Date('2026-12-05T22:55:00Z');
@@ -33,4 +34,13 @@ test('only a comment by the channel itself counts as already posted', () => {
   assert.equal(hasOwnComment([thread('UC_VIEWER')]), false);
   assert.equal(hasOwnComment([thread('UC_VIEWER'), thread('UC_OWN')]), true);
   assert.equal(hasOwnComment([]), false);
+});
+
+test('channel firstComment config and yt-daily fallback contain no subscribe ask', () => {
+  const reg = JSON.parse(fs.readFileSync('yt-mcp/studio-channels.json', 'utf8'));
+  for (const ch of reg.channels || []) {
+    assert.doesNotMatch(String(ch?.kit?.firstComment || ''), /\bsubscribe\b/i, `${ch.slug} firstComment`);
+  }
+  const src = fs.readFileSync('yt-daily.mjs', 'utf8');
+  assert.doesNotMatch(src, /Subscribe for daily/, 'yt-daily fallback comment must not ask to subscribe');
 });

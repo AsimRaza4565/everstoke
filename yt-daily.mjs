@@ -472,7 +472,7 @@ EXISTING VIDEO TITLES on this channel — your thumb_headline MUST NOT duplicate
         await archiveUpload(videoId, `fb-outbox/${slug}/${stamp}.mp4`, (m) => console.log('  ' + m));
       }
     } catch (e) { console.log(`  [archive] skipped: ${String(e.message).slice(0, 60)}`); }
-    results.push({ videoId, publishAt, title: meta.title, comment: b.firstComment || `Which one hit hardest? 👇 Subscribe for daily ${b.kwShort}.` });
+    results.push({ videoId, publishAt, title: meta.title, comment: b.firstComment || `Which one hit hardest? 👇` });
 
     // ---- Video frames → FB image posts ----
     // 2026-10-23 owner: platforms paused (YouTube-only focus) — skip FB images
