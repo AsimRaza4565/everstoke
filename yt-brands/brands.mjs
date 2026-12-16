@@ -40,8 +40,14 @@ export const BRANDS = [
     // 12-09: one true story per Short (lib/moment-script.mjs) and one matching
     // clip per spoken line (lib/line-footage.mjs). The registry entry in
     // yt-mcp/studio-channels.json carries the same values and wins.
-    script: { format: 'story', storyKind: 'moment', targetSeconds: 36, beatsMin: 8, beatsMax: 10, lineWords: '6-12', wordsMin: 80, wordsMax: 120 },
+    script: { format: 'story', storyKind: 'moment', targetSeconds: 24, minSeconds: 12, beatsMin: 4, beatsMax: 8, lineWords: '5-11', wordsMin: 45, wordsMax: 105 },
     brollMode: 'per-line',
+    tightPacing: true,
+    ttsSpeed: 1.08,
+    zoomHook: true,
+    cleanCards: true,
+    musicFadeOut: 0.05,
+    retentionFeedback: true,
   },
   {
     slug: 'escrow-estate',

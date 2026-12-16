@@ -28,9 +28,10 @@ import { loadEnv } from './lib/env.mjs';
 import { urduThumbLines } from './lib/urdu-doc.mjs';
 import { buildUrduShortsPrompt, buildUrduReviewPrompt, validUrduScript, validUrduReview, normalizeUrduScript, digitizeUrduYears } from './lib/urdu-script.mjs';
 import { geminiJson, DEFAULT_URDU_MODELS } from './lib/gemini-text.mjs';
-import { synthesizeSpeech } from './lib/gemini-tts.mjs';
+import { synthesizeSpeech, wavDurationSec } from './lib/gemini-tts.mjs';
 import { compareTranscript, transcribeAudio } from './lib/voice-check.mjs';
 import { parseSilenceDetect, expectedBoundaries, pickSectionCuts, speechWordTimings, wavLevelDb, quietSections } from './lib/voice-split.mjs';
+import { planSectionTightening } from './lib/tight-pacing.mjs';
 // 12-09 Everstoke story Shorts (kit script.storyKind 'moment') + per-line footage (kit brollMode 'per-line')
 import { buildMomentStoryPrompt, momentScriptProblems, normalizeMomentScript, momentLines, buildMomentReviewPrompt, momentReviewProblems } from './lib/moment-script.mjs';
 import { collectLineFootage, findLineClip, makeLineDeps, makeAskVision, sharedKeyBusy, splitPoint, cropFilter, pickFile, reviewPrompt, parseProblems, frameAt, MAX_VISION_CALLS, LINE_VISION_MODELS } from './lib/line-footage.mjs';
@@ -136,6 +137,7 @@ function resolvePython() {
 // opts.edgeVoice (12-09): the Edge voice narrate.py uses (YT_EDGE_VOICE);
 // unset = its default (Brian). opts.keepCaps: acronyms stay capitals
 // (YT_TTS_KEEP_CAPS) so "AUR" is spelled, not read as "aur".
+// opts.speed / opts.tight (12-16): pace multiplier + tighter OpenAI instructions.
 function narrate(scriptText, tag, voice = '', opts = {}) {
   const py = resolvePython();
   if (!py) return null;
@@ -147,18 +149,68 @@ function narrate(scriptText, tag, voice = '', opts = {}) {
     if (voice) env.YT_KOKORO_VOICE = voice;
     if (opts.edgeVoice) env.YT_EDGE_VOICE = opts.edgeVoice;
     if (opts.keepCaps) env.YT_TTS_KEEP_CAPS = '1';
+    if (Number.isFinite(Number(opts.speed)) && Number(opts.speed) > 0) {
+      const spd = Number(opts.speed);
+      env.YT_KOKORO_SPEED = String(spd);
+      env.YT_OPENAI_SPEED = String(spd);
+      const pct = Math.round((spd - 1) * 100);
+      env.YT_EDGE_RATE = `${pct >= 0 ? '+' : ''}${pct}%`;
+    }
+    if (opts.tight) env.YT_NARRATOR_STYLE = 'tight';
     execFileSync(py, ['youtube-flow/narrate.py', `${base}.txt`, `${base}.mp3`, `${base}.words.json`],
       { stdio: ['ignore', 'ignore', 'pipe'], timeout: 180000, env });
     // narrate.py writes a meta file — audio may be .mp3 (openai/edge) or .wav (kokoro)
     const meta = JSON.parse(fs.readFileSync(`${base}.mp3.meta.json`, 'utf8'));
     if (!meta.words?.length || !fs.existsSync(meta.audio)) return null;
-    return { file: meta.audio, words: meta.words, engine: meta.engine };
+    return {
+      file: meta.audio,
+      words: meta.words,
+      engine: meta.engine,
+      ...(Number.isFinite(Number(meta.duration)) && Number(meta.duration) > 0 ? { duration: Number(meta.duration) } : {}),
+    };
   } catch (e) {
     console.log(`      [YT Short] Narration unavailable (${String(e.message).slice(0, 120)}) — rendering text-only.`);
     return null;
   } finally {
     fs.rmSync(`${base}.txt`, { force: true });
     fs.rmSync(`${base}.mp3.meta.json`, { force: true });
+  }
+}
+
+// Trim leading/trailing dead air and long pauses on YouTube narration (12-16,
+// kit tightPacing) while keeping caption word timestamps synced. Never fails
+// the run: returns original narration on error or empty trim.
+function tightenNarration(narration, text, tag) {
+  if (!narration?.file) return narration;
+  try {
+    let silences = [];
+    let dur = narration.duration;
+    if (narration.engine === 'kokoro') {
+      if (!(dur > 0)) dur = wavDurationSec(fs.readFileSync(narration.file));
+      const sd = spawnSync(FF, ['-hide_banner', '-nostats', '-i', narration.file, '-af', 'silencedetect=noise=-38dB:d=0.12', '-f', 'null', '-'], { encoding: 'utf8' });
+      silences = parseSilenceDetect(sd.stderr);
+    }
+    const plan = planSectionTightening({ ...narration, ...(dur > 0 ? { duration: dur } : {}) }, text, silences);
+    if (!plan) return narration;
+    if (!plan.trimmed) {
+      return {
+        ...narration,
+        ...(plan.words?.length ? { words: plan.words } : {}),
+        ...(plan.duration > 0 ? { duration: plan.duration } : {}),
+      };
+    }
+    const tightFile = path.resolve(`${POOL_DIR}/yt-tts-${tag}-tight.wav`);
+    runFfmpeg(['-y', '-i', narration.file, '-filter_complex', buildKeepAudioFilter(plan.keep), '-map', '[out]', '-c:a', 'pcm_s16le', '-ar', '44100', tightFile]);
+    const db = wavLevelDb(fs.readFileSync(tightFile));
+    if (db !== null && db < -55) {
+      fs.rmSync(tightFile, { force: true });
+      return narration;
+    }
+    if (path.resolve(narration.file) !== tightFile) fs.rmSync(narration.file, { force: true });
+    return { ...narration, file: tightFile, words: plan.words, duration: plan.duration };
+  } catch (e) {
+    console.log(`      [voice] tighten skipped (${String(e?.message || e).slice(0, 80)}) — keeping raw audio`);
+    return narration;
   }
 }
 
@@ -1121,7 +1173,9 @@ export function buildSectionCardSvg(accent, section, handle, kwShort) {
     subLines.forEach((l, i) => els.push(
       `<text ${anchor} y="${y + i * 64}" font-family="'Oswald', 'Arial Narrow', sans-serif" font-size="46" fill="#E8E8E8">${escapeXml(l)}</text>`));
   }
-  els.push(`<text ${anchor} y="1798" font-family="'Oswald', 'Arial Narrow', sans-serif" font-weight="500" font-size="30" letter-spacing="4" fill="#9A9A9A">${escapeXml(handle || '')} • DAILY ${escapeXml((kwShort || 'WISDOM').toUpperCase())}</text>`);
+  if (!section.noFooter) {
+    els.push(`<text ${anchor} y="1798" font-family="'Oswald', 'Arial Narrow', sans-serif" font-weight="500" font-size="30" letter-spacing="4" fill="#9A9A9A">${escapeXml(handle || '')} • DAILY ${escapeXml((kwShort || 'WISDOM').toUpperCase())}</text>`);
+  }
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920">
   <defs><style>${EMBEDDED_FONTS_CSS}</style></defs>
   ${els.join('\n  ')}
@@ -1151,11 +1205,15 @@ function runFfmpeg(args, opts = {}) {
  */
 // cut (12-09, per-line footage): hard cuts, no fade from black on the first
 // frame and no dip to black at the end of each ~3 s shot. Off = unchanged.
-export function buildShortSegmentFilter({ index, dur, assFile = null, cut = false }) {
+export function buildShortSegmentFilter({ index, dur, assFile = null, cut = false, zoomHook = false }) {
   // min(iw,ih*9/16) handles both landscape and narrow/portrait clips; setsar=1 +
   // fps=30 + format=yuv420p prevent SAR/timebase mismatches in concat when sections
   // use different source clips (yuv420p odd-width crop rounds 1215->1214 and shifts SAR).
-  const chain = `[0:v]crop='min(iw,ih*9/16)':'min(ih,iw*16/9)',scale=1080:1920,setsar=1,setpts=PTS-STARTPTS,format=yuv420p,eq=saturation=1.04:contrast=1.06` +
+  const frame = `[0:v]crop='min(iw,ih*9/16)':'min(ih,iw*16/9)',` +
+    (zoomHook && index === 0
+      ? `fps=30,scale=1620:2880,zoompan=z='min(1+0.0009*on,1.12)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1080x1920:fps=30,`
+      : `scale=1080:1920,`);
+  const chain = frame + `setsar=1,setpts=PTS-STARTPTS,format=yuv420p,eq=saturation=1.04:contrast=1.06` +
     (cut ? '' : (index === 0 ? `,fade=t=in:st=0:d=0.4` : ``) + `,fade=t=out:st=${Math.max(0, dur - 0.35).toFixed(1)}:d=0.35`) + `[bv];` +
     `[1:v]scale=1080:1920,setsar=1[sc];[bv][sc]overlay=0:0[base];[base][3:v]overlay=0:0[ov]`;
   if (assFile) {
@@ -1168,14 +1226,17 @@ export function buildShortSegmentFilter({ index, dur, assFile = null, cut = fals
  * Build the Short concatenation + music-bed filtergraph with belt-and-suspenders
  * stream normalization before concat.
  */
-export function buildShortConcatFilter({ segmentCount, total, musicVolume = 0.13, duck = false }) {
+export function buildShortConcatFilter({ segmentCount, total, musicVolume = 0.13, duck = false, musicFadeOut = 1.2 }) {
   const normInputs = Array.from({ length: segmentCount }, (_, i) =>
     `[${i}:v]setsar=1,fps=fps=30:round=near,setpts=PTS-STARTPTS,format=yuv420p[sv${i}];` +
     `[${i}:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS[sa${i}];`
   ).join('');
   const concatStreams = Array.from({ length: segmentCount }, (_, i) => `[sv${i}][sa${i}]`).join('');
   const vol = Number(musicVolume) > 0 && Number(musicVolume) <= 1 ? Number(musicVolume) : 0.13;
-  const fade = `atrim=0:${total},afade=t=out:st=${Math.max(0, total - 1.2).toFixed(1)}:d=1.2`;
+  const fadeDur = Number.isFinite(Number(musicFadeOut)) && Number(musicFadeOut) >= 0 ? Number(musicFadeOut) : 1.2;
+  const fade = fadeDur > 0
+    ? `atrim=0:${total},afade=t=out:st=${Math.max(0, total - fadeDur).toFixed(fadeDur < 0.2 ? 2 : 1)}:d=${fadeDur < 0.2 ? fadeDur.toFixed(2) : fadeDur.toFixed(1)}`
+    : `atrim=0:${total}`;
   // 12-05 DUCKING (kit musicDucking, owner: "the music must not be louder than
   // the narration"). The voice drives a sidechain compressor on the music, so
   // the bed drops ~6-8 dB while the narrator speaks and comes back in the
@@ -1243,10 +1304,10 @@ async function libraryShots(page, script, count) {
 // Per-line footage (12-09, kit brollMode 'per-line'): how long a line's
 // section lasts. Tighter than the classic layout (no 3.5 s minimum, 0.45 s
 // after the last word instead of 0.8 s): a new picture every 2-4 s.
-export function perLineDuration(narration) {
+export function perLineDuration(narration, { tail = 0.45, min = 1.8 } = {}) {
   if (narration?.duration) return Math.min(20, Math.ceil(narration.duration * 10) / 10);
   const lastW = narration?.words?.[narration.words.length - 1];
-  return lastW ? Math.max(1.8, Math.min(20, Math.round((lastW.s + lastW.d + 0.45) * 10) / 10)) : 3;
+  return lastW ? Math.max(min, Math.min(20, Math.round((lastW.s + lastW.d + tail) * 10) / 10)) : 3;
 }
 
 // One 9:16 file per line from its one or two clips, each at the crop and start
@@ -1358,6 +1419,54 @@ async function perLineShots({ page, brand, script, sections, voices, durs, build
   return out;
 }
 
+/**
+ * Build the ordered render sections (hook, body beats/points, closing) for a Short.
+ * Pure helper so tests verify per-channel overlay behavior without running ffmpeg.
+ */
+export function buildShortSections(script, brand = {}) {
+  const isUrdu = brand.language === 'ur' && script.language === 'ur';
+  const urduCaps = isUrdu && brand.captions !== 'roman';
+  const kick = brand.cardKickers || {};
+  const cleanCards = brand.cleanCards === true;
+  const storyClosingKicker = brand.cardKickers?.closing !== undefined
+    ? brand.cardKickers.closing
+    : cleanCards
+      ? (script.subject || '')
+      : (script.storyKind === 'moment' ? 'REMEMBER THIS' : 'YOUR TAKE?');
+  if (isUrdu) {
+    return [
+      { text: script.hookUr, cap: urduCaps ? script.hookUr : script.hook, kicker: kick.hook || 'AAKHIR TAK DEKHEIN', big: script.hook,
+        yearDigits: urduCaps ? script.hook : undefined,
+        ur: urduCaps ? { kicker: kick.hookUr || 'آخر تک دیکھیں', big: script.screenHookUr || '' } : null },
+      ...(script.points || []).map((p) => ({ text: p.ur, cap: urduCaps ? p.ur : p.line, big: p.title,
+        yearDigits: urduCaps ? p.line : undefined,
+        ur: urduCaps && p.titleUr ? { big: p.titleUr } : null })),
+      { text: script.closingUr, cap: urduCaps ? script.closingUr : script.closing, kicker: kick.closing || 'SOCHIYE', big: script.closing,
+        yearDigits: urduCaps ? script.closing : undefined,
+        ur: urduCaps ? { kicker: kick.closingUr || 'سوچیے', big: '' } : null },
+    ].filter((s) => s.text);
+  }
+  if (script.format === 'story') {
+    return [
+      { text: script.hook, kicker: script.subject || '', big: cleanCards ? '' : (script.cardHeadline || script.thumbHeadline || ''), noFooter: cleanCards },
+      ...(script.points || []).map((p) => ({ text: p.line, kicker: script.subject || '', big: '', noFooter: cleanCards })),
+      { text: script.closing, kicker: storyClosingKicker, big: '', noFooter: cleanCards },
+    ].filter((s) => s.text);
+  }
+  return [
+    { text: script.hook, kicker: 'WATCH TILL THE END', big: script.hook },
+    ...(script.points || []).map((p, i) => {
+      const clean = String(p.title || '').replace(/^\s*(?:\d+\s*[.)]|point\s*\d+\s*[.:)]?)\s*/i, '').trim();
+      return {
+        text: `${i + 1}. ${clean}. ${p.line}`,
+        num: String(i + 1), big: clean,
+        capSkip: `${i + 1}. ${clean}.`.split(/\s+/).filter(Boolean).length,
+      };
+    }),
+    { text: script.closing, kicker: 'REMEMBER THIS', big: script.closing },
+  ].filter((s) => s.text);
+}
+
 // opts.igVariant = { handle } (12-06): also build the Instagram cut
 // (lib/ig-short.mjs) from the same voice and clips, returned as igBuffer.
 // Every YouTube step below runs exactly as without it; an Instagram failure
@@ -1380,48 +1489,7 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
     ...(brand.cleanText === true ? { clean: true } : {}),
   };
   const digitNumbers = !isUrdu && brand.script?.digitNumbers === true;
-  const kick = brand.cardKickers || {};
-  const sections = isUrdu ? [
-    // yearDigits: the Roman line, whose digits confirm each spoken year before
-    // the caption shows it as digits (digitizeUrduYears)
-    { text: script.hookUr, cap: urduCaps ? script.hookUr : script.hook, kicker: kick.hook || 'AAKHIR TAK DEKHEIN', big: script.hook,
-      yearDigits: urduCaps ? script.hook : undefined,
-      // 12-05 (owner): the hook screen shows a SHORT text hook (3-5 words),
-      // never the spoken sentence the captions already show; none = kicker only
-      ur: urduCaps ? { kicker: kick.hookUr || 'آخر تک دیکھیں', big: script.screenHookUr || '' } : null },
-    ...script.points.map((p) => ({ text: p.ur, cap: urduCaps ? p.ur : p.line, big: p.title,
-      yearDigits: urduCaps ? p.line : undefined,
-      ur: urduCaps && p.titleUr ? { big: p.titleUr } : null })),
-    { text: script.closingUr, cap: urduCaps ? script.closingUr : script.closing, kicker: kick.closing || 'SOCHIYE', big: script.closing,
-      yearDigits: urduCaps ? script.closing : undefined,
-      // closing: kicker + captions only (the line is heard and read once)
-      ur: urduCaps ? { kicker: kick.closingUr || 'سوچیے', big: '' } : null },
-  ].filter((s) => s.text) : script.format === 'story' ? [
-    // 12-09 STORY FORMAT (diffday): no numbers and no spoken titles. The
-    // subject tag ("TAURI 2.13", channel accent) stays on top of every beat;
-    // the hook card adds the short headline, never the spoken hook sentence
-    // (the captions already show it); beats and closing are captions only.
-    // 12-09 Everstoke story (storyKind 'moment'): the opening screen shows the
-    // short card line; the title (thumbHeadline) is a full question
-    { text: script.hook, kicker: script.subject || '', big: script.cardHeadline || script.thumbHeadline || '' },
-    ...script.points.map((p) => ({ text: p.line, kicker: script.subject || '', big: '' })),
-    { text: script.closing, kicker: (brand.cardKickers && brand.cardKickers.closing) || (script.storyKind === 'moment' ? 'REMEMBER THIS' : 'YOUR TAKE?'), big: '' },
-  ].filter((s) => s.text) : [
-    { text: script.hook, kicker: 'WATCH TILL THE END', big: script.hook },
-    ...script.points.map((p, i) => {
-      // strip AI-included numbering ("1." / "Point 2:") — we add our own number,
-      // otherwise the narration says the number twice ("1, 1, …")
-      const clean = String(p.title || '').replace(/^\s*(?:\d+\s*[.)]|point\s*\d+\s*[.:)]?)\s*/i, '').trim();
-      return {
-        text: `${i + 1}. ${clean}. ${p.line}`,
-        num: String(i + 1), big: clean,
-        // captions start at p.line — the card already shows "N clean" in huge
-        // type, so karaoke-ing the title again duplicated it on screen (2026-11-03)
-        capSkip: `${i + 1}. ${clean}.`.split(/\s+/).filter(Boolean).length,
-      };
-    }),
-    { text: script.closing, kicker: 'REMEMBER THIS', big: script.closing }
-  ].filter((s) => s.text);
+  const sections = buildShortSections(script, brand);
 
   const scrimSvg = `<svg width="1080" height="1920" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
     <stop offset="0" stop-color="rgba(8,8,10,0.45)"/><stop offset="0.45" stop-color="rgba(8,8,10,0.64)"/><stop offset="1" stop-color="rgba(8,8,10,0.84)"/>
@@ -1476,13 +1544,23 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
   // (lib/line-footage.mjs). Each line's length decides its clip, so the voice
   // is recorded first; the shots are cut to 9:16 files up front.
   let perLine = shortsFootageMode(brand) === 'per-line';
-  const speak = (sec, i) => narrate(digitNumbers ? speakableNumbers(sec.text) : sec.text, `${page.id}-s${i}`, kokoroVoice, { edgeVoice: brand.ttsFallbackVoice, keepCaps: brand.ttsKeepCaps === true });
+  const tightPacing = brand.tightPacing === true;
+  const speak = (sec, i) => {
+    const tag = `${page.id}-s${i}`;
+    const raw = narrate(digitNumbers ? speakableNumbers(sec.text) : sec.text, tag, kokoroVoice, {
+      edgeVoice: brand.ttsFallbackVoice,
+      keepCaps: brand.ttsKeepCaps === true,
+      speed: brand.ttsSpeed,
+      tight: tightPacing,
+    });
+    return tightPacing ? tightenNarration(raw, sec.text, tag) : raw;
+  };
   let preVoice = null;
   let preDur = null;
   let lineShots = null;
   if (perLine) {
     preVoice = sections.map((sec, i) => (storyVoice ? storyVoice[i] : speak(sec, i)));
-    preDur = preVoice.map((n) => perLineDuration(n));
+    preDur = preVoice.map((n) => perLineDuration(n, tightPacing ? { tail: 0.1, min: 1.2 } : undefined));
     try {
       lineShots = await perLineShots({ page, brand, script, sections, voices: preVoice, durs: preDur, buildDir });
     } catch (e) {
@@ -1562,7 +1640,7 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
     // Hook heading renders without fade-in (pop: false) so frame 0 shows the title cleanly
     const igHeadings = buildUrduHeadings(igUr, brand, { pop: i > 0 });
     fs.writeFileSync(igAss, buildAssCaptions(capWords, urduCaps ? { urdu: true, headings: igHeadings, dur } : capStyle), 'utf8');
-    const igCard = await renderSectionCard(page.id, brand.accent, igUr ? { kicker: '', big: '' } : igPlan.card, ig.handle, brand.kwShort);
+    const igCard = await renderSectionCard(page.id, brand.accent, igUr ? { kicker: '', big: '' } : { ...igPlan.card, noFooter: false }, ig.handle, brand.kwShort);
     const clip = ig.shots[i] || baseClip;
     const used = ig.used.get(clip.file) || 0;
     const igSeg = path.resolve(`${buildDir}/ig-seg-${String(i).padStart(2, '0')}.mp4`);
@@ -1598,8 +1676,8 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
     const dur = preDur ? preDur[i] : narration?.duration
       ? Math.min(20, Math.ceil((narration.duration + after) * 10) / 10)
       : lastW
-        ? Math.max(3.5, Math.min(20, Math.round((lastW.s + lastW.d + 0.8) * 10) / 10))
-        : 4.5;
+        ? Math.max(tightPacing ? 1.2 : 3.5, Math.min(20, Math.round((lastW.s + lastW.d + (tightPacing ? 0.1 : 0.8)) * 10) / 10))
+        : (tightPacing ? 3 : 4.5);
     // Urdu headings go into the captions file, so the SVG card keeps only the footer
     const card = await renderSectionCard(page.id, brand.accent, sec.ur ? { kicker: '', big: '' } : sec, brand.handle, brand.kwShort);
     const segFile = path.resolve(`${buildDir}/seg-${String(i).padStart(2, '0')}.mp4`);
@@ -1617,7 +1695,7 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
     } else {
       inputs = ['-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo'];
     }
-    const filter = buildShortSegmentFilter({ index: i, dur, assFile, cut: perLine });
+    const filter = buildShortSegmentFilter({ index: i, dur, assFile, cut: perLine, zoomHook: brand.zoomHook === true });
     const secClip = sectionClips[i] || baseClip; // per-section themed footage
     runFfmpeg(['-y', '-stream_loop', '-1', '-ss', String(secClip.start), '-i', secClip.file, '-i', scrimFile,
       ...inputs, '-i', card, '-filter_complex', filter, '-map', '[v]', '-map', '[a]',
@@ -1635,7 +1713,7 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
 
   const total = Math.min(60, Math.round(cum * 10) / 10);
   const musicArgs = musicOverride?.file ? ['-stream_loop', '-1', '-i', musicOverride.file] : ['-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo'];
-  const filter = buildShortConcatFilter({ segmentCount: segFiles.length, total, musicVolume: brand.musicVolume, duck: brand.musicDucking === true });
+  const filter = buildShortConcatFilter({ segmentCount: segFiles.length, total, musicVolume: brand.musicVolume, duck: brand.musicDucking === true, musicFadeOut: brand.musicFadeOut });
   const outFile = `${POOL_DIR}/yt-script-short-${page.id}.tmp.mp4`;
   runFfmpeg(['-y', ...segFiles.map((f) => ['-i', f]).flat(), ...musicArgs,
     '-filter_complex', filter, '-map', '[v]', '-map', '[aout]',

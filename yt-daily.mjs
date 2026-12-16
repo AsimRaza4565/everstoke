@@ -39,6 +39,13 @@ import { resolveShortsOffNiche, hasOffNicheScript, filterOnNicheSeeds } from './
 import { igHandle } from './lib/ig-format.mjs';
 import { isShortDay } from './lib/doc-days.mjs';
 import { fetchDailyDevPosts, pickDevStories, devNewsTopic } from './lib/dailydev.mjs';
+import {
+  refreshRetentionFeedback,
+  pickFeedbackSubNiche,
+  buildRetentionPromptBlock,
+  buildShortLogEntry,
+  appendShortsLog,
+} from './lib/retention-feedback.mjs';
 
 const slug = process.argv[2];
 const FORCE = process.argv.includes('--force');
@@ -81,9 +88,9 @@ function ffprobeSeconds(file) {
     return Number.isFinite(v) ? v : 0;
   } catch { return 0; }
 }
-function validateUploadOrSkip(file, title, log = () => {}) {
+function validateUploadOrSkip(file, title, log = () => {}, minSeconds = 20) {
   const secs = ffprobeSeconds(file);
-  if (secs < 20) { log(`  GATE: rejected (${secs.toFixed(1)}s render < 20s) — upload skipped`); return false; }
+  if (secs < minSeconds) { log(`  GATE: rejected (${secs.toFixed(1)}s render < ${minSeconds}s) — upload skipped`); return false; }
   const t = String(title || '').trim();
   const garbage = /\|\s*#/.test(t) || t.includes('undefined') || /NaN/.test(t); // case-sensitive NaN — /NaN/i poisoned 'FiNANce' titles
   if (t.length < 10 || !/[a-z]/i.test(t) || garbage) { log(`  GATE: rejected (bad title "${t.slice(0, 40)}") — upload skipped`); return false; }
@@ -192,6 +199,23 @@ if (RUN_SHORTS) {
   }
 
   const yt = google.youtube({ version: 'v3', auth: channelAuth(slug) });
+  // 12-16 RETENTION FEEDBACK LOOP (kit retentionFeedback — Everstoke only):
+  // fetch per-Short Analytics metrics (stay proxy + watch %), merge with past
+  // script metadata, and steer sub-niche selection, weak seed cooldown & prompt.
+  let feedback = {
+    shortsLog: Array.isArray(state[slug]?.shortsLog) ? state[slug].shortsLog : [],
+    retentionSummary: state[slug]?.retentionSummary || null,
+  };
+  if (b.retentionFeedback === true) {
+    feedback = await refreshRetentionFeedback({
+      slug,
+      auth: channelAuth(slug),
+      yt,
+      channelState: state[slug],
+    });
+  }
+  const feedbackBlock = b.retentionFeedback === true ? buildRetentionPromptBlock(feedback.retentionSummary) : '';
+  const weakSeeds = b.retentionFeedback === true ? (feedback.retentionSummary?.weakSeeds || []) : [];
   // 10-05 DUPLICATE TITLE GATE — live titles from YouTube (state can be days
   // thin), plus this run's own titles so one run can never repeat itself.
   // #36: on API failure fall back to the durable titleHistory instead of
@@ -260,25 +284,34 @@ if (RUN_SHORTS) {
   }
   if (waves.length) {
     const subNicheList = Array.isArray(b.niches) && b.niches.length ? b.niches : [b.niche];
+    const recentSubNiches = feedback.shortsLog.slice(-3).map((x) => x.subNiche).filter(Boolean).reverse();
     for (let k = themesToday.length; k < b.slots.length; k++) {
       let seed = null;
       for (let off = 0; off < waves.length; off++) {
         const cand = waves[(dayIdx * b.slots.length + k + off) % waves.length];
-        if (!usedSeeds.includes(cand.title) && !themesToday.some((t) => t.seed === cand.title)) { seed = cand; break; }
+        if (!usedSeeds.includes(cand.title) && !weakSeeds.includes(cand.title) && !themesToday.some((t) => t.seed === cand.title)) { seed = cand; break; }
+      }
+      if (!seed) {
+        for (let off = 0; off < waves.length; off++) {
+          const cand = waves[(dayIdx * b.slots.length + k + off) % waves.length];
+          if (!usedSeeds.includes(cand.title) && !themesToday.some((t) => t.seed === cand.title)) { seed = cand; break; }
+        }
       }
       if (!seed) {
         // all waves already used — rotate by day-index, but skip seeds whose
         // last generation was dup-gate rejected (#91: IC looped one Buffett
         // theme for 5 days because this fallback re-picked the cooled seed)
         let idx = (dayIdx * b.slots.length + k) % waves.length;
-        const cooled = state[slug]?.cooldownSeeds || [];
+        const cooled = [...(state[slug]?.cooldownSeeds || []), ...weakSeeds];
         for (let off = 0; off < waves.length; off++) {
           const cand = waves[(idx + off) % waves.length];
           if (!cooled.includes(cand.title)) { idx = (idx + off) % waves.length; break; }
         }
         seed = waves[idx];
       }
-      const slotSubNiche = subNicheList[(dayIdx * b.slots.length + k) % subNicheList.length];
+      const slotSubNiche = b.retentionFeedback === true
+        ? pickFeedbackSubNiche({ niches: subNicheList, summary: feedback.retentionSummary, recentSubNiches, dayIdx, slotIdx: k, slotsCount: b.slots.length })
+        : subNicheList[(dayIdx * b.slots.length + k) % subNicheList.length];
       themesToday.push({
         seed: seed.title,
         subNiche: slotSubNiche,
@@ -291,6 +324,7 @@ if (RUN_SHORTS) {
   const slotLimit = TOPUP_N > 0 ? Math.min(TOPUP_N, b.slots.length) : b.slots.length;
   let slotErrors = 0; // #35: a mid-loop throw used to kill the whole run silently
   const slotErrorMsgs = []; // 12-10: the reason goes into the alert (Slack explains it in plain words)
+  const newShortLogs = [];
   for (let i = 0; i < slotLimit; i++) {
     let publishAt = null;
     try {
@@ -321,8 +355,9 @@ if (RUN_SHORTS) {
       themesToday[i].varietyNote = true;
       themesToday[i].topic += `\nRECENT TITLES on this channel: ${recentTitles.slice(0, 6).map((t) => `"${String(t).split('|')[0].trim()}"`).join(', ')}. Your thumb_headline must use a different subject AND a different shape from these (question, why/how line, bold claim, number, or named figure).`;
     }
+    const slotPrompt = (t) => (feedbackBlock ? `${t}\n${feedbackBlock}` : t);
     for (let attempt = 1; attempt <= 3 && !script; attempt++) {
-      const cand = await generateYouTubeScript(page, themesToday[i].topic);
+      const cand = await generateYouTubeScript(page, slotPrompt(themesToday[i].topic));
       const candTitle = (cand.thumbHeadline || cand.hook || '').trim();
       if (GENERIC_TITLE.test(candTitle)) {
         console.log(`  TITLE-QUALITY (attempt ${attempt}/3): "${candTitle}" is generic — regenerating`);
@@ -374,7 +409,7 @@ EXISTING VIDEO TITLES on this channel — your thumb_headline MUST NOT duplicate
     }
     for (let t = 0; OFF_NICHE && t < 2 && hasOffNicheScript(script, OFF_NICHE); t++) {
       console.log('  off-niche drift — regenerating');
-      script = await generateYouTubeScript(page, themesToday[i].topic);
+      script = await generateYouTubeScript(page, slotPrompt(themesToday[i].topic));
     }
     // (the dup gate moved up into the retry loop — a rejection no longer
     // consumes the slot silently)
@@ -417,7 +452,7 @@ EXISTING VIDEO TITLES on this channel — your thumb_headline MUST NOT duplicate
     const mp4Path = `fb-outbox/${slug}/${stamp}.mp4`;
     fs.writeFileSync(mp4Path, out.buffer);
 
-    if (!validateUploadOrSkip(mp4Path, meta.title, (m) => console.log(m))) {
+    if (!validateUploadOrSkip(mp4Path, meta.title, (m) => console.log(m), Number(b.script?.minSeconds) || 20)) {
       if (themesToday[i]?.seed) rejectedSeeds.push(themesToday[i].seed); // cool the source (#91)
       results.push({ videoId: null, publishAt, title: meta.title, gateRejected: true });
       try { fs.unlinkSync(mp4Path); } catch { }
@@ -473,6 +508,17 @@ EXISTING VIDEO TITLES on this channel — your thumb_headline MUST NOT duplicate
       }
     } catch (e) { console.log(`  [archive] skipped: ${String(e.message).slice(0, 60)}`); }
     results.push({ videoId, publishAt, title: meta.title, comment: b.firstComment || `Which one hit hardest? 👇` });
+    if (b.retentionFeedback === true) {
+      newShortLogs.push(buildShortLogEntry({
+        videoId,
+        title: meta.title,
+        script,
+        subNiche: themesToday[i]?.subNiche || '',
+        seed: themesToday[i]?.seed || '',
+        seconds: out.duration,
+        publishAt,
+      }));
+    }
 
     // ---- Video frames → FB image posts ----
     // 2026-10-23 owner: platforms paused (YouTube-only focus) — skip FB images
@@ -535,7 +581,11 @@ EXISTING VIDEO TITLES on this channel — your thumb_headline MUST NOT duplicate
       // 10-05: durable title history — lastVideos alone only ever held the last
       // run, which is why cross-day duplicates went unnoticed for weeks
       titleHistory: [...(state[slug]?.titleHistory || []), ...results.filter(r => r.videoId).map(r => ({ t: r.title, at: r.publishAt }))].slice(-60),
-      lastVideos: results, deepdiveDate: state[slug]?.deepdiveDate || null
+      lastVideos: results, deepdiveDate: state[slug]?.deepdiveDate || null,
+      ...(b.retentionFeedback === true ? {
+        shortsLog: appendShortsLog(feedback.shortsLog, newShortLogs),
+        ...(feedback.retentionSummary ? { retentionSummary: feedback.retentionSummary } : {}),
+      } : {}),
     };
     saveState();
   }

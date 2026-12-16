@@ -59,14 +59,21 @@
         "script": {
           "format": "story",
           "storyKind": "moment",
-          "targetSeconds": 36,
-          "beatsMin": 8,
-          "beatsMax": 10,
-          "lineWords": "6-12",
-          "wordsMin": 80,
-          "wordsMax": 120
+          "targetSeconds": 24,
+          "minSeconds": 12,
+          "beatsMin": 4,
+          "beatsMax": 8,
+          "lineWords": "5-11",
+          "wordsMin": 45,
+          "wordsMax": 105
         },
         "brollMode": "per-line",
+        "tightPacing": true,
+        "ttsSpeed": 1.08,
+        "zoomHook": true,
+        "cleanCards": true,
+        "musicFadeOut": 0.05,
+        "retentionFeedback": true,
         "titleSuffix": false,
         "titleVariety": true,
         "firstComment": "What would you have done in their place? 👇"

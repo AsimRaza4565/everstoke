@@ -20,6 +20,9 @@ import sys
 VOICE = os.environ.get("YT_TTS_VOICE", "onyx")
 KOKORO_VOICE = os.environ.get("YT_KOKORO_VOICE", "am_michael")
 KOKORO_SPEED = float(os.environ.get("YT_KOKORO_SPEED", "1.0"))
+OPENAI_SPEED = os.environ.get("YT_OPENAI_SPEED", "0.95").strip() or "0.95"
+EDGE_RATE = os.environ.get("YT_EDGE_RATE", "+2%").strip() or "+2%"
+TIGHT_STYLE = os.environ.get("YT_NARRATOR_STYLE", "").strip().lower() == "tight"
 # edge-tts voice names have the locale shape 'en-US-BrianMultilingualNeural';
 # kokoro ids (am_michael/bm_daniel) do NOT and edge-tts rejects them with
 # "Invalid voice ..." (run 40631681473: the deepdive edge fallback died there
@@ -56,20 +59,28 @@ NARRATOR_INSTRUCTIONS = (
 )
 
 
+TIGHT_NARRATOR_INSTRUCTIONS = (
+    "You are a sharp, compelling documentary narrator. Speak with crisp "
+    "energy, natural rhythm, and minimal pauses between phrases. Do not drag "
+    "out words."
+)
+
+
 def run_curl(args):
     return subprocess.run(["curl", "-sS", "--fail", "--retry", "2"] + args,
                           capture_output=True, text=True, check=True)
 
 
 def openai_tts(text, mp3_path, key):
+    instructions = TIGHT_NARRATOR_INSTRUCTIONS if TIGHT_STYLE else NARRATOR_INSTRUCTIONS
     run_curl([
         "https://api.openai.com/v1/audio/speech",
         "-H", f"Authorization: Bearer {key}",
         "-F", "model=gpt-4o-mini-tts",
         "-F", f"voice={VOICE}",
-        "-F", "speed=0.95",
+        "-F", f"speed={OPENAI_SPEED}",
         "-F", f"input={text}",
-        "-F", f"instructions={NARRATOR_INSTRUCTIONS}",
+        "-F", f"instructions={instructions}",
         "-o", mp3_path,
     ])
 
@@ -154,7 +165,7 @@ async def _edge(text, mp3_path):
     # crashed the fallback with "Invalid voice 'am_michael'" (run 40631681473).
     voice = resolve_edge_voice()
     print(f"edge-tts voice: {voice}", file=sys.stderr)
-    communicate = edge_tts.Communicate(text, voice, rate="+2%", boundary="WordBoundary")
+    communicate = edge_tts.Communicate(text, voice, rate=EDGE_RATE, boundary="WordBoundary")
     with open(mp3_path, "wb") as f:
         async for chunk in communicate.stream():
             if chunk["type"] == "audio":
