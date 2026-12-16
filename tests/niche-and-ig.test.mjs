@@ -10,7 +10,9 @@ import {
 import { buildScriptMeta } from '../youtube-engine.mjs';
 import {
   ankahiBackfillSlotPolicy,
+  ANKAHI_FALLBACK_THUMB_OFFSET_MS,
   buildIgCaption,
+  buildIgMediaPayload,
   isIgReelEligible,
   isReadyForIgSlot,
   selectNextIgSlot,
@@ -285,4 +287,19 @@ test('ankahiBackfillSlotPolicy splits 03:05 UTC (old) and 15:05 UTC (new) withou
   const idleRes = selectNextIgSlot([futureDec22], new Set(), { nowMs: Date.parse('2026-12-22T03:05:00Z'), newest: false });
   assert.equal(idleRes.chosen, null);
   assert.equal(idleRes.deferred.length, 1);
+});
+
+test('buildIgMediaPayload sets thumb_offset only for Ankahi Reels without a dedicated IG cut', () => {
+  const ankahiFallback = buildIgMediaPayload({ slug: 'ankahi-tareekh', mediaType: 'REELS', caption: 'hi', videoUrl: 'https://x/v.mp4', usedIgCut: false });
+  assert.equal(ankahiFallback.thumb_offset, ANKAHI_FALLBACK_THUMB_OFFSET_MS);
+
+  const ankahiResumableFallback = buildIgMediaPayload({ slug: 'ankahi-tareekh', mediaType: 'REELS', caption: 'hi', resumable: true, usedIgCut: false });
+  assert.equal(ankahiResumableFallback.thumb_offset, ANKAHI_FALLBACK_THUMB_OFFSET_MS);
+  assert.equal(ankahiResumableFallback.upload_type, 'resumable');
+
+  const ankahiWithIgCut = buildIgMediaPayload({ slug: 'ankahi-tareekh', mediaType: 'REELS', caption: 'hi', videoUrl: 'https://x/v.mp4', usedIgCut: true });
+  assert.equal(ankahiWithIgCut.thumb_offset, undefined);
+
+  const everstoke = buildIgMediaPayload({ slug: 'everstoke', mediaType: 'REELS', caption: 'hi', videoUrl: 'https://x/v.mp4', usedIgCut: false });
+  assert.equal(everstoke.thumb_offset, undefined);
 });

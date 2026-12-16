@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { hostImagePublicly } from './threads-publisher.mjs';
-import { ankahiBackfillSlotPolicy, buildIgCaption, isIgReelEligible, selectNextIgSlot } from './lib/ig-format.mjs';
+import { ankahiBackfillSlotPolicy, buildIgCaption, buildIgMediaPayload, isIgReelEligible, selectNextIgSlot } from './lib/ig-format.mjs';
 import { channelName, igFailedText, postSlack, publishedText } from './lib/slack.mjs';
 
 import { loadEnv } from './lib/env.mjs';
@@ -93,14 +93,15 @@ async function waitForIgContainer(pageToken, creationId, onError) {
   return false;
 }
 
-async function createResumableReelContainer(igId, pageToken, videoBuffer, mediaType, caption, onError) {
+async function createResumableReelContainer(igId, pageToken, videoBuffer, mediaType, caption, { slug = '', usedIgCut = false, onError } = {}) {
   console.log('  [ig] trying Meta resumable upload fallback...');
-  const init = await createIgContainer(igId, pageToken, {
-    media_type: mediaType,
-    upload_type: 'resumable',
+  const init = await createIgContainer(igId, pageToken, buildIgMediaPayload({
+    slug,
+    mediaType,
     caption,
-    share_to_feed: true
-  }, onError);
+    resumable: true,
+    usedIgCut,
+  }), onError);
   if (!init?.id) return null;
 
   const uploadUrl = init.uri || `https://rupload.facebook.com/ig-api-upload/v21.0/${init.id}`;
@@ -138,17 +139,19 @@ async function postIgReel(slug, videoBuffer, meta, { onError } = {}) {
 
   const mediaType = meta.kind === 'episode' ? 'VIDEO' : 'REELS';
   const caption = seoCaption(meta);
+  const usedIgCut = hasIgCut(meta) || meta?.isIgCut === true;
   let creationId = null;
 
   console.log('  [ig] hosting video publicly...');
   const hosted = await hostImagePublicly(videoBuffer, 'video/mp4', 'reel.mp4');
   if (hosted) {
-    const created = await createIgContainer(igId, pageToken, {
-      media_type: mediaType,
-      video_url: hosted,
+    const created = await createIgContainer(igId, pageToken, buildIgMediaPayload({
+      slug,
+      mediaType,
       caption,
-      share_to_feed: true
-    }, onError);
+      videoUrl: hosted,
+      usedIgCut,
+    }), onError);
     if (created?.id && await waitForIgContainer(pageToken, created.id, onError)) {
       creationId = created.id;
     }
@@ -157,7 +160,7 @@ async function postIgReel(slug, videoBuffer, meta, { onError } = {}) {
   }
 
   if (!creationId) {
-    creationId = await createResumableReelContainer(igId, pageToken, videoBuffer, mediaType, caption, onError);
+    creationId = await createResumableReelContainer(igId, pageToken, videoBuffer, mediaType, caption, { slug, usedIgCut, onError });
   }
   if (!creationId) return null;
 
@@ -179,9 +182,11 @@ async function postIgReel(slug, videoBuffer, meta, { onError } = {}) {
 
 // 12-06: the Instagram cut (lib/ig-short.mjs) when the render made one and it
 // is still on disk; otherwise the YouTube file, as before
+function hasIgCut(meta) {
+  return Boolean(meta?.igVideoFile && fs.existsSync(path.resolve(meta.igVideoFile)));
+}
 function igVideoOf(meta) {
-  if (meta?.igVideoFile && fs.existsSync(path.resolve(meta.igVideoFile))) return meta.igVideoFile;
-  return meta.videoFile;
+  return hasIgCut(meta) ? meta.igVideoFile : meta.videoFile;
 }
 
 // ---------- main ----------
@@ -190,7 +195,7 @@ if (oneFile && !oneFile.startsWith('--')) {
   const slug = process.argv[3];
   const metaFile = oneFile.replace(/\.mp4$/, '.json');
   const meta = fs.existsSync(metaFile) ? JSON.parse(fs.readFileSync(metaFile, 'utf8'))
-    : { title: 'Daily Investing Wisdom', description: 'Investing psychology and market wisdom for long-term wealth.', slug };
+    : { title: 'Daily Investing Wisdom', description: 'Investing psychology and market wisdom for long-term wealth.', slug, isIgCut: oneFile.endsWith('.ig.mp4') };
   await postIgReel(slug, fs.readFileSync(oneFile), meta);
   process.exit(0);
 }

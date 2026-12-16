@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { compressPauses, buildKeepAudioFilter, igSection, planIgShots, clipStartOffset, buildIgSegmentFilter } from '../lib/ig-short.mjs';
 import { igHandle } from '../lib/ig-format.mjs';
+import { buildUrduHeadings, buildAssCaptions } from '../youtube-engine.mjs';
 
 // the Dec 5 hook, roughly: speech, then the long pauses the YouTube cut keeps
 const W = [
@@ -93,4 +94,38 @@ test('IG segment filter: no fade from black, hook pushes in, captions + voice wi
 test('only channels with an Instagram account get the IG cut', () => {
   assert.equal(igHandle('everstoke'), '@everstoke_a5h');
   assert.equal(igHandle('ankahi-tareekh'), '@ankahi_tareekh_a5h');
+  assert.equal(igHandle('diffday'), '');
+});
+
+test('Urdu IG hook strips kicker, falls back to thumbHeadlineUr, and renders frame 0 without fade-in', () => {
+  const hook = { text: 'یہ وہ لمحہ تھا', kicker: 'AAKHIR TAK DEKHEIN', big: 'Yeh woh lamha tha', ur: { kicker: 'آخر تک دیکھیں', big: '' } };
+  const h = igSection(hook, 0, { fallbackUrHook: 'بغداد کی گمشدہ کتاب' });
+  assert.equal(h.card.ur.kicker, '');
+  assert.equal(h.card.ur.big, 'بغداد کی گمشدہ کتاب');
+  assert.equal(h.captions, false);
+  assert.equal(hook.ur.kicker, 'آخر تک دیکھیں', 'YouTube section object is not mutated');
+
+  // When both screenHookUr and thumbHeadlineUr are empty, captions stay enabled so hook is not blank
+  const bare = igSection(hook, 0, { fallbackUrHook: '' });
+  assert.equal(bare.card.ur.big, '');
+  assert.equal(bare.captions, true);
+
+  // IG hook heading disables pop fade-in so frame 0 has no \fad(180,0); YouTube keeps pop: true
+  const igHeadings = buildUrduHeadings(h.card.ur, { accent: '#C9A227' }, { pop: false });
+  assert.equal(igHeadings.length, 1);
+  assert.equal(igHeadings[0].pop, false);
+  const igAss = buildAssCaptions([], { urdu: true, headings: igHeadings, dur: 4 });
+  assert.doesNotMatch(igAss, /\\fad\(/);
+  assert.match(igAss, /بغداد کی گمشدہ کتاب/);
+
+  const ytBare = buildUrduHeadings(hook.ur, { accent: '#C9A227' }, { pop: true });
+  assert.equal(ytBare.length, 1);
+
+  const hookWithScreen = { text: 'یہ وہ لمحہ تھا', ur: { kicker: 'آخر تک دیکھیں', big: 'بغداد کا راز' } };
+  const hScreen = igSection(hookWithScreen, 0, { fallbackUrHook: 'fallback' });
+  assert.equal(hScreen.card.ur.big, 'بغداد کا راز', 'keeps screenHookUr when present');
+  const ytHeadings = buildUrduHeadings(hookWithScreen.ur, { accent: '#C9A227' }, { pop: true });
+  assert.equal(ytHeadings.length, 2);
+  const ytAss = buildAssCaptions([], { urdu: true, headings: ytHeadings, dur: 4 });
+  assert.match(ytAss, /\\fad\(180,0\)/);
 });

@@ -369,6 +369,16 @@ export function joinSpokenNumbers(words) {
   return out;
 }
 
+// Build Nastaliq ASS heading specs for Urdu Shorts (shared between YouTube and IG cuts).
+export function buildUrduHeadings(ur, brand = {}, { pop = true } = {}) {
+  if (!ur) return [];
+  const bigColor = brand.headingColor ? assColor(brand.headingColor) : ASS_YELLOW;
+  return [
+    ur.kicker ? { text: ur.kicker, y: 330, size: 84, color: assColor(brand.accent) } : null,
+    ur.big ? { text: ur.big, y: ur.kicker ? 640 : 620, size: ur.kicker ? 150 : 170, color: bigColor, pop } : null,
+  ].filter(Boolean);
+}
+
 export function buildAssCaptions(words, opts = {}) {
   const W = opts.w || 1080;
   const H = opts.h || 1920;
@@ -1528,8 +1538,8 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
   }
   const sectionClips = perLine ? lineShots : planShortShots({ sectionCount: sections.length, baseClip, extraClips: scenery });
 
-  // Instagram cut state (English kits only; null = not built)
-  const ig = opts?.igVariant && !isUrdu
+  // Instagram cut state (built whenever opts.igVariant is passed; null = not built)
+  const ig = opts?.igVariant
     ? { handle: opts.igVariant.handle || brand.handle, shots: planIgShots(sectionClips, perLine ? [] : scenery), segs: [], used: new Map(), cum: 0, failed: false }
     : null;
   const igFail = (why) => {
@@ -1540,7 +1550,7 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
   // IG card, IG footage. Runs after the YouTube section is already rendered.
   const renderIgSegment = async (i, sec, narration) => {
     if (!narration) throw new Error('no voice for this section');
-    const igPlan = igSection(sec, i);
+    const igPlan = igSection(sec, i, { fallbackUrHook: isUrdu ? script.thumbHeadlineUr : '' });
     const squeezed = compressPauses(narration.words, { duration: narration.duration });
     if (!squeezed) throw new Error('voice has no word timings');
     const igVoice = path.resolve(`${buildDir}/ig-voice-${i}.wav`);
@@ -1548,8 +1558,11 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
     const dur = Math.max(1.5, Math.min(20, Math.ceil(squeezed.duration * 10) / 10));
     const igAss = `${buildDir}/ig-cap-${i}.ass`;
     const capWords = !igPlan.captions ? [] : (sec.capSkip ? squeezed.words.slice(sec.capSkip) : squeezed.words);
-    fs.writeFileSync(igAss, buildAssCaptions(capWords, capStyle), 'utf8');
-    const igCard = await renderSectionCard(page.id, brand.accent, igPlan.card, ig.handle, brand.kwShort);
+    const igUr = igPlan.card.ur;
+    // Hook heading renders without fade-in (pop: false) so frame 0 shows the title cleanly
+    const igHeadings = buildUrduHeadings(igUr, brand, { pop: i > 0 });
+    fs.writeFileSync(igAss, buildAssCaptions(capWords, urduCaps ? { urdu: true, headings: igHeadings, dur } : capStyle), 'utf8');
+    const igCard = await renderSectionCard(page.id, brand.accent, igUr ? { kicker: '', big: '' } : igPlan.card, ig.handle, brand.kwShort);
     const clip = ig.shots[i] || baseClip;
     const used = ig.used.get(clip.file) || 0;
     const igSeg = path.resolve(`${buildDir}/ig-seg-${String(i).padStart(2, '0')}.mp4`);
@@ -1598,10 +1611,7 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
       // kicker in the channel accent; the title (beat title or the hook's short
       // text hook) in Everstoke's caption yellow with shadow + pop, while the
       // captions stay white: title and captions never look alike
-      const headings = sec.ur ? [
-        sec.ur.kicker ? { text: sec.ur.kicker, y: 330, size: 84, color: assColor(brand.accent) } : null,
-        sec.ur.big ? { text: sec.ur.big, y: sec.ur.kicker ? 640 : 620, size: sec.ur.kicker ? 150 : 170, color: brand.headingColor ? assColor(brand.headingColor) : ASS_YELLOW, pop: true } : null,
-      ].filter(Boolean) : [];
+      const headings = buildUrduHeadings(sec.ur, brand, { pop: true });
       fs.writeFileSync(assFile, buildAssCaptions(sec.capSkip ? narration.words.slice(sec.capSkip) : narration.words, urduCaps ? { urdu: true, headings, dur } : capStyle), 'utf8');
       inputs = ['-i', narration.file];
     } else {
