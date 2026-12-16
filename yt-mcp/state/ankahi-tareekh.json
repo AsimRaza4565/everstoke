@@ -12,10 +12,10 @@
     "comment": "Kya Andrea Doria ki hichkichahat us ki zati khamiy thi ya Barbarossa ki hikmat-e-amli ne usay majboor kar diya tha?"
   },
   "uploadsToday": {
-    "date": "2026-12-14",
+    "date": "2026-12-15",
     "count": 1
   },
-  "lastRunDate": "2026-12-15",
+  "lastRunDate": "2026-12-16",
   "healedDate": "2026-12-06",
   "healedCount": 1,
   "usedTrendSeeds": [
@@ -26,13 +26,14 @@
     "Australia Travel Urdu 2.0|Amazing Facts & Documentary about Australia|آسٹریلیا کی سیر",
     "Real History of Ahmad Shah Abdali in Urdu Hindi | Rise of the Durrani Empire | Full Documentary",
     "Ruqaiya Sultan Begum Tomb | #agra #sikandra #mughal #ruqaiyabegumgrave #history #shorts #jodhaakbar",
-    "ക്യാമറയുടെ ആദ്യ തത്വം കണ്ടെത്തിയതാര്? ഇബ്ൻ അൽ-ഹൈതം | മുസ്ലിം ശാസ്ത്രജ്ഞന്മാർ - 01"
+    "ക്യാമറയുടെ ആദ്യ തത്വം കണ്ടെത്തിയതാര്? ഇബ്ൻ അൽ-ഹൈതം | മുസ്ലിം ശാസ്ത്രജ്ഞന്മാർ - 01",
+    "When Jews Flourished Under Muslim Rule | The Golden Age of Al-Andalus"
   ],
   "cooldownSeeds": [],
   "todayTopics": [
     {
-      "at": "2026-12-15",
-      "topic": "ക്യാമറയുടെ ആദ്യ തത്വം കണ്ടെത്തിയതാര്? ഇബ്ൻ അൽ-ഹൈതം | മുസ്ലിം ശാസ്ത്രജ്ഞന്മാർ - 01"
+      "at": "2026-12-16",
+      "topic": "When Jews Flourished Under Muslim Rule | The Golden Age of Al-Andalus"
     }
   ],
   "titleHistory": [
@@ -67,13 +68,17 @@
     {
       "t": "Usmani Rasadgah Kyun Tabah Hui",
       "at": "2026-12-15T15:00:00Z"
+    },
+    {
+      "t": "Dara Shikoh Ka Gumshuda Raaz",
+      "at": "2026-12-16T15:00:00Z"
     }
   ],
   "lastVideos": [
     {
-      "videoId": "-ewv-W9bDVQ",
-      "publishAt": "2026-12-15T15:00:00Z",
-      "title": "Usmani Rasadgah Kyun Tabah Hui",
+      "videoId": "KKXg1kdRNfg",
+      "publishAt": "2026-12-16T15:00:00Z",
+      "title": "Dara Shikoh Ka Gumshuda Raaz",
       "comment": "Is kahani ka kaun sa lamha aapko sab se hairat angez laga? 👇 Agli kahani kis par ho, comment mein batayein."
     }
   ]
