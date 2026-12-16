@@ -14,7 +14,7 @@ const { resolveBrand } = await import('../lib/brand-resolve.mjs');
 const { shortsFootageMode, perLineDuration, buildShortSegmentFilter, generateYouTubeScript, buildScriptMeta } = await import('../youtube-engine.mjs');
 const { momentScriptProblems, validMomentScript, normalizeMomentScript, momentLines, buildMomentStoryPrompt, buildMomentReviewPrompt, momentReviewProblems } = await import('../lib/moment-script.mjs');
 const {
-  collectLineFootage, findLineClip, cachedSearch, sharedKeyBusy, splitPoint, parsePicks, parseProblems, momentStarts, momentOptions,
+  collectLineFootage, findLineClip, cachedSearch, splitPoint, parsePicks, parseProblems, momentStarts, momentOptions,
   isUsableHit, pickFile, cropFilter, MIN_HOOK_SCORE, MAX_VISION_CALLS, makeAskVision, LINE_VISION_MODELS, RULES, reviewPrompt,
 } = await import('../lib/line-footage.mjs');
 const { buildIgSegmentFilter, planIgShots } = await import('../lib/ig-short.mjs');
@@ -320,24 +320,14 @@ test('AI reply parsing: picks below 6 are dropped; review problems map to lines'
   assert.deepEqual(momentOptions(starts)[5], { start: 5.47, focusX: 0.5, c: 1, row: 1 });
 });
 
-// ---------------------------------------------------------------- shared key + cache
-test('shared Pixabay key: no searches in the other channel\'s windows; every Everstoke job time is free', () => {
-  const at = (t) => new Date(`2026-12-09T${t}:00Z`);
-  for (const t of ['08:40', '09:30', '10:59', '14:40', '16:00', '17:19']) assert.ok(sharedKeyBusy(at(t)), t);
-  for (const t of ['01:07', '07:07', '12:15', '13:07', '11:00', '17:20', '22:55']) assert.equal(sharedKeyBusy(at(t)), null, t);
-});
-
-test('cachedSearch: cached for 24 h, refused (not fetched) in a busy window, cached hits still served then', async () => {
+// ---------------------------------------------------------------- search cache
+test('cachedSearch: caches normalized query for 24 h without hitting Pixabay again', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'everstoke-search-'));
   try {
     let fetched = 0;
     const fetchImpl = async () => { fetched++; return { ok: true, json: async () => ({ hits: [hit(7)] }), headers: { get: () => '99' } }; };
-    const free = new Date('2026-12-09T01:10:00Z');
-    const busy = new Date('2026-12-09T09:00:00Z');
-    await assert.rejects(cachedSearch('Roman Bust', { key: 'k', dir, fetchImpl, now: busy }), (e) => e.code === 'SHARED_KEY_BUSY');
-    assert.equal(fetched, 0);
-    assert.equal((await cachedSearch('Roman Bust', { key: 'k', dir, fetchImpl, now: free }))[0].id, 7);
-    assert.equal((await cachedSearch('  roman   bust ', { key: 'k', dir, fetchImpl, now: busy }))[0].id, 7, 'cached: served even in a busy window');
+    assert.equal((await cachedSearch('Roman Bust', { key: 'k', dir, fetchImpl }))[0].id, 7);
+    assert.equal((await cachedSearch('  roman   bust ', { key: 'k', dir, fetchImpl }))[0].id, 7, 'cached: normalized query served from disk');
     assert.equal(fetched, 1);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });

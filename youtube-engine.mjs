@@ -34,7 +34,7 @@ import { parseSilenceDetect, expectedBoundaries, pickSectionCuts, speechWordTimi
 import { planSectionTightening } from './lib/tight-pacing.mjs';
 // 12-09 Everstoke story Shorts (kit script.storyKind 'moment') + per-line footage (kit brollMode 'per-line')
 import { buildMomentStoryPrompt, momentScriptProblems, normalizeMomentScript, momentLines, buildMomentReviewPrompt, momentReviewProblems } from './lib/moment-script.mjs';
-import { collectLineFootage, findLineClip, makeLineDeps, makeAskVision, sharedKeyBusy, splitPoint, cropFilter, pickFile, reviewPrompt, parseProblems, frameAt, MAX_VISION_CALLS, LINE_VISION_MODELS } from './lib/line-footage.mjs';
+import { collectLineFootage, findLineClip, makeLineDeps, makeAskVision, splitPoint, cropFilter, pickFile, reviewPrompt, parseProblems, frameAt, MAX_VISION_CALLS, LINE_VISION_MODELS } from './lib/line-footage.mjs';
 import { alignWords, cutsFromWords, tempoFor } from './lib/word-align.mjs';
 
 loadEnv();
@@ -1358,8 +1358,6 @@ async function perLineShots({ page, brand, script, sections, voices, durs, build
   // never lose a day: no clip scored high enough -> today's scenery-pool clip
   // for that line (the opening keeps the old topic-matched search)
   const fallback = async (i, takenNow) => {
-    const busy = sharedKeyBusy();
-    if (busy) { console.log(`  [broll] line ${i + 1}: scenery fallback skipped (shared Pixabay key in use, ${busy})`); return null; }
     return i === 0
       ? getTopicClip(page, { headline: script.thumbHeadline, insight_body: script.hook }, 15, [...takenNow], {})
       : getTopicClip(page, { headline: script.thumbHeadline, insight_body: brand.niche }, 15, [...takenNow], { preferBrandQuery: true, strictTone: true });

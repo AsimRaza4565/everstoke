@@ -76,6 +76,5 @@ test('autopilot: channels never produce at the same time (shared Pixabay key + q
   assert.equal(crons.size, 1, 'active channels must share one cron window');
   const sched = (wf.on || wf[true]).schedule.map(s => s.cron);
   assert.ok(sched.includes([...crons][0]));
-  // 01:07 UTC is clear of the tiny-whys windows (08:40-11:00, 14:40-17:20 UTC)
   assert.equal([...crons][0], '07 1 * * *');
 });
