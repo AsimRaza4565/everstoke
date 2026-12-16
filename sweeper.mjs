@@ -9,6 +9,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { google } from 'googleapis';
 import { applyChannelKeys, channelGeminiEnvName, checkChannelKeys, dropChannelKeys } from './lib/channel-keys.mjs';
+import { readHealSnapshot, verifyHealedUploads } from './lib/sweeper-heal.mjs';
 import { sendAlert } from './lib/ntfy-alert.mjs';
 import { LEGACY_SLUGS } from './lib/registry.mjs';
 import { resolveBrand } from './lib/brand-resolve.mjs';
@@ -136,6 +137,8 @@ for (const slug of CHANNEL_SLUGS) {
       continue;
     }
     log(`⚠ [${slug}] ${count}/${want} reels go live today — re-producing ${missing}...`);
+    const stateFile = path.join('yt-mcp', 'state', `${slug}.json`);
+    const beforeHeal = readHealSnapshot(stateFile);
     const appliedKeys = applyChannelKeys(slug); // BYOK: this channel's own provider keys for the heal run
     // #39: heal runs must run the dead-key guard too (it only existed in the
     // pipeline) — dead keys are dropped so the SHARED key actually resumes.
@@ -149,12 +152,25 @@ for (const slug of CHANNEL_SLUGS) {
         if (!DRY) await sendAlert({ text: `Sweeper heal for ${slug}: dead channel keys dropped — shared resuming: ${detail}`, title: `[${slug}] dead API keys — shared resuming` });
       }
     } catch { }
-    const r = execFileSync('node', ['yt-daily.mjs', slug, '--no-episode', `--topup=${missing}`], { stdio: 'inherit', timeout: 40 * 60 * 1000 });
-    // #39: restore the shared keys — without this, channel A's BYOK keys
-    // leaked into channel B's heal process env
-    // 12-06: also the channel's own Gemini key (GEMINI_API_KEY_<SLUG>), applied by applyChannelKeys
-    dropChannelKeys([...(appliedKeys || []), ...(process.env[channelGeminiEnvName(slug)] ? ['gemini'] : [])]);
-    healed.push(`${b.label} +${missing}`);
+    try {
+      execFileSync('node', ['yt-daily.mjs', slug, '--no-episode', `--topup=${missing}`], { stdio: 'inherit', timeout: 40 * 60 * 1000 });
+    } finally {
+      // #39: restore the shared keys — without this, channel A's BYOK keys
+      // leaked into channel B's heal process env
+      // 12-06: also the channel's own Gemini key (GEMINI_API_KEY_<SLUG>), applied by applyChannelKeys
+      dropChannelKeys([...(appliedKeys || []), ...(process.env[channelGeminiEnvName(slug)] ? ['gemini'] : [])]);
+    }
+    const { verified } = await verifyHealedUploads({ yt: y, before: beforeHeal, stateFile });
+    if (verified > 0) healed.push(`${b.label} +${verified}`);
+    if (verified < missing) {
+      warnings.push(`${slug}: heal uploaded ${verified}/${missing} Short(s)`);
+      log(`✗ [${slug}] heal uploaded ${verified}/${missing} Short(s) — today's Short is not scheduled`);
+      await sendAlert({
+        title: `[${slug}] heal failed`,
+        text: `${slug}: heal ran but produced ${verified}/${missing} Short(s) — today's Short is not scheduled.`,
+        slug,
+      });
+    }
   } catch (e) {
     // a failed heal must not leave this channel's own Gemini key for the next channel
     if (process.env[channelGeminiEnvName(slug)]) dropChannelKeys(['gemini']);

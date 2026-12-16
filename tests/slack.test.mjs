@@ -162,3 +162,30 @@ test('IG Reel Slack notices match YouTube format and map Meta errors cleanly', (
     ':x: *Ankahi Tareekh*: IG Reel not published — upload failed (will retry next slot)'
   );
 });
+
+test('verify-run 0/1 upload failure produces a brief single-line summary without delivery noise', () => {
+  const tail = [
+    '[verify] everstoke: run claims 0 upload(s), minimum expected 1',
+    '[verify] ALERT: everstoke: run produced only 0/1 expected uploads — check the run log',
+    '[slack] alert saved for the end-of-run summary',
+    '[alert] GitHub issue: commented on #26',
+    '[verify] alert delivered via github-issue',
+  ].join('\n');
+  const line = pickErrorLine(tail);
+  assert.equal(line, '[verify] ALERT: everstoke: run produced only 0/1 expected uploads — check the run log');
+
+  const msg = runSummaryText({
+    name: 'Everstoke',
+    problems: [
+      { what: 'Checking the upload on YouTube', detail: line },
+      { what: 'Upload verification FAILED: everstoke', detail: 'everstoke: run produced only 0/1 expected uploads — check the run log' },
+    ],
+    noShort: true,
+  });
+  assert.equal(msg, ":x: *Everstoke*: run failed — today's Short is not scheduled");
+
+  assert.equal(
+    alertText({ name: 'Everstoke', title: '[everstoke] heal failed', text: "everstoke: heal ran but produced 0/1 Short(s) — today's Short is not scheduled." }),
+    ":warning: *Everstoke*: heal failed — today's Short is not scheduled"
+  );
+});

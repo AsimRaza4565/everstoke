@@ -847,3 +847,83 @@ test('network throw (rejecting fetch) is recorded network_error and the chain co
   assert.equal(events[0].job_id, 'job-throw');
   assert.equal(events.length, 2);
 });
+
+test('gemini script-gen walks catalog fallback models before falling through to groq', async () => {
+  const { writer, events } = makeWriterStub();
+  const fetchStub = makeFetchStub([
+    { match: 'models/gemini-3.8-flash:', status: 503, body: { error: 'overloaded' } },
+    { match: 'models/gemini-3.6-flash:', body: { candidates: [{ content: { parts: [{ text: 'GEMINI 3.6 SCRIPT' }] } }], usageMetadata: { totalTokenCount: 444 } } },
+    { match: 'api.groq.com', body: { choices: [{ message: { content: 'GROQ SHOULD NOT RUN' } }] } },
+  ]);
+  const res = await routeAndCall('script-gen', {
+    prompt: 'write a script',
+    injected: {
+      routing: routingWith([
+        { providerId: 'gemini', priority: 1, source: 'baseline' },
+        { providerId: 'groq', priority: 2, source: 'baseline' },
+      ]),
+      keys: keysFrom({ GEMINI_API_KEY: 'AIza_fb', GROQ_API_KEY: 'gsk_fb' }),
+      writer,
+      fetch: fetchStub,
+      env: {},
+    },
+  });
+
+  assert.equal(res.ok, true);
+  assert.equal(res.content, 'GEMINI 3.6 SCRIPT');
+  assert.equal(res.usage.provider, 'gemini');
+  assert.equal(res.usage.model, 'gemini-3.6-flash');
+  assert.equal(fetchStub.calls.length, 2, 'must stop at gemini-3.6-flash without calling groq');
+  assert.deepEqual(res.attempts.map((a) => `${a.provider}:${a.model}:${a.ok}`), [
+    'gemini:gemini-3.8-flash:false',
+    'gemini:gemini-3.6-flash:true',
+  ]);
+  assert.equal(events.length, 2);
+  assert.equal(events[1].model, 'gemini-3.6-flash');
+
+  // If all Gemini models fail, fall through to Groq; if options.model is pinned, only try that model
+  const fetchAllDown = makeFetchStub([
+    { match: 'models/gemini-3.8-flash:', status: 503, body: { error: 'down' } },
+    { match: 'models/gemini-3.6-flash:', status: 503, body: { error: 'down' } },
+    { match: 'models/gemini-3.5-flash-lite:', status: 429, body: { error: 'quota' } },
+    { match: 'api.groq.com', body: { choices: [{ message: { content: 'GROQ BACKUP' } }] } },
+  ]);
+  const fell = await routeAndCall('script-gen', {
+    prompt: 'write a script',
+    injected: {
+      routing: routingWith([
+        { providerId: 'gemini', priority: 1, source: 'baseline' },
+        { providerId: 'groq', priority: 2, source: 'baseline' },
+      ]),
+      keys: keysFrom({ GEMINI_API_KEY: 'AIza_fb', GROQ_API_KEY: 'gsk_fb' }),
+      writer: makeWriterStub().writer,
+      fetch: fetchAllDown,
+      env: {},
+    },
+  });
+  assert.equal(fell.ok, true);
+  assert.equal(fell.usage.provider, 'groq');
+  assert.equal(fetchAllDown.calls.length, 4);
+
+  const fetchPinned = makeFetchStub([
+    { match: 'models/gemini-3.8-flash:', status: 503, body: { error: 'down' } },
+    { match: 'api.groq.com', body: { choices: [{ message: { content: 'GROQ AFTER PIN' } }] } },
+  ]);
+  const pinned = await routeAndCall('script-gen', {
+    prompt: 'write a script',
+    model: 'gemini-3.8-flash',
+    injected: {
+      routing: routingWith([
+        { providerId: 'gemini', priority: 1, source: 'baseline' },
+        { providerId: 'groq', priority: 2, source: 'baseline' },
+      ]),
+      keys: keysFrom({ GEMINI_API_KEY: 'AIza_fb', GROQ_API_KEY: 'gsk_fb' }),
+      writer: makeWriterStub().writer,
+      fetch: fetchPinned,
+      env: {},
+    },
+  });
+  assert.equal(pinned.ok, true);
+  assert.equal(pinned.usage.provider, 'groq');
+  assert.equal(fetchPinned.calls.length, 2, 'explicit options.model skips catalog backup models');
+});

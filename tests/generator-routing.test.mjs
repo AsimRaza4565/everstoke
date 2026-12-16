@@ -485,3 +485,28 @@ test('engine: kit script.titleRules replace the stoic title rules', async () => 
   assert.ok(stoic.includes('Marcus Aurelius'), 'kits without titleRules keep the original block');
   assert.ok(!stoic.includes('NAME THE REAL PRODUCT'));
 });
+
+test('callScriptBrain: gemini 503/timeout falls back to gemini-3.6-flash before groq', async () => {
+  const fetchStub = makeFetchStub([
+    { match: 'models/gemini-3.8-flash:', status: 503, body: { error: 'unavailable' } },
+    { match: 'models/gemini-3.6-flash:', body: geminiBody('{"title":"GEMINI 3.6 SAVED IT"}') },
+    { match: 'api.groq.com', body: compatBody('{"title":"GROQ UNUSED"}') },
+  ]);
+  const res = await callScriptBrain(brainOpts({
+    injected: {
+      realRouting: routingWith([
+        { providerId: 'gemini', priority: 1, source: 'baseline' },
+        { providerId: 'groq', priority: 2, source: 'baseline' },
+      ]),
+      keys: (slug, env) => { env.GEMINI_API_KEY = 'AIza_x'; env.GROQ_API_KEY = 'gsk_x'; return ['gemini', 'groq']; },
+      writer: makeWriterStub().writer,
+      fetch: fetchStub,
+      env: {},
+    },
+  }));
+  assert.equal(res.ok, true);
+  assert.equal(res.provider, 'gemini');
+  assert.equal(res.model, 'gemini-3.6-flash');
+  assert.deepEqual(res.parsed, { title: 'GEMINI 3.6 SAVED IT' });
+  assert.equal(fetchStub.calls.length, 2);
+});
