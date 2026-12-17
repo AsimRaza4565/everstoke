@@ -7,6 +7,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { resolveBinary } from '../lib/ffmpeg.mjs';
+
+const NO_FF = spawnSync(resolveBinary('ffmpeg'), ['-version']).error
+  ? 'needs ffmpeg (not installed on this machine)'
+  : false;
 
 import { resolveBrand } from '../lib/brand-resolve.mjs';
 import { buildUrduShortsPrompt, buildUrduReviewPrompt, normalizeUrduScript, urduVisualSpecs } from '../lib/urdu-script.mjs';
@@ -466,7 +472,7 @@ test('Gemini model chains follow best > normal > lite order across script, revie
   assert.equal(parsed, '{"ok":true}');
 });
 
-test('SFX license filter, schedule spacing, and FFmpeg offline mix + Ken Burns art render cleanly', async () => {
+test('SFX license filter, schedule spacing, and FFmpeg filter strings build cleanly', () => {
   assert.equal(isCc0AudioItem({ url: 'u', license: 'cc0', duration: 2000 }), true);
   assert.equal(isCc0AudioItem({ url: 'u', license: 'pdm', duration: 1500 }), true);
   assert.equal(isCc0AudioItem({ url: 'u', license: 'by', duration: 2000 }), false);
@@ -490,23 +496,28 @@ test('SFX license filter, schedule spacing, and FFmpeg offline mix + Ken Burns a
   const concatSfx = buildShortConcatFilter({ segmentCount: 2, total: 10, duck: true, hasSfx: true });
   assert.match(concatSfx, /\[3:a\].*\[asfx\]/);
   assert.match(concatSfx, /amix=inputs=3/);
+  assert.match(buildArtAnimationFilter({ seconds: 4, mode: 0 }), /zoompan=/);
+});
 
+test('FFmpeg offline SFX mix + Ken Burns art clip render cleanly', { skip: NO_FF }, async () => {
   // Real FFmpeg test: synthesize offline SFX track + render Ken Burns art clip
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ankahi-ff-'));
-  const sfxOut = path.join(dir, 'sfx.wav');
-  const mix = await buildHistorySfxTrack(
-    [{ at: 0.1, category: 'drums', dur: 1.2 }, { at: 3.0, category: 'wind', dur: 1.2 }],
-    4.5,
-    sfxOut,
-    { dir, fetchImpl: async () => ({ ok: false, status: 503 }) }
-  );
-  assert.ok(mix && fs.statSync(mix.file).size > 20000, 'offline SFX mix WAV rendered');
+  try {
+    const sfxOut = path.join(dir, 'sfx.wav');
+    const mix = await buildHistorySfxTrack(
+      [{ at: 0.1, category: 'drums', dur: 1.2 }, { at: 3.0, category: 'wind', dur: 1.2 }],
+      4.5,
+      sfxOut,
+      { dir, fetchImpl: async () => ({ ok: false, status: 503 }) }
+    );
+    assert.ok(mix && fs.statSync(mix.file).size > 20000, 'offline SFX mix WAV rendered');
 
-  const sharp = (await import('sharp')).default;
-  const srcImg = path.join(dir, 'battle.png');
-  await sharp({ create: { width: 1200, height: 800, channels: 3, background: '#3a2210' } }).png().toFile(srcImg);
-  const vid = renderArtToClip(srcImg, 1.5, path.join(dir, 'pan.mp4'), { mode: 2, focus: 'center' });
-  assert.ok(fs.statSync(vid.file).size > 20000, 'Ken Burns pan video clip rendered');
-  assert.match(buildArtAnimationFilter({ seconds: 4, mode: 0 }), /zoompan=/);
-  fs.rmSync(dir, { recursive: true, force: true });
+    const sharp = (await import('sharp')).default;
+    const srcImg = path.join(dir, 'battle.png');
+    await sharp({ create: { width: 1200, height: 800, channels: 3, background: '#3a2210' } }).png().toFile(srcImg);
+    const vid = renderArtToClip(srcImg, 1.5, path.join(dir, 'pan.mp4'), { mode: 2, focus: 'center' });
+    assert.ok(fs.statSync(vid.file).size > 20000, 'Ken Burns pan video clip rendered');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
