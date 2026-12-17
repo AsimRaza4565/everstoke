@@ -23,7 +23,6 @@ test('diffday: registry entry in the shared 01:07 window, Mon-Fri, no docs', () 
 
 test('diffday: 13:00 UTC slot is clear of every other channel publish time', () => {
   const others = reg.channels.filter((c) => c.slug !== 'diffday' && c.active !== false).flatMap((c) => [...(c.slots || []), c.kit?.longSlot].filter(Boolean));
-  others.push('17:00'); // tiny-whys (separate repo)
   const mins = (t) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
   for (const t of others) assert.ok(Math.abs(mins(t) - mins('13:00')) >= 120, `13:00 vs ${t}`);
 });
@@ -44,8 +43,8 @@ test('live channels pick up none of the diffday-only fields', () => {
   for (const slug of ['everstoke', 'ankahi-tareekh']) {
     const b = resolveBrand(slug);
     assert.equal(b.topicSource, undefined, slug);
-    // 12-09: Everstoke has its own footage mode ('per-line'), never Diffday's 'brand'
-    assert.equal(b.brollMode, slug === 'everstoke' ? 'per-line' : undefined, slug);
+    // 12-09: Everstoke has 'per-line'; 12-17: Ankahi has 'history' (never Diffday's 'brand')
+    assert.equal(b.brollMode, slug === 'everstoke' ? 'per-line' : 'history', slug);
     assert.equal(b.script?.titleRules, undefined, slug);
   }
 });

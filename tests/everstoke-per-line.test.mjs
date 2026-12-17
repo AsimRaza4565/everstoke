@@ -20,11 +20,12 @@ const {
 const { buildIgSegmentFilter, planIgShots } = await import('../lib/ig-short.mjs');
 
 // ---------------------------------------------------------------- routing
-test('footage mode: everstoke takes the per-line path; ankahi-tareekh keeps its library, diffday its brand list', () => {
+test('footage mode: everstoke takes per-line; ankahi-tareekh takes history, diffday brand', () => {
   assert.equal(shortsFootageMode(resolveBrand('everstoke')), 'per-line');
-  assert.equal(shortsFootageMode(resolveBrand('ankahi-tareekh')), 'library');
+  assert.equal(shortsFootageMode(resolveBrand('ankahi-tareekh')), 'history');
+  assert.equal(shortsFootageMode({ ...resolveBrand('ankahi-tareekh'), brollMode: undefined }), 'library');
   assert.equal(shortsFootageMode(resolveBrand('diffday')), 'brand');
-  // an Urdu kit never takes it, even if the option were set by mistake
+  // an Urdu kit never takes English per-line mode, even if set by mistake
   assert.notEqual(shortsFootageMode({ ...resolveBrand('ankahi-tareekh'), brollMode: 'per-line' }), 'per-line');
   assert.equal(shortsFootageMode({ niche: 'x' }), 'scenery');
 });
@@ -37,7 +38,7 @@ test('everstoke kit: story script with its own prompt kind; the other channels k
   assert.deepEqual(ever.slots, ['22:35']);
   assert.equal(resolveBrand('diffday').script.storyKind, undefined);
   assert.equal(resolveBrand('ankahi-tareekh').script.storyKind, undefined);
-  assert.equal(resolveBrand('ankahi-tareekh').brollMode, undefined);
+  assert.equal(resolveBrand('ankahi-tareekh').brollMode, 'history');
 });
 
 // ---------------------------------------------------------------- story script
@@ -377,8 +378,9 @@ test('cropFilter: the chosen vertical window, clamped inside the frame', () => {
 // The free tier allows 20 requests a day per flash model; two dry runs used
 // them all up and every later look came back 429 on all four models.
 const quietLog = () => {};
-test('vision models: flash-lite first (own daily allowance), the flash models as backup', () => {
-  assert.equal(LINE_VISION_MODELS[0], 'gemini-flash-lite-latest');
+test('vision models: best -> normal -> flash-lite fallback order', () => {
+  assert.equal(LINE_VISION_MODELS[0], 'gemini-3-flash-preview');
+  assert.ok(LINE_VISION_MODELS.includes('gemini-flash-lite-latest'));
   assert.ok(LINE_VISION_MODELS.includes('gemini-3.8-flash'));
 });
 
@@ -398,6 +400,35 @@ test('makeAskVision: a model out of quota is dropped after two 429s and never as
   assert.deepEqual(asked.slice(0, 2), [['a', 'b'], ['a', 'b']]);
   assert.deepEqual(asked.slice(2), [['b'], ['b']], '"a" is skipped once it hit its daily cap twice');
   assert.equal(budget.requests, 6);
+
+  // Timeout errors also count toward dropping stalled models after two strikes.
+  const askedTimeout = [];
+  const timeoutBudget = { vision: 0, max: 48, requests: 0 };
+  const askTimeout = makeAskVision({
+    geminiJson: async (_prompt, { models, onRequest }) => {
+      askedTimeout.push([...models]);
+      for (const m of models) {
+        onRequest(m);
+        if (m === 'b') {
+          return {
+            ok: true,
+            parsed: { pick: 2 },
+            model: 'b',
+            errors: models.filter((x) => x !== 'b').map((x) => `${x}: aborted due to timeout`),
+          };
+        }
+      }
+      return { ok: false, errors: models.map((m) => `${m}: aborted due to timeout`) };
+    },
+    models: ['a', 'b'],
+    budget: timeoutBudget,
+    waitMs: 0,
+    spacingMs: 0,
+    log: quietLog,
+  });
+  for (let i = 0; i < 4; i++) assert.deepEqual(await askTimeout('p', []), { pick: 2 });
+  assert.deepEqual(askedTimeout.slice(0, 2), [['a', 'b'], ['a', 'b']]);
+  assert.deepEqual(askedTimeout.slice(2), [['b'], ['b']], '"a" is skipped once it timed out twice');
 });
 
 test('makeAskVision: every model out of quota -> budget.down, no more requests, no waits', async () => {

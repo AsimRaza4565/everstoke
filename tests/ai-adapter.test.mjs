@@ -222,13 +222,13 @@ test('gemini native adapter: measured usageMetadata tokens + key never logged', 
     },
   }));
 
-  assert.equal(fetchStub.calls[0].url.includes('models/gemini-3.8-flash:generateContent'), true, 'catalog models[0] is the default gemini model');
+  assert.equal(fetchStub.calls[0].url.includes('models/gemini-4-hydrogen:generateContent'), true, 'catalog models[0] is the default gemini model');
   assert.ok(fetchStub.calls[0].url.includes(`key=${encodeURIComponent(KEY)}`), 'gemini auth via key query param');
   assert.ok(lines.every((l) => !l.includes(KEY)), 'key material must never appear in logs (AC-P2-9)');
   assert.equal(events[0].tokens, 555);
   assert.equal(events[0].usage_source, 'measured', 'gemini usageMetadata.totalTokenCount is measured');
   assert.equal(events[0].provider, 'gemini');
-  assert.equal(events[0].model, 'gemini-3.8-flash');
+  assert.equal(events[0].model, 'gemini-4-hydrogen');
 });
 
 // ---- zero routes -> baseline catalog order ----
@@ -851,8 +851,8 @@ test('network throw (rejecting fetch) is recorded network_error and the chain co
 test('gemini script-gen walks catalog fallback models before falling through to groq', async () => {
   const { writer, events } = makeWriterStub();
   const fetchStub = makeFetchStub([
-    { match: 'models/gemini-3.8-flash:', status: 503, body: { error: 'overloaded' } },
-    { match: 'models/gemini-3.6-flash:', body: { candidates: [{ content: { parts: [{ text: 'GEMINI 3.6 SCRIPT' }] } }], usageMetadata: { totalTokenCount: 444 } } },
+    { match: 'models/gemini-4-hydrogen:', status: 503, body: { error: 'overloaded' } },
+    { match: 'models/gemini-3-flash-preview:', body: { candidates: [{ content: { parts: [{ text: 'GEMINI 3 FLASH SAVED IT' }] } }], usageMetadata: { totalTokenCount: 444 } } },
     { match: 'api.groq.com', body: { choices: [{ message: { content: 'GROQ SHOULD NOT RUN' } }] } },
   ]);
   const res = await routeAndCall('script-gen', {
@@ -870,19 +870,21 @@ test('gemini script-gen walks catalog fallback models before falling through to 
   });
 
   assert.equal(res.ok, true);
-  assert.equal(res.content, 'GEMINI 3.6 SCRIPT');
+  assert.equal(res.content, 'GEMINI 3 FLASH SAVED IT');
   assert.equal(res.usage.provider, 'gemini');
-  assert.equal(res.usage.model, 'gemini-3.6-flash');
-  assert.equal(fetchStub.calls.length, 2, 'must stop at gemini-3.6-flash without calling groq');
+  assert.equal(res.usage.model, 'gemini-3-flash-preview');
+  assert.equal(fetchStub.calls.length, 2, 'must stop at gemini-3-flash-preview without calling groq');
   assert.deepEqual(res.attempts.map((a) => `${a.provider}:${a.model}:${a.ok}`), [
-    'gemini:gemini-3.8-flash:false',
-    'gemini:gemini-3.6-flash:true',
+    'gemini:gemini-4-hydrogen:false',
+    'gemini:gemini-3-flash-preview:true',
   ]);
   assert.equal(events.length, 2);
-  assert.equal(events[1].model, 'gemini-3.6-flash');
+  assert.equal(events[1].model, 'gemini-3-flash-preview');
 
   // If all Gemini models fail, fall through to Groq; if options.model is pinned, only try that model
   const fetchAllDown = makeFetchStub([
+    { match: 'models/gemini-4-hydrogen:', status: 503, body: { error: 'down' } },
+    { match: 'models/gemini-3-flash-preview:', status: 503, body: { error: 'down' } },
     { match: 'models/gemini-3.8-flash:', status: 503, body: { error: 'down' } },
     { match: 'models/gemini-3.6-flash:', status: 503, body: { error: 'down' } },
     { match: 'models/gemini-3.5-flash-lite:', status: 429, body: { error: 'quota' } },
@@ -903,7 +905,7 @@ test('gemini script-gen walks catalog fallback models before falling through to 
   });
   assert.equal(fell.ok, true);
   assert.equal(fell.usage.provider, 'groq');
-  assert.equal(fetchAllDown.calls.length, 4);
+  assert.equal(fetchAllDown.calls.length, 6);
 
   const fetchPinned = makeFetchStub([
     { match: 'models/gemini-3.8-flash:', status: 503, body: { error: 'down' } },
@@ -926,4 +928,35 @@ test('gemini script-gen walks catalog fallback models before falling through to 
   assert.equal(pinned.ok, true);
   assert.equal(pinned.usage.provider, 'groq');
   assert.equal(fetchPinned.calls.length, 2, 'explicit options.model skips catalog backup models');
+
+  // Flash-Lite models omit thinkingConfig so Gemini does not reject them with HTTP 400
+  const liteBodies = [];
+  const liteStub = async (_url, init) => {
+    liteBodies.push(JSON.parse(init.body));
+    return { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: 'LITE OK' }] } }] }) };
+  };
+  await routeAndCall('script-gen', {
+    prompt: 'lite prompt',
+    model: 'gemini-3.5-flash-lite',
+    injected: {
+      routing: routingWith([{ providerId: 'gemini', priority: 1, source: 'baseline' }]),
+      keys: keysFrom({ GEMINI_API_KEY: 'AIza_lite' }),
+      writer: makeWriterStub().writer,
+      fetch: liteStub,
+      env: {},
+    },
+  });
+  await routeAndCall('script-gen', {
+    prompt: 'flash3 prompt',
+    model: 'gemini-3-flash-preview',
+    injected: {
+      routing: routingWith([{ providerId: 'gemini', priority: 1, source: 'baseline' }]),
+      keys: keysFrom({ GEMINI_API_KEY: 'AIza_lite' }),
+      writer: makeWriterStub().writer,
+      fetch: liteStub,
+      env: {},
+    },
+  });
+  assert.equal(liteBodies[0].generationConfig.thinkingConfig, undefined, 'flash-lite omits thinkingConfig');
+  assert.deepEqual(liteBodies[1].generationConfig.thinkingConfig, { thinkingBudget: 0 });
 });

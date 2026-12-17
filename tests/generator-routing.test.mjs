@@ -486,10 +486,10 @@ test('engine: kit script.titleRules replace the stoic title rules', async () => 
   assert.ok(!stoic.includes('NAME THE REAL PRODUCT'));
 });
 
-test('callScriptBrain: gemini 503/timeout falls back to gemini-3.6-flash before groq', async () => {
+test('callScriptBrain: gemini 503/timeout falls back to gemini-3-flash-preview before groq', async () => {
   const fetchStub = makeFetchStub([
-    { match: 'models/gemini-3.8-flash:', status: 503, body: { error: 'unavailable' } },
-    { match: 'models/gemini-3.6-flash:', body: geminiBody('{"title":"GEMINI 3.6 SAVED IT"}') },
+    { match: 'models/gemini-4-hydrogen:', status: 503, body: { error: 'unavailable' } },
+    { match: 'models/gemini-3-flash-preview:', body: geminiBody('{"title":"GEMINI 3 FLASH SAVED IT"}') },
     { match: 'api.groq.com', body: compatBody('{"title":"GROQ UNUSED"}') },
   ]);
   const res = await callScriptBrain(brainOpts({
@@ -506,7 +506,7 @@ test('callScriptBrain: gemini 503/timeout falls back to gemini-3.6-flash before 
   }));
   assert.equal(res.ok, true);
   assert.equal(res.provider, 'gemini');
-  assert.equal(res.model, 'gemini-3.6-flash');
-  assert.deepEqual(res.parsed, { title: 'GEMINI 3.6 SAVED IT' });
+  assert.equal(res.model, 'gemini-3-flash-preview');
+  assert.deepEqual(res.parsed, { title: 'GEMINI 3 FLASH SAVED IT' });
   assert.equal(fetchStub.calls.length, 2);
 });
