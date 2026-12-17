@@ -30,9 +30,6 @@ Last updated: 2026-12-14
 3. **Meta Token (`FB_PAGE_TOKEN`):** *(Done — extended token covering both Pages saved in GitHub Repository Secrets on 2026-12-14.)*
 4. **Wire Page ID & Merge to `main`:** *(Done — `PAGE_MAP['ankahi-tareekh'] = '1542832752243055'` wired in `ig-crosspost.mjs` and merged to `main`.)*
 5. **Scheduler (`cron-job.org`):** *(Done — `ankahi_tareekh-ig-slot` configured at `5 15 * * 1-6` UTC = `8:05 PM PKT` Mon–Sat, keeping `22:20 UTC` for Everstoke.)*
-6. **Temporary 7-Video Backlog Drain (`TEMP ankahi-backfill`):**
-   - Temporary code marked `TEMP (ankahi-backfill, 2026-12-14)` in `lib/ig-format.mjs`, `ig-crosspost.mjs`, and `tests/niche-and-ig.test.mjs` routes Ankahi to `03:05 UTC` (`8:05 AM PKT`, oldest old Short) and `15:05 UTC` (`8:05 PM PKT`, today's newest Short), while skipping Everstoke's `22:20 UTC` slot.
-   - Add temporary `cron-job.org` `ig-slot` job at `5 3 * * *` (`03:05 UTC` = `8:05 AM PKT`).
-   - **Cleanup after ~7 days (once old Dec 7–14 Shorts finish):** delete the `5 3 * * *` `cron-job.org` job and remove the `TEMP (ankahi-backfill, 2026-12-14)` blocks in `lib/ig-format.mjs`, `ig-crosspost.mjs`, and `tests/niche-and-ig.test.mjs`.
+6. **Backfill Cleanup:** *(Done — `Babur`, `Africa`, `Mohacs`, and `Baghdad` posted; remaining old titles marked in `skipTitles`; temporary `ankahi-backfill` code removed on 2026-12-17. Remember to delete the `5 3 * * *` morning job in `cron-job.org`.)*
 7. **Later (`tiny-whys`):**
    - Set up the same IG outbox/cache/slot-poster pipeline in the separate `tiny-whys` repository.
