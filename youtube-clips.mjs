@@ -139,7 +139,7 @@ export async function askQueryModel(prompt, isValid = hasUsableQuery) {
   // 2. Try Gemini
   const geminiKey = envOf('GEMINI_API_KEY');
   if (geminiKey) {
-    for (const m of ['gemini-3-flash-preview', 'gemini-3.8-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite']) {
+    for (const m of ['gemini-3-flash-preview', 'gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.5-flash']) {
       try {
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${geminiKey}`;
         const res = await fetch(url, {

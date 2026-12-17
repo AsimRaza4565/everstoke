@@ -928,4 +928,35 @@ test('gemini script-gen walks catalog fallback models before falling through to 
   assert.equal(pinned.ok, true);
   assert.equal(pinned.usage.provider, 'groq');
   assert.equal(fetchPinned.calls.length, 2, 'explicit options.model skips catalog backup models');
+
+  // Flash-Lite models omit thinkingConfig so Gemini does not reject them with HTTP 400
+  const liteBodies = [];
+  const liteStub = async (_url, init) => {
+    liteBodies.push(JSON.parse(init.body));
+    return { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: 'LITE OK' }] } }] }) };
+  };
+  await routeAndCall('script-gen', {
+    prompt: 'lite prompt',
+    model: 'gemini-3.5-flash-lite',
+    injected: {
+      routing: routingWith([{ providerId: 'gemini', priority: 1, source: 'baseline' }]),
+      keys: keysFrom({ GEMINI_API_KEY: 'AIza_lite' }),
+      writer: makeWriterStub().writer,
+      fetch: liteStub,
+      env: {},
+    },
+  });
+  await routeAndCall('script-gen', {
+    prompt: 'flash3 prompt',
+    model: 'gemini-3-flash-preview',
+    injected: {
+      routing: routingWith([{ providerId: 'gemini', priority: 1, source: 'baseline' }]),
+      keys: keysFrom({ GEMINI_API_KEY: 'AIza_lite' }),
+      writer: makeWriterStub().writer,
+      fetch: liteStub,
+      env: {},
+    },
+  });
+  assert.equal(liteBodies[0].generationConfig.thinkingConfig, undefined, 'flash-lite omits thinkingConfig');
+  assert.deepEqual(liteBodies[1].generationConfig.thinkingConfig, { thinkingBudget: 0 });
 });

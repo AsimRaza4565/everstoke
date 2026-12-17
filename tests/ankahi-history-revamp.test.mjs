@@ -443,16 +443,23 @@ test('Ankahi spacing prevents line overlap, audio reverts Openverse SFX, and Gro
   assert.deepEqual(mockHeard, [{ w: 'میسور', s: 0.1, e: 0.55 }]);
 });
 
-test('Gemini model chains follow best > normal > lite order across script, review, vision, and transcribe', () => {
+test('Gemini model chains follow best > normal > lite order across script, review, vision, and transcribe', async () => {
+  const { PROVIDERS } = await import('../studio/lib/provider-catalog.js');
   const ank = resolveBrand('ankahi-tareekh');
   assert.equal(ank.scriptModels[0], 'gemini-4-hydrogen');
-  assert.ok(ank.scriptModels.indexOf('gemini-3-flash-preview') < ank.scriptModels.indexOf('gemini-flash-lite-latest'));
+  assert.ok(ank.scriptModels.indexOf('gemini-3-flash-preview') < ank.scriptModels.indexOf('gemini-3.5-flash-lite'));
+  assert.ok(ank.scriptModels.indexOf('gemini-3.5-flash-lite') < ank.scriptModels.indexOf('gemini-3.8-flash'));
+  assert.equal(PROVIDERS.gemini.models[0], 'gemini-4-hydrogen');
+  assert.ok(PROVIDERS.gemini.models.indexOf('gemini-3.5-flash-lite') < PROVIDERS.gemini.models.indexOf('gemini-3.8-flash'));
   assert.equal(DEFAULT_URDU_MODELS[0], 'gemini-4-hydrogen');
+  assert.ok(DEFAULT_URDU_MODELS.indexOf('gemini-3.5-flash-lite') < DEFAULT_URDU_MODELS.indexOf('gemini-3.8-flash'));
   assert.equal(MOMENT_REVIEW_MODELS[0], 'gemini-4-hydrogen');
   assert.equal(HISTORY_VISION_MODELS[0], 'gemini-3-flash-preview');
   assert.ok(HISTORY_VISION_MODELS.indexOf('gemini-3-flash-preview') < HISTORY_VISION_MODELS.indexOf('gemini-flash-lite-latest'));
   assert.equal(VISION_MODELS[0], 'gemini-3-flash-preview');
+  assert.ok(VISION_MODELS.indexOf('gemini-3.5-flash-lite') < VISION_MODELS.indexOf('gemini-3.7-flash'));
   assert.equal(TRANSCRIBE_MODELS[0], 'gemini-3-flash-preview');
+  assert.ok(TRANSCRIBE_MODELS.indexOf('gemini-3.5-flash-lite') < TRANSCRIBE_MODELS.indexOf('gemini-3.8-flash'));
 
   // responseText skips hidden thought parts when parsing reasoning models
   const parsed = responseText({ candidates: [{ content: { parts: [{ thought: true, text: 'thinking' }, { text: '{"ok":true}' }] } }] });
