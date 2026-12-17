@@ -234,12 +234,12 @@ test('default captions (other channels) keep the original cleaning and grouping'
   assert.equal(text, '15 SELFDOUBT SINGLECHANNEL | HYPERTHREADING');
 });
 
-test('default caption timing (Ankahi) is unchanged: a section without inner pauses keeps the original result', async () => {
+test('caption timing never emits NaN on multi-phrase sections without inner pauses (Ankahi & Diffday)', async () => {
   const { speechWordTimings } = await import('../lib/voice-split.mjs');
   const w = speechWordTimings('One two, three four.', 4.0, []);
   assert.equal(w.length, 4);
-  assert.ok(Number.isFinite(w[1].s), 'first phrase timed as before');
-  assert.ok(Number.isNaN(w[2].s), 'original behaviour kept (the Diffday-only option fixes this)');
+  for (const x of w) assert.ok(Number.isFinite(x.s) && Number.isFinite(x.d) && x.d > 0, `${x.w}: ${x.s}+${x.d}`);
+  for (let i = 1; i < w.length; i++) assert.ok(w[i].s >= w[i - 1].s, 'in order');
 });
 
 test('default description (Everstoke) keeps the original first line', () => {

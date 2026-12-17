@@ -334,7 +334,7 @@ export async function narrateGeminiStory(sections, tag, brand, { synth = synthes
         const st = Math.max(0, mine[k].s - edges[i]);
         return { w, s: Math.round(st * 1000) / 1000, d: Math.round(Math.max(0.05, Math.min(len, mine[k].e - edges[i]) - st) * 1000) / 1000 };
       })
-      : speechWordTimings(s.cap || s.text, len, local, { splitWithoutPause: brand.cleanText === true });
+      : speechWordTimings(s.cap || s.text, len, local, { splitWithoutPause: true });
     // Urdu captions show years as digits ("سَن 958") while the voice says the words
     if (s.yearDigits !== undefined) {
       words = digitizeUrduYears(words, s.yearDigits, (spoken, roman) =>
