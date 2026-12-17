@@ -12,10 +12,10 @@
     "comment": "Kya Andrea Doria ki hichkichahat us ki zati khamiy thi ya Barbarossa ki hikmat-e-amli ne usay majboor kar diya tha?"
   },
   "uploadsToday": {
-    "date": "2026-12-16",
-    "count": 2
+    "date": "2026-12-17",
+    "count": 1
   },
-  "lastRunDate": "2026-12-17",
+  "lastRunDate": "2026-12-18",
   "healedDate": "2026-12-06",
   "healedCount": 1,
   "usedTrendSeeds": [
@@ -77,6 +77,10 @@
     {
       "t": "Qutuz Ka Azeem Jangi Nara",
       "at": "2026-12-17T15:00:00Z"
+    },
+    {
+      "t": "Tipu Sultan Ke Khofnak Rockets",
+      "at": "2026-12-18T15:00:00Z"
     }
   ],
   "lastVideos": [
@@ -84,6 +88,12 @@
       "videoId": "2UIy6_vFl0k",
       "publishAt": "2026-12-17T15:00:00Z",
       "title": "Qutuz Ka Azeem Jangi Nara",
+      "comment": "Is kahani ka kaun sa lamha aapko sab se hairat angez laga? Agli kahani kis par ho, comment mein batayein 👇"
+    },
+    {
+      "videoId": "YBoa_PR96b8",
+      "publishAt": "2026-12-18T15:00:00Z",
+      "title": "Tipu Sultan Ke Khofnak Rockets",
       "comment": "Is kahani ka kaun sa lamha aapko sab se hairat angez laga? Agli kahani kis par ho, comment mein batayein 👇"
     }
   ]

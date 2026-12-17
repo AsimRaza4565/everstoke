@@ -86,7 +86,8 @@ test('kit: pace, word timing, beat pause and end hold are Diffday-only', () => {
   assert.doesNotMatch(d.ttsStyle, /fast|brisk/i, 'the voice is no longer told to hurry');
   for (const slug of ['everstoke', 'ankahi-tareekh']) {
     const b = resolveBrand(slug);
-    for (const k of ['captionAlign', 'ttsWordsPerSec', 'sectionGap', 'endHold']) assert.equal(b[k], undefined, `${slug}.${k}`);
+    assert.equal(b.captionAlign, slug === 'ankahi-tareekh' ? 'groq-ur' : undefined, `${slug}.captionAlign`);
+    for (const k of ['ttsWordsPerSec', 'sectionGap', 'endHold']) assert.equal(b[k], undefined, `${slug}.${k}`);
   }
 });
 

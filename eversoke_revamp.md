@@ -46,8 +46,7 @@ Changes (`lib/line-footage.mjs`, `lib/gemini-text.mjs`, `youtube-engine.mjs`):
 Still unknown: flash-lite's exact daily allowance (only visible when exceeded). Watch the per-line summary's
 "(N requests)" in the dry run.
 
-When to dry-run: outside Tiny Whys' windows (08:40–11:00, 14:40–17:20 UTC). Best right after the flash quota
-reset, 08:00–08:25 UTC (the script brain's Gemini call works again; a run takes ~12 min), or 11:20–14:00 UTC.
+When to dry-run: best right after the Gemini flash quota reset, 08:00–08:25 UTC (the script brain's Gemini call works again; a run takes ~12 min), or anytime during the day.
 Before 08:00 UTC the script falls to Groq (weaker facts, see run 1) but the footage checks work on flash-lite.
 
 ## 12-10 go-live (merged to main)
@@ -102,7 +101,7 @@ New files:
 - `lib/moment-script.mjs`: Everstoke's story prompt (`buildMomentStoryPrompt`), validator
   (`momentScriptProblems` / `validMomentScript`), normalizer (`normalizeMomentScript`), `momentLines`.
 - `lib/line-footage.mjs`: per-line picker: `cachedSearch` (Pixabay, 24 h cache in `pixabay-pool/search-cache`),
-  `sharedKeyBusy` (Tiny Whys windows), contact sheet → shortlist → start/end-frame moment check
+  contact sheet → shortlist → start/end-frame moment check
   (`findLineClip`), `collectLineFootage` (fallback chain), `makeLineDeps` (real I/O), `makeAskVision` (Gemini
   vision with 429 retry + 3 s spacing), `splitPoint`, `cropFilter`, review prompt.
 - `tests/everstoke-per-line.test.mjs`: 23 tests.
@@ -141,7 +140,7 @@ Script (one call through the normal script brain, `routeAndCall('script-gen')`):
 - Log: `[YT Script] facts to check: ...` (owner checks these).
 
 Footage, per spoken line:
-1. search the line's queries (cached 24 h; refused in 08:40–11:00 and 14:40–17:20 UTC unless cached)
+1. search the line's queries (cached 24 h)
 2. contact sheet of ≤16 candidates → Gemini shortlist (whole narration as context)
 3. for ≤2 shortlisted clips: download, frame grid of 4 start times × 3 crops (start + end frame each) → Gemini picks crop + start and scores the worse frame
 4. win at 7 (8 for the opening); else ask for new searches (Groq → Gemini), up to 3 rounds
@@ -191,10 +190,8 @@ Dry-run output (gitignored, only on the first machine): `tmp/dry-run-everstoke-2
 1. **Gemini vision quota (mitigated 12-10, see above; was blocking).** The free tier ran out after ~1 video's worth of calls (52 requests) +
    script calls. In CI that would turn most lines into scenery fallbacks. Options (owner decision): paid tier
    on Everstoke's key, a separate key for footage checks (e.g. `GEMINI_API_KEY_EVERSTOKE`, wired through
-   `lib/channel-keys.mjs`), fewer calls (1 moment per round, 2 rounds), or a cheaper model first. Never use the
-   tiny-whys key.
-2. **Re-run the dry run** (after the quota resets: midnight PT = 08:00 UTC, but 08:40–11:00 is Tiny Whys' window,
-   so run 11:20–14:00 UTC or 17:20–24:00 UTC) and check the contact sheet line by line again.
+   `lib/channel-keys.mjs`), fewer calls (1 moment per round, 2 rounds), or a cheaper model first.
+2. **Re-run the dry run** (after the quota resets: midnight PT = 08:00 UTC) and check the contact sheet line by line again.
 3. **Script fact check (suggested, not approved):** add a strict review pass like Ankahi's Urdu script
    (`buildUrduReviewPrompt`) that strikes invented dates/claims, or reject lines whose years are not in `facts`.
 4. Watch the first CI run's log for `[YT Script] facts to check:` and `[broll] per-line summary:` before the
@@ -204,8 +201,7 @@ Dry-run output (gitignored, only on the first machine): `tmp/dry-run-everstoke-2
 ## Dry-run script (copy to a scratch folder; run with cwd = this repo)
 
 `node <path>/dry-run.mjs tmp/dry-run-everstoke-<date>`: generates the script, renders the Short + IG cut,
-writes a 1-frame-per-second contact sheet. No YouTube call, no upload, no state written. Refuses to run in
-Tiny Whys' windows.
+writes a 1-frame-per-second contact sheet. No YouTube call, no upload, no state written.
 
 ```js
 import fs from 'node:fs';
@@ -222,11 +218,8 @@ const { generateYouTubeScript, renderYouTubeScriptShort, buildScriptMeta } = awa
 const { resolveBrand } = await imp('lib/brand-resolve.mjs');
 const { pickApprovedTrack } = await imp('music-engine.mjs');
 const { igHandle } = await imp('lib/ig-format.mjs');
-const { sharedKeyBusy } = await imp('lib/line-footage.mjs');
 const { resolveBinary } = await imp('lib/ffmpeg.mjs');
 
-const busy = sharedKeyBusy();
-if (busy) { console.error(`shared Pixabay key in use (${busy}) — not running`); process.exit(1); }
 const out = process.argv[2] || 'tmp/dry-run-everstoke';
 fs.mkdirSync(out, { recursive: true });
 const slug = 'everstoke';
@@ -270,8 +263,7 @@ console.log(`saved to ${path.resolve(out)}`);
   check:`, title = question/claim ≤8 words (`thumbHeadline`), `card` = short opening/thumbnail line. Diffday's
   story prompt is separate and unchanged. Kit `brollMode 'per-line'` (`lib/line-footage.mjs`, routed by
   `shortsFootageMode`): one clip per spoken line (two if the line runs >5s), Pixabay search cached 24h in
-  `pixabay-pool/search-cache`, NEVER searched in tiny-whys' windows (08:40-11:00, 14:40-17:20 UTC —
-  `sharedKeyBusy`), contact sheet → Gemini shortlist → start/end-frame crop check (7 to win, 8 for the opening,
+  `pixabay-pool/search-cache`, contact sheet → Gemini shortlist → start/end-frame crop check (7 to win, 8 for the opening,
   best ≥6 as spare) → scenery-pool fallback (old behaviour) → previous shot. One final review look at a frame
   per line (≤3 re-picks). Capped at 48 vision calls per video; log line `[broll] per-line summary: … vision
   calls N`. Hard cuts on this path. No clip library for Everstoke (owner). Tests:

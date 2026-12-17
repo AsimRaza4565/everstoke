@@ -100,7 +100,18 @@
       ],
       "kit": {
         "language": "ur",
+        "brollMode": "history",
+        "scriptModels": [
+          "gemini-4-hydrogen",
+          "gemini-3-flash-preview",
+          "gemini-3.8-flash",
+          "gemini-3.5-flash",
+          "gemini-3.5-flash-lite",
+          "gemini-3.1-flash-lite",
+          "gemini-flash-lite-latest"
+        ],
         "ttsEngine": "gemini",
+        "captionAlign": "groq-ur",
         "ttsStyle": "Native Pakistani Urdu storyteller narrating a history documentary. Warm, human and unhurried, with natural pauses, quiet suspense, and rising intensity at the surprising moment. Clear, correct Urdu pronunciation.",
         "aiDisclosure": false,
         "musicStrict": true,
@@ -111,9 +122,9 @@
         "frame0Hook": true,
         "cardKickers": {
           "hook": "",
-          "closing": "SOCHIYE",
+          "closing": "",
           "hookUr": "",
-          "closingUr": "سوچیے"
+          "closingUr": ""
         },
         "trendRegion": "PK",
         "trendLanguage": "ur",

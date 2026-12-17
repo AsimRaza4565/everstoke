@@ -164,6 +164,11 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           # 12-06: Ankahi Tareekh's own Gemini key (lib/channel-keys.mjs applyChannelGeminiKey)
           GEMINI_API_KEY_ANKAHI_TAREEKH: ${{ secrets.GEMINI_API_KEY_ANKAHI_TAREEKH }}
+          # 12-17: Ankahi Shorts dedicated vision key + Cloudflare painted fallback
+          GEMINI_API_KEY_ANKAHI_TAREEKH_2: ${{ secrets.GEMINI_API_KEY_ANKAHI_TAREEKH_2 }}
+          GEMINI_API_KEY_ANKAHI_VISION: ${{ secrets.GEMINI_API_KEY_ANKAHI_VISION }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           # 12-08: Diffday's own Gemini key + daily.dev topic feed (kit topicSource 'dailydev')
           GEMINI_API_KEY_DIFFDAY: ${{ secrets.GEMINI_API_KEY_DIFFDAY }}
           DAILY_DEV_TOKEN: ${{ secrets.DAILY_DEV_TOKEN }}

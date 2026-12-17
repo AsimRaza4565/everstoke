@@ -19,7 +19,8 @@ test('frame0Hook is scoped strictly to ankahi-tareekh; other channels are untouc
   assert.equal(ank.frame0Hook, true);
   assert.equal(ank.cardKickers.hookUr, '');
   assert.equal(ank.cardKickers.hook, '');
-  assert.equal(ank.cardKickers.closingUr, 'سوچیے');
+  assert.equal(ank.cardKickers.closing, '');
+  assert.equal(ank.cardKickers.closingUr, '');
 
   for (const slug of ['everstoke', 'diffday']) {
     const b = resolveBrand(slug);
@@ -59,7 +60,11 @@ test('Ankahi hook section puts exact hookUr on frame 0 without duplicate caption
   assert.equal(secs[0].hideCaptions, true);
   assert.equal(secs[0].noPopFade, true);
   assert.equal(secs[1].hideCaptions, undefined, 'body points keep captions on');
-  assert.equal(secs[2].ur.kicker, 'سوچیے', 'closing keeps سوچیے kicker');
+  assert.equal(secs[2].ur.kicker, '', 'closing removes سوچیے kicker so viewers stay until the end');
+
+  // When a brand leaves cardKickers.closingUr unset, backward-compatible default still applies
+  const withDefault = buildShortSections(script, { ...ank, cardKickers: { hook: '', hookUr: '' } });
+  assert.equal(withDefault[2].ur.kicker, 'سوچیے');
 
   // Headings split cleanly without \fad(180,0) so frame 0 is immediately readable
   const headings = buildUrduHeadings(secs[0].ur, ank, { pop: !secs[0].noPopFade, shadow: 6 });

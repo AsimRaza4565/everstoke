@@ -29,7 +29,7 @@ export const PROVIDERS = {
     capabilities: ['script-gen'],
     envVars: ['GEMINI_API_KEY'],
     baseUrl: 'https://generativelanguage.googleapis.com',
-    models: ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'],
+    models: ['gemini-4-hydrogen', 'gemini-3-flash-preview', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'],
     freeTier: { rpd: 250, maxOutputTokens: 65536, fetched: '2026-10-28' },
     licenseClass: 'free-with-caveats',
     notes: 'PRIMARY script-gen. Per-PROJECT quota (one key per Google project; one project per Gmail x15); RPD unpublished since Dec-2025 — 250 flash / 1,000 flash-lite is the last published (Dec-2025 archive), orientation only. Free tier trains on prompts (paid does not). gemini-3.5-flash retired from the catalog.',

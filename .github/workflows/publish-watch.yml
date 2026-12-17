@@ -3,8 +3,7 @@ name: "📣 Publish Watch — tells Slack which videos went live"
 # 12-10 (owner go): after each slot, check every scheduled video on YouTube and
 # post to Slack: "is live", "did NOT go public", or "no video for this slot".
 # Logic: publish-watch.mjs + lib/publish-watch.mjs. Uses no Pixabay key and
-# only 1 YouTube quota unit per channel, so it may run inside tiny-whys'
-# windows.
+# only 1 YouTube quota unit per channel.
 on:
   # cron-job.org external trigger: 50 13,15,22 * * * (UTC) — after Diffday
   # 13:00, Ankahi Tareekh 15:00 and Everstoke 22:35.
