@@ -384,15 +384,20 @@ if (RUN_SHORTS) {
       if (GENERIC_TITLE.test(candTitle) || vagueReason) {
         console.log(`  TITLE-QUALITY (attempt ${attempt}/3): ${vagueReason || `"${candTitle}" is generic`} — regenerating`);
         bannedTitles.push(candTitle);
-        themesToday[i].topic += `\nYour thumb_headline MUST clearly name the real figure in the story (e.g. "Why Musashi...", "What Seneca...") and NEVER hide them behind "He", "She", "They", "The Emperor", or "A General".`;
+        if (b.script?.storyKind === 'moment') {
+          themesToday[i].topic += `\nYour thumb_headline MUST clearly name the real figure in the story (e.g. "Why Musashi...", "What Seneca...") and NEVER hide them behind "He", "She", "They", "The Emperor", or "A General".`;
+        }
         continue;
       }
       const shape = b.titleVariety ? findShapeRepeat(candTitle, recentTitles) : null;
       if (shape && attempt < 3) {
-        console.log(`  TITLE-SHAPE (attempt ${attempt}/3): "${candTitle}" opens on "${titleAnchor(candTitle)}" like recent "${shape}" — switching figure`);
+        const isMoment = b.script?.storyKind === 'moment';
+        console.log(`  TITLE-SHAPE (attempt ${attempt}/3): "${candTitle}" opens on "${titleAnchor(candTitle)}" like recent "${shape}" — ${isMoment ? 'switching figure' : 'redrafting'}`);
         bannedTitles.push(candTitle);
         addAvoidFigure(cand);
-        themesToday[i].topic += `\nDo NOT build the title on "${titleAnchor(candTitle)}" — "${shape}" already did. Pick a COMPLETELY DIFFERENT historical person/figure (never hide the same person behind "He", "She", "The Emperor", or "A General").`;
+        themesToday[i].topic += isMoment
+          ? `\nDo NOT build the title on "${titleAnchor(candTitle)}" — "${shape}" already did. Pick a COMPLETELY DIFFERENT historical person/figure (never hide the same person behind "He", "She", "The Emperor", or "A General").`
+          : `\nDo NOT build the title on "${titleAnchor(candTitle)}" — "${shape}" already did. Pick another subject.`;
         continue;
       }
       if (shape) console.log(`  TITLE-SHAPE: last attempt kept despite opening like "${shape}"`);
