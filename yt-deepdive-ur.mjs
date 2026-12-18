@@ -30,7 +30,8 @@ import { applyChannelKeys } from './lib/channel-keys.mjs';
 
 const slug = process.argv[2];
 const FORCE = process.argv.includes('--force');
-const NO_UPLOAD = ['--no-upload', '--reuse-voice', '--preview'].some((f) => process.argv.includes(f));
+const UPLOAD_SAVED = process.argv.includes('--upload-saved');
+const NO_UPLOAD = !UPLOAD_SAVED && ['--no-upload', '--reuse-voice', '--preview'].some((f) => process.argv.includes(f));
 const OUT_DIR = (process.argv.find((a) => a.startsWith('--out=')) || '').slice(6);
 // local re-render without new AI calls: reuse the script and voice of the last
 // run (demos/deepdive-<slug>/voice.json + voice-*.wav). Implies --no-upload.
@@ -44,12 +45,12 @@ applyChannelKeys(slug);
 
 const { resolveBrand } = await import('./lib/brand-resolve.mjs');
 const { loadAllStates, saveChannelState } = await import('./lib/state.mjs');
-const { isDocDay, docDaysOf } = await import('./lib/doc-days.mjs');
+const { isDocDay, docDaysOf, nextDocSlot } = await import('./lib/doc-days.mjs');
 const { resolveBinary } = await import('./lib/ffmpeg.mjs');
 const { geminiJson, DEFAULT_URDU_MODELS } = await import('./lib/gemini-text.mjs');
 const {
   buildUrduDocPrompt, buildUrduDocReviewPrompt, validUrduEpisode, validUrduDocReview, normalizeUrduEpisode,
-  docSections, docTakes, buildUrduDocMeta, URDU_DOC_TAGLINE, urduChapterLabel, urduThumbLines, urduDocThumbLayout, toLatinDigits,
+  docSections, docTakes, buildUrduDocMeta, URDU_DOC_TAGLINE, urduChapterLabel, urduThumbLines, urduDocThumbLayout, toLatinDigits, introFirstSentenceEnd,
 } = await import('./lib/urdu-doc.mjs');
 const { historyDocShots } = await import('./lib/history-footage.mjs');
 const { writeUrduHighlightOverlay, DEFAULT_URDU_HIGHLIGHT } = await import('./lib/urdu-captions.mjs');
@@ -72,11 +73,14 @@ if (b.language !== 'ur') { console.error(`[long-ur] ${slug} is not an Urdu chann
 // ---------- gates (same as the English episode) ----------
 const state = loadAllStates();
 if ((state[slug]?.pausedUntil || '') >= today()) { log(`${slug} paused until ${state[slug].pausedUntil} — episode skipped`); process.exit(0); }
-if (!isDocDay(b) && !FORCE) {
+if (!isDocDay(b) && !FORCE && !UPLOAD_SAVED) {
   log(`doc days ${docDaysOf(b).join('/') || '(none)'} — today is not one, episode skipped`);
   process.exit(0);
 }
-if (state[slug]?.deepdiveDate === today() && !FORCE) { log('episode already produced today — skipped (--force to override)'); process.exit(0); }
+if ((state[slug]?.deepdiveDate || '') >= today() && !FORCE && !NO_UPLOAD) {
+  log(`episode already scheduled through ${state[slug].deepdiveDate} — skipped (--force to override)`);
+  process.exit(0);
+}
 
 function sh(args, timeout = 900000) {
   try {
@@ -103,6 +107,20 @@ const work = `demos/deepdive-${slug}`;
 let seed = null;
 let ep = null;
 let review = null;
+let meta = null;
+let total = 0;
+let final = path.join(work, 'episode.mp4');
+let thumb = null;
+if (UPLOAD_SAVED) {
+  const saved = JSON.parse(fs.readFileSync(path.join(work, 'episode-meta.json'), 'utf8'));
+  ({ meta, ep } = saved);
+  seed = saved.seed ? { title: saved.seed } : null;
+  total = Number(saved.total) || 0;
+  if (!fs.existsSync(final)) { log(`missing rendered video: ${final}`); process.exit(1); }
+  const savedThumb = path.join(work, 'thumb.jpg');
+  if (fs.existsSync(savedThumb)) thumb = fs.readFileSync(savedThumb);
+  log(`uploading saved render: "${meta.title}"`);
+} else {
 let sections;
 let voiced;
 let segAudio;
@@ -206,18 +224,14 @@ const band = () => `<rect x="0" y="890" width="1920" height="190" fill="#000" fi
   <text x="70" y="996" font-family="Oswald" font-weight="600" font-size="30" letter-spacing="8" fill="${b.accent}">${esc(b.label.toUpperCase())}</text>`;
 async function png(svg, name) { const f = path.join(work, name); await sharp(Buffer.from(svg)).png().toFile(f); return f; }
 
-const introOverlay = await png(transparent(`<rect x="0" y="150" width="1920" height="460" fill="url(#scrim)"/>
-  <text x="960" y="225" text-anchor="middle" font-family="Oswald" font-weight="500" font-size="36" letter-spacing="14" fill="${b.accent}">${esc(b.label.toUpperCase())}</text>
-  <rect x="810" y="255" width="300" height="5" fill="${b.accent}"/>
-  ${band()}`), 'ov-intro.png');
+const introOverlay = await png(transparent(band()), 'ov-intro.png');
 const chapterOverlay = (n) => png(transparent(band()), `ov-${n}.png`);
 const endCard = await png(`<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080"><defs><style>${EMBEDDED_FONTS_CSS}</style>
   <linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${b.bg}"/><stop offset="1" stop-color="#000"/></linearGradient>
   <radialGradient id="glow" cx="50%" cy="35%" r="70%"><stop offset="0%" stop-color="${b.accent}" stop-opacity="0.22"/><stop offset="100%" stop-color="${b.bg}" stop-opacity="0"/></radialGradient></defs>
   <rect width="1920" height="1080" fill="url(#g)"/><rect width="1920" height="1080" fill="url(#glow)"/>
-  <text x="960" y="400" text-anchor="middle" font-family="Oswald" font-weight="500" font-size="120" fill="#FFFFFF">${esc(b.label.toUpperCase())}</text>
-  <rect x="810" y="440" width="300" height="5" fill="${b.accent}"/>
-  <text x="960" y="520" text-anchor="middle" font-family="Oswald" font-weight="500" font-size="36" letter-spacing="4" fill="#FFFFFF" fill-opacity="0.7">${esc(b.handle || '')}</text>
+  <text x="960" y="430" text-anchor="middle" font-family="Oswald" font-weight="500" font-size="120" fill="#FFFFFF">${esc(b.label.toUpperCase())}</text>
+  <rect x="810" y="470" width="300" height="5" fill="${b.accent}"/>
 </svg>`, 'card-end.png');
 
 const CAP = { urdu: true, w: 1920, h: 1080, y: 790, size: 118 };
@@ -298,16 +312,22 @@ for (let i = 0; i < clipSegs; i++) {
   // Urdu on the right of the band: the tagline (intro), or "باب 1" over the chapter title
   const introTitleLines = isIntro && ep.titleUr ? urduThumbLines(toLatinDigits(ep.titleUr)) : [];
   const introMaxLen = Math.max(1, ...introTitleLines.map((l) => l.length));
-  const introSize = Math.min(introTitleLines.length === 1 ? 150 : introTitleLines.length === 2 ? 128 : 108, Math.floor(4200 / introMaxLen));
-  const introGap = Math.round(introSize * 0.85);
-  const introTop = 415 - ((introTitleLines.length - 1) * introGap) / 2;
+  const introSize = Math.min(introTitleLines.length === 1 ? 240 : introTitleLines.length === 2 ? 210 : 185, Math.floor(6200 / introMaxLen));
+  const introGap = Math.round(introSize * 0.82);
+  const introTop = 335 - ((introTitleLines.length - 1) * introGap) / 2;
+  const introTitleEnd = isIntro ? introFirstSentenceEnd(voiced[0]?.words, durs[0]) : 0;
   const head = isIntro
     ? [
       ...introTitleLines.map((text, k) => ({
         text,
         y: Math.round(introTop + k * introGap),
         size: introSize,
+        outline: Math.max(8, Math.round(introSize / 12)),
+        shadow: 6,
         color: k === introTitleLines.length - 1 ? ASS_YELLOW : ASS_WHITE_TEXT,
+        start: 0,
+        end: introTitleEnd,
+        fadeOut: 350,
         pop: true,
       })),
       { text: URDU_DOC_TAGLINE, x: 1860, y: 985, size: 104, color: gold, align: 'right' },
@@ -364,7 +384,8 @@ try {
 } catch { /* no music bed */ }
 const final = path.join(work, 'episode.mp4');
 finishAudio(FF, joined, final, music, { log });
-const total = durs.reduce((a, d) => a + d, 0);
+const totalSec = durs.reduce((a, d) => a + d, 0);
+total = totalSec;
 log(`✅ episode rendered: ${final} (${(total / 60).toFixed(1)} min)${music ? `, music "${music.title || music.credit || ''}"` : ''}`);
 
 // thumbnail: the short headline over a clean frame of the opening clip
@@ -375,14 +396,15 @@ for (const off of [2, 1, 0]) {
   if (haveFrame) break;
 }
 if (!haveFrame && got[1]) sh(['-y', '-v', 'error', '-ss', '1', '-i', got[1].file, '-frames:v', '1', frameFile]);
-const thumb = renderUrduThumb(frameFile, ep.titleUr || ep.chapters[0].titleUr);
+thumb = renderUrduThumb(frameFile, ep.titleUr || ep.chapters[0].titleUr);
 
 // chapter start times for the description (intro first)
 const chapterStarts = [];
 let t = durs[0];
 for (let i = 1; i <= ep.chapters.length; i++) { chapterStarts.push(t); t += durs[i]; }
 const prevDoc = state[slug]?.deepdiveVideo?.videoId || '';
-const meta = buildUrduDocMeta({ brand: b, ep, chapterStarts: [0, ...chapterStarts.slice(1)], musicCredit: music?.credit || '', prevVideoId: prevDoc, storyTagFilter: (x) => !OFF_NICHE_TAG_RE.test(x) });
+meta = buildUrduDocMeta({ brand: b, ep, chapterStarts: [0, ...chapterStarts.slice(1)], musicCredit: music?.credit || '', prevVideoId: prevDoc, storyTagFilter: (x) => !OFF_NICHE_TAG_RE.test(x) });
+fs.writeFileSync(path.join(work, 'episode-meta.json'), JSON.stringify({ meta, seed: seed?.title || null, total, ep }, null, 2));
 
 for (const s of segs) fs.rmSync(s, { force: true });
 fs.rmSync(joined, { force: true });
@@ -399,17 +421,14 @@ if (NO_UPLOAD) {
   log('--no-upload: nothing uploaded, state unchanged');
   process.exit(0);
 }
+}
 
 // ---------- upload, scheduled ----------
 const yt = google.youtube({ version: 'v3', auth: channelAuth() });
 const { recentUploadTitles, findDup } = await import('./lib/dup-gate.mjs');
 const dup = findDup(meta.title, await recentUploadTitles(yt));
 if (dup) { log(`GATE: duplicate title "${meta.title}" ≈ "${dup}" — upload skipped`); process.exit(0); }
-const [hh, mm] = String(b.longSlot || '15:00').split(':').map(Number);
-const now = new Date();
-const pub = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), hh, mm, 0));
-if (pub <= new Date(now.getTime() + 35 * 60 * 1000)) pub.setUTCDate(pub.getUTCDate() + 1);
-const publishAt = pub.toISOString().replace(/\.\d+Z$/, 'Z');
+const publishAt = nextDocSlot(b);
 const res = await yt.videos.insert({
   part: ['snippet', 'status'],
   requestBody: {
@@ -418,11 +437,11 @@ const res = await yt.videos.insert({
   },
   media: { body: Readable.from(fs.readFileSync(final)) },
 });
-await yt.thumbnails.set({ videoId: res.data.id, media: { body: Readable.from(thumb) } }).catch((e) => log(`thumbnail not set: ${String(e?.message || e).slice(0, 80)}`));
+if (thumb) await yt.thumbnails.set({ videoId: res.data.id, media: { body: Readable.from(thumb) } }).catch((e) => log(`thumbnail not set: ${String(e?.message || e).slice(0, 80)}`));
 
 const st = loadAllStates();
 st[slug] = st[slug] || {};
-st[slug].deepdiveDate = today();
+st[slug].deepdiveDate = publishAt.slice(0, 10);
 if (seed) st[slug].usedLongSeeds = [...(st[slug].usedLongSeeds || []), seed.title].slice(-40);
 st[slug].usedLongSeeds = [...(st[slug].usedLongSeeds || []), ep.title].slice(-40);
 // posted by first-comments.mjs once the video is public

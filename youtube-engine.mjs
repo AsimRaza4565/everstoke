@@ -533,11 +533,16 @@ export function buildAssCaptions(words, opts = {}) {
     const shadow = h.shadow ?? (h.pop ? 5 : 0);
     const outline = h.outline ?? Math.max(4, Math.round(size / 14));
     headStyles.push(`Style: ${name},${URDU_FONT},${size},${h.color || ASS_WHITE},&H000000FF,&H00000000,&H96000000,-1,0,0,0,100,100,0,0,1,${outline},${shadow},5,90,90,0,1`);
-    const pop = h.pop ? `\\fad(180,0)\\t(0,160,\\fscx112\\fscy112)\\t(160,360,\\fscx100\\fscy100)` : '';
+    const fadeOut = Number(h.fadeOut) || 0;
+    const pop = h.pop
+      ? `\\fad(180,${fadeOut})\\t(0,160,\\fscx112\\fscy112)\\t(160,360,\\fscx100\\fscy100)`
+      : (fadeOut ? `\\fad(0,${fadeOut})` : '');
     // h.align 'right'/'left' anchors the heading at h.x (12-06: Urdu documentary
     // bands read right to left); the default stays centred at the caption x
     const an = h.align === 'right' ? 6 : h.align === 'left' ? 4 : 5;
-    lines.unshift(`Dialogue: 1,${assTime(0)},${assTime(opts.dur || 60)},${name},,0,0,0,,{\\an${an}\\q0\\pos(${h.x ?? CX},${h.y})${pop}}${escAss(h.text)}`);
+    const hStart = h.start ?? 0;
+    const hEnd = h.end ?? (opts.dur || 60);
+    lines.unshift(`Dialogue: 1,${assTime(hStart)},${assTime(hEnd)},${name},,0,0,0,,{\\an${an}\\q0\\pos(${h.x ?? CX},${h.y})${pop}}${escAss(h.text)}`);
   }
 
   return `[Script Info]

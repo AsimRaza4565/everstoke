@@ -163,7 +163,7 @@ test('urduThumbLines: the thumbnail title in even lines, digits kept, no word lo
 test('documentary screens (owner 12-06): yellow chapter titles, Urdu thumbnail without captions or band', () => {
   const src = fs.readFileSync('yt-deepdive-ur.mjs', 'utf8');
   assert.match(src, /toLatinDigits\(sections\[i\]\.titleUr\), x: 1860, y: 1022, size: 116, color: ASS_YELLOW/);
-  assert.match(src, /const thumb = renderUrduThumb\(frameFile, ep\.titleUr/);
+  assert.match(src, /(?:const\s+)?thumb = renderUrduThumb\(frameFile, ep\.titleUr/);
   assert.ok(!src.includes('renderYouTubeThumbnail'), 'the Roman-headline thumbnail is gone');
 });
 
@@ -256,4 +256,46 @@ test('documentary visual upgrade: scene plan prompt/normalizer, fallback beats, 
   const urArgs = segmentArgs({ clips: [{ file: 'a.mp4', frames: 30 }], audio: 'a.wav', overlay: 'ov.png', assFile: 'c.ass', capOverlay: { file: 'cap.ffconcat', y: 625 }, outFile: 'o.mp4', dur: 1 });
   assert.ok(urArgs.includes('cap.ffconcat'));
   assert.match(urArgs.join(' '), /overlay=0:625/);
+
+  // Long ~30s intro automatically splits into multiple moving shots (no 30s single static frame)
+  const { introFirstSentenceEnd } = await import('../lib/urdu-doc.mjs');
+  const longIntroSegs = docVisualSpecs(legacyEp, [30, 60, 60, 60, 60, 60, 60]);
+  assert.ok(longIntroSegs[0].parts.length >= 3, '30s intro splits into multiple cuts');
+  const multiSceneIntro = normalizeUrduEpisode(episode({
+    intro: {
+      ur: UR,
+      roman: 'First line.',
+      scenes: [
+        { visual: 'wide siege cannon line', queries: ['ottoman cannon'] },
+        { visual: 'cavalry crossing valley', queries: ['cavalry valley'] },
+        { visual: 'torchlit citadel walls', queries: ['fortress torches'] },
+      ],
+    },
+  }));
+  assert.equal(docVisualSpecs(multiSceneIntro, [28, 60, 60, 60, 60, 60, 60])[0].parts.length, 3);
+
+  // Intro screen cleanup (owner 12-18): no top channel name, no handle on end card, big timed title until sentence 1 ends
+  assert.equal(introFirstSentenceEnd([
+    { w: 'پہلا', s: 0.2, d: 0.4 },
+    { w: 'جملہ۔', s: 0.6, d: 0.5 },
+    { w: 'دوسرا', s: 1.5, d: 0.4 },
+  ], 20), 2.5);
+  assert.equal(introFirstSentenceEnd([
+    { w: 'دوسرا', s: 0.2, d: 0.4 },
+    { w: 'پہلا', s: 4.5, d: 0.3 },
+    { w: 'جملہ۔', s: 4.8, d: 0.35 },
+  ], 30), 5.3);
+  const { buildAssCaptions } = await import('../youtube-engine.mjs');
+  const timedAss = buildAssCaptions([{ w: 'ایک', s: 0, d: 0.4 }], {
+    urdu: true, w: 1920, h: 1080, dur: 30,
+    headings: [{ text: 'عنوان', y: 335, size: 185, start: 0, end: 5.3, fadeOut: 350, pop: true }],
+  });
+  assert.match(timedAss, /Dialogue: 1,0:00:00\.00,0:00:05\.30,Head0/);
+  assert.match(timedAss, /\\fad\(180,350\)/);
+  assert.ok(!src.includes('y="225"'), 'intro overlay drops duplicate top channel header');
+  assert.ok(!src.includes('b.handle'), 'end card removes @handle footer');
+  assert.match(src, /end: introTitleEnd,[\s\S]*fadeOut: 350/);
+  assert.match(src, /nextDocSlot\(b\)/);
+  assert.match(src, /--upload-saved/);
+  assert.match(src, /st\[slug\]\.deepdiveDate = publishAt\.slice\(0, 10\)/);
 });

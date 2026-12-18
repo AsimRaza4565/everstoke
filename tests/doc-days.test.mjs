@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isDocDay, docDaysOf, isShortDay } from '../lib/doc-days.mjs';
+import { isDocDay, docDaysOf, isShortDay, nextDocSlot } from '../lib/doc-days.mjs';
 
 test('docDaysOf: docDays array wins, docDay single falls back, neither means no docs', () => {
   assert.deepEqual(docDaysOf({ docDays: ['Tue', 'Fri'], docDay: 'Tue' }), ['Tue', 'Fri']);
@@ -41,4 +41,11 @@ test('isShortDay: the live channels keep producing on their usual days', async (
   const diffday = resolveBrand('diffday');
   assert.equal(isShortDay(diffday, days[4]), true, 'diffday Friday');
   assert.equal(isShortDay(diffday, days[5]), false, 'diffday has no Saturday Short');
+});
+
+test('nextDocSlot picks the upcoming weekly Sunday slot for pre-scheduling and Sunday runs', () => {
+  const ank = { docDays: ['Sun'], longSlot: '15:00' };
+  assert.equal(nextDocSlot(ank, new Date('2026-12-18T08:00:00Z')), '2026-12-20T15:00:00Z', 'Friday pre-schedules Sunday');
+  assert.equal(nextDocSlot(ank, new Date('2026-12-20T01:07:00Z')), '2026-12-20T15:00:00Z', 'Sunday morning picks today');
+  assert.equal(nextDocSlot(ank, new Date('2026-12-20T14:40:00Z')), '2026-12-27T15:00:00Z', 'within 35m moves to next Sunday');
 });

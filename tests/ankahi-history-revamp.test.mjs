@@ -503,7 +503,62 @@ test('SFX license filter, schedule spacing, and FFmpeg filter strings build clea
   assert.match(historyMomentPrompt({ text: 'T', visual: 'V' }, 'S', true, { landscape: true }), /16:9 widescreen shot/);
   assert.match(historyArtCheckPrompt({ text: 'T', visual: 'V' }, 'S', { landscape: true }), /16:9 widescreen framing/);
   assert.match(buildArtAnimationFilter({ seconds: 16, mode: 0, orientation: 'landscape' }), /s=1920x1080/);
-  assert.match(buildArtAnimationFilter({ seconds: 16, mode: 2, orientation: 'landscape' }), /crop=2880:1620:/);
+  assert.match(buildArtAnimationFilter({ seconds: 16, mode: 0, orientation: 'landscape' }), /1\+0\.20\*on\//);
+  assert.match(buildArtAnimationFilter({ seconds: 16, mode: 2, orientation: 'landscape' }), /scale='max\(3200,.*crop=2880:1620:/);
+});
+
+test('buildUrduHighlightSteps stays strictly contiguous without drift across long 55s chapters, and gap fill rotates unique visuals', async () => {
+  // Long chapter simulation (~140 words across 55s with inter-word micro-pauses): zero dropped ms
+  const longWords = [];
+  let cursor = 0.5;
+  for (let i = 0; i < 140; i++) {
+    const dur = 0.24 + (i % 3) * 0.06;
+    const isEnd = i % 14 === 13;
+    longWords.push({ w: isEnd ? `لفظ۔` : `لفظ`, s: +cursor.toFixed(3), d: dur });
+    cursor += dur + (isEnd ? 0.55 : 0.05);
+  }
+  const totalDur = +(cursor + 0.9).toFixed(3);
+  const longSteps = buildUrduHighlightSteps(longWords, totalDur);
+  assert.equal(longSteps[0].start, 0);
+  for (let i = 1; i < longSteps.length; i++) {
+    assert.equal(longSteps[i].start, longSteps[i - 1].end, `contiguous boundary at step ${i}`);
+  }
+  const stepSum = longSteps.reduce((a, s) => a + s.dur, 0);
+  assert.ok(Math.abs(stepSum - totalDur) <= 0.002, `caption sum ${stepSum} matches wav ${totalDur}`);
+
+  // Gap fill rotates unique episode visuals rather than repeating previous segment starter 3x
+  const segs = Array.from({ length: 4 }, (_, s) => ({
+    text: `Seg ${s}`,
+    parts: [
+      { visual: `v-${s}-0`, queries: [`q-${s}-0`], seconds: 10 },
+      { visual: `v-${s}-1`, queries: [`q-${s}-1`], seconds: 10 },
+    ],
+  }));
+  let calls = 0;
+  const { shots } = await collectHistoryFootage({
+    segments: segs,
+    scriptText: 'test script',
+    deps: {
+      searchVideos: async () => [],
+      searchArt: async () => [],
+      generateAiArt: async (visual) => {
+        calls++;
+        // Segment 3 misses both parts (calls 7 & 8) while earlier segments matched unique art
+        if (String(visual).startsWith('v-3-')) return null;
+        return { file: `f-${calls}.png`, id: `cf:${calls}` };
+      },
+      artHash: async () => null,
+      checkArtImage: async () => ({ score: 8, focus: 'center', shows: 'ok' }),
+      animateArt: async (file, _sec, tag) => ({ file: `${file}-${tag}.mp4`, duration: 10 }),
+      shortlist: async () => [],
+    },
+    budget: { vision: 0, max: 50, requests: 0 },
+    log: () => {},
+  });
+  const counts = {};
+  for (const seg of shots) for (const clip of seg) counts[clip.id] = (counts[clip.id] || 0) + 1;
+  assert.ok(Object.values(counts).every((n) => n <= 2), `no clip appears 3 times (${JSON.stringify(counts)})`);
+  assert.notEqual(shots[3][0].id, shots[3][1].id, 'two gaps in the same chapter pick different visuals');
 });
 
 test('writeUrduHighlightOverlay supports 1920x260 widescreen documentary geometry without touching Shorts defaults', async () => {
