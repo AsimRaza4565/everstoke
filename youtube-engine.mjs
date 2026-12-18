@@ -38,7 +38,7 @@ import { collectLineFootage, findLineClip, makeLineDeps, makeAskVision, splitPoi
 import { historyShortsShots } from './lib/history-footage.mjs';
 import { planDiffdayVisuals } from './lib/dev-visuals.mjs';
 import { renderDiffdayMotionShots, buildTechSfxTrack, renderMotionThumbBackdrop } from './lib/dev-motion-render.mjs';
-import { alignWords, cutsFromWords, tempoFor, groqUrduWords, snapWordsToSpeech } from './lib/word-align.mjs';
+import { alignWords, cutsFromWords, tempoFor, groqWords, groqUrduWords, snapWordsToSpeech } from './lib/word-align.mjs';
 
 loadEnv();
 const FF = resolveBinary('ffmpeg');
@@ -232,27 +232,30 @@ function tightenNarration(narration, text, tag) {
 // quota). null when Python, the package or the model is missing: the caller
 // then keeps the estimated times. YT_ALIGN_PYTHON picks another interpreter
 // (a local virtual env).
-export function whisperWords(file) {
+export async function whisperWords(file) {
   const py = process.env.YT_ALIGN_PYTHON || resolvePython();
-  if (!py) return null;
-  const wav = file.replace(/\.wav$/i, '') + '-16k.wav';
-  const out = file.replace(/\.wav$/i, '') + '-words.json';
-  try {
-    runFfmpeg(['-y', '-i', file, '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', wav]);
-    const r = spawnSync(py, ['youtube-flow/align_words.py', wav, out], { encoding: 'utf8', timeout: 300000 });
-    if (r.status !== 0) {
-      console.log(`      [captions] word timing unavailable (${String(r.stderr || r.error || '').trim().split('\n').pop().slice(0, 120)}) — estimated times`);
-      return null;
+  if (py) {
+    const wav = file.replace(/\.wav$/i, '') + '-16k.wav';
+    const out = file.replace(/\.wav$/i, '') + '-words.json';
+    try {
+      runFfmpeg(['-y', '-i', file, '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', wav]);
+      const r = spawnSync(py, ['youtube-flow/align_words.py', wav, out], { encoding: 'utf8', timeout: 300000 });
+      if (r.status === 0) {
+        const words = JSON.parse(fs.readFileSync(out, 'utf8'));
+        if (Array.isArray(words) && words.length) return words;
+      } else {
+        console.log(`      [captions] local whisper unavailable (${String(r.stderr || r.error || '').trim().split('\n').pop().slice(0, 120)}) — trying Groq word timing`);
+      }
+    } catch (e) {
+      console.log(`      [captions] local whisper unavailable (${String(e?.message || e).slice(0, 120)}) — trying Groq word timing`);
+    } finally {
+      fs.rmSync(wav, { force: true });
+      fs.rmSync(out, { force: true });
     }
-    const words = JSON.parse(fs.readFileSync(out, 'utf8'));
-    return Array.isArray(words) && words.length ? words : null;
-  } catch (e) {
-    console.log(`      [captions] word timing unavailable (${String(e?.message || e).slice(0, 120)}) — estimated times`);
-    return null;
-  } finally {
-    fs.rmSync(wav, { force: true });
-    fs.rmSync(out, { force: true });
   }
+  const groq = await groqWords(file, { language: 'en' });
+  if (groq) { console.log(`      [captions] word timing via Groq Whisper (${groq.length} words)`); return groq; }
+  return null;
 }
 
 export async function narrateGeminiStory(sections, tag, brand, { synth = synthesizeSpeech, transcribe = transcribeAudio, align = null } = {}) {
@@ -1609,7 +1612,7 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
         };
         motionPlan = await planDiffdayVisuals({ script, sections, voices: preVoice, durs: preDur, storyMeta, accent: brand.accent });
         console.log(`  [motion] ${motionPlan.scenes.length} phrases (${motionPlan.source}, logo: ${motionPlan.logo?.title || 'none'}): ${motionPlan.scenes.map((s) => s.type).join(' -> ')}`);
-        lineShots = await renderDiffdayMotionShots({ brand, script, sections, durs: preDur, plan: motionPlan, storyMeta, buildDir });
+        lineShots = await renderDiffdayMotionShots({ brand, script, sections, durs: preDur, plan: motionPlan, buildDir });
         motionSfxFile = buildTechSfxTrack(motionPlan.scenes, preDur, `${buildDir}/motion-sfx.wav`);
       } else {
         lineShots = historyMode

@@ -239,3 +239,31 @@ test('narrateGeminiStory without endHold: every section is still the plain cut o
     fs.rmSync(keep, { force: true });
   }
 });
+
+test('groqWords supports English word timestamps via whisper-large-v3-turbo', async () => {
+  const { groqWords } = await import('../lib/word-align.mjs');
+  const wav = 'pixabay-pool/groq-words-test.wav';
+  fs.mkdirSync('pixabay-pool', { recursive: true });
+  fs.writeFileSync(wav, wavOf(tone(4800)));
+  let modelSent = '';
+  let langSent = '';
+  try {
+    const words = await groqWords(wav, {
+      apiKey: 'gsk_test',
+      ff: '__missing__',
+      fetchImpl: async (url, init) => {
+        modelSent = init.body.get('model');
+        langSent = init.body.get('language');
+        return {
+          ok: true,
+          json: async () => ({ words: [{ word: 'Claude', start: 0.1, end: 0.45 }, { word: 'ships', start: 0.5, end: 0.9 }] }),
+        };
+      },
+    });
+    assert.equal(modelSent, 'whisper-large-v3-turbo');
+    assert.equal(langSent, 'en');
+    assert.deepEqual(words, [{ w: 'Claude', s: 0.1, e: 0.45 }, { w: 'ships', s: 0.5, e: 0.9 }]);
+  } finally {
+    fs.rmSync(wav, { force: true });
+  }
+});

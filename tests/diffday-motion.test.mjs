@@ -19,7 +19,7 @@ import {
 } from '../lib/tech-logos.mjs';
 import {
   planVisualPhrases, sanitizeSceneSvg, buildFallbackMetaphorSvg,
-  planDiffdayVisuals, SCENE_TYPES,
+  planDiffdayVisuals, trimToWords, SCENE_TYPES,
 } from '../lib/dev-visuals.mjs';
 import {
   buildSectionMotionHtml, renderFallbackMotionClip, renderMotionThumbBackdrop,
@@ -51,6 +51,12 @@ test('tech-logos resolves real brand SVGs offline and fixes dark-on-dark contras
   assert.equal(rust.color, '#F8FAFC');
   assert.equal(readableBrandColor('#000000'), '#F8FAFC');
   assert.equal(readableBrandColor('#22D3EE'), '#22D3EE');
+
+  // Product/workflow concept terms map to dedicated icons instead of generic code </>
+  assert.equal(resolveLocalLogo('Team').id, 'users');
+  assert.equal(resolveLocalLogo('Whiteboard').id, 'board');
+  assert.equal(resolveLocalLogo('Decks').id, 'slides');
+  assert.equal(resolveLocalLogo('January').id, 'calendar');
 
   const logos = resolveStoryLogos({ subject: 'TAURI 2.13', title: 'Tauri updates GTK', tags: ['rust', 'linux'] });
   assert.ok(logos.some((l) => l.id === 'tauri'));
@@ -99,23 +105,29 @@ test('planVisualPhrases splits long spoken beats on Whisper word boundaries', ()
   assert.match(phrases[2].text, /request/);
 });
 
-test('sanitizeSceneSvg strips unsafe tags and injects real brand logo', () => {
+test('sanitizeSceneSvg strips unsafe tags, clamps {{LOGO}} coords inside bounds, and injects real brand logo', () => {
   const claude = resolveLocalLogo('Claude');
-  assert.equal(sanitizeSceneSvg('<svg><script>alert(1)</script><rect width="10" height="10"/><circle cx="5" cy="5" r="2"/><path d="M0 0h5"/></svg>', claude), null);
-  assert.equal(sanitizeSceneSvg('<svg><foreignObject/><rect/><circle/><line/></svg>', claude), null);
+  assert.equal(sanitizeSceneSvg('<svg><script>alert(1)</script><rect width="10" height="10"/><circle cx="5" cy="5" r="2"/><path d="M0 0h5"/><line x1="0" y1="0" x2="5" y2="5"/></svg>', claude), null);
+  assert.equal(sanitizeSceneSvg('<svg><foreignObject/><rect/><circle/><line/><path/></svg>', claude), null);
 
   const safe = sanitizeSceneSvg(
-    '<svg viewBox="0 0 680 480"><g transform="translate(120,240)">{{LOGO}}</g><rect x="260" y="160" width="90" height="50"/><line x1="360" y1="100" x2="360" y2="320"/><circle cx="360" cy="100" r="8"/></svg>',
+    '<svg viewBox="0 0 680 480"><g transform="translate(0, 0)">{{LOGO}}</g><rect x="260" y="160" width="90" height="50"/><line x1="360" y1="100" x2="360" y2="320"/><circle cx="360" cy="100" r="8"/><rect x="400" y="160" width="90" height="50"/></svg>',
     claude,
   );
   assert.ok(safe);
   assert.ok(safe.includes('injected-brand-logo'));
   assert.ok(!safe.includes('{{LOGO}}'));
+  assert.ok(!safe.includes('translate(-42,-42)'), 'never uses negative translate offset that clips logo');
+  assert.ok(safe.includes('translate(24,24)'), 'clamps 0,0 into safe padding');
   assert.ok(safe.includes('#D97757'));
 
   // Missing {{LOGO}} auto-adds corner badge
-  const autoBadge = sanitizeSceneSvg('<svg><rect x="1" y="1" width="10" height="10"/><circle cx="5" cy="5" r="4"/><line x1="0" y1="0" x2="5" y2="5"/></svg>', claude);
+  const autoBadge = sanitizeSceneSvg('<svg><rect x="1" y="1" width="10" height="10"/><circle cx="5" cy="5" r="4"/><line x1="0" y1="0" x2="5" y2="5"/><path d="M0 0h5"/></svg>', claude);
   assert.ok(autoBadge && autoBadge.includes('injected-brand-logo'));
+
+  // Whole-word trimming never cuts mid-word like "GENERAL AVAILABILI"
+  assert.equal(trimToWords('GENERAL AVAILABILITY', 18), 'GENERAL');
+  assert.equal(trimToWords('GENERAL AVAILABILITY', 22), 'GENERAL AVAILABILITY');
 });
 
 test('planDiffdayVisuals supports LLM storyboard + custom SVG AND clean deterministic fallback', async () => {
@@ -152,8 +164,8 @@ test('planDiffdayVisuals supports LLM storyboard + custom SVG AND clean determin
       model: 'gemini-3-flash-preview',
       parsed: {
         scenes: [
-          { type: 'hero_logo', logoQuery: 'Claude', badge: '90% CHEAPER', headline: 'CLAUDE CACHE', subline: 'Prompt tokens sliced' },
-          { type: 'metaphor_svg', logoQuery: 'Claude', label: 'Cutting repeated prompt tokens', svg: '<svg viewBox="0 0 680 480"><g transform="translate(120,240)">{{LOGO}}</g><rect x="240" y="160" width="90" height="50"/><line x1="350" y1="90" x2="350" y2="340"/><circle cx="350" cy="90" r="8"/></svg>' },
+          { type: 'hero_logo', logoQuery: 'Claude', badge: '90% CHEAPER', headline: 'CLAUDE CACHE' },
+          { type: 'metaphor_svg', logoQuery: 'Claude', label: 'Cutting repeated prompt tokens', svg: '<svg viewBox="0 0 680 480"><g transform="translate(120,240)">{{LOGO}}</g><rect x="240" y="160" width="90" height="50"/><rect x="400" y="160" width="90" height="50"/><line x1="350" y1="90" x2="350" y2="340"/><circle cx="350" cy="90" r="8"/></svg>' },
           { type: 'diff_card', title: 'cache.diff', removed: ['- Re-bill 100k tokens'], added: ['+ Cache prefix at 10% cost'] },
           { type: 'stat_chart', logoQuery: 'Claude', headline: '85% FASTER', label: 'Long agent loops', bars: [{ label: 'Cold', value: 100, tone: 'muted' }, { label: 'Cached', value: 15, tone: 'green' }] },
           { type: 'code_terminal', tab: 'api.ts', lines: ['$ curl --header cache_control', '✓ 90% cost saved'] },
@@ -186,27 +198,43 @@ test('planDiffdayVisuals supports LLM storyboard + custom SVG AND clean determin
   assert.ok(svgMetaphor.includes('TOK'));
 });
 
-test('buildSectionMotionHtml uses bundled fonts, zero external CDNs, and safe-zone layout', () => {
+test('buildSectionMotionHtml uses bundled fonts, zero external CDNs, no progress bar, and SVG transform safety', () => {
   const html = buildSectionMotionHtml({
     sectionIndex: 0,
     totalSections: 5,
     subject: 'CLAUDE AI',
     brandLabel: 'Diffday',
     dur: 3.5,
-    phrases: [{
-      type: 'hero_logo',
-      startInSec: 0,
-      duration: 3.5,
-      headline: 'CLAUDE TOKEN CUT',
-      subline: '90% cheaper cached prompts',
-      logo: resolveLocalLogo('Claude'),
-    }],
+    phrases: [
+      {
+        type: 'hero_logo',
+        startInSec: 0,
+        duration: 2.0,
+        headline: 'CLAUDE TOKEN CUT',
+        subline: 'Should not render on hero',
+        domain: 'claude.com',
+        logo: resolveLocalLogo('Claude'),
+      },
+      {
+        type: 'plan_card',
+        startInSec: 2.0,
+        duration: 1.5,
+        title: 'ROLLOUT',
+        items: [{ icon: 'team', label: 'Team Plans', status: 'ON BY DEFAULT', tone: 'green' }],
+        logo: resolveLocalLogo('Claude'),
+      },
+    ],
   });
   assert.match(html, /window\.__seek/);
   assert.match(html, /@font-face/);
+  assert.match(html, /data-base-tf/);
+  assert.doesNotMatch(html, /dd-progress-track/);
   assert.doesNotMatch(html, /https:\/\/fonts\.googleapis\.com/);
   assert.doesNotMatch(html, /cdn\.jsdelivr\.net/);
   assert.match(html, /CLAUDE TOKEN CUT/);
+  assert.doesNotMatch(html, /dd-hero-sub|Should not render on hero/);
+  assert.match(html, /claude\.com/);
+  assert.match(html, /Team Plans/);
 });
 
 test('buildShortSegmentFilter and buildIgSegmentFilter support scrim:false without changing defaults', () => {
