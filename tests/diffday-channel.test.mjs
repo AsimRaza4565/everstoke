@@ -27,16 +27,24 @@ test('diffday: 13:00 UTC slot is clear of every other channel publish time', () 
   for (const t of others) assert.ok(Math.abs(mins(t) - mins('13:00')) >= 120, `13:00 vs ${t}`);
 });
 
-test('diffday: resolves with its own topic source, footage mode and title rules', () => {
+test('diffday: resolves with its own topic source, footage mode and title rules', async () => {
+  const { buildThumbnailSvg } = await import('../youtube-engine.mjs');
   const b = resolveBrand('diffday');
   assert.equal(b.topicSource, 'dailydev');
   assert.equal(b.brollMode, 'brand');
+  assert.equal(b.eyebrow, 'DAILY LATEST DEV NEWS');
+  assert.equal(b.thumbLabel, undefined);
   assert.equal(b.language, undefined, 'English channel');
   // 12-09 (owner go): one story in 3 beats, no numbered points
   assert.ok(b.script.titleRules);
   assert.equal(b.script.format, 'story');
   assert.equal(b.script.beats, 3);
   assert.ok(b.brollQueries.length >= 6);
+  const thumbSvg = buildThumbnailSvg('CLAUDE CODE JUST SHIPPED', 'AAAA', { accent: b.accent, eyebrow: b.eyebrow, vertical: true, ...(b.thumbLabel === false ? { label: false } : {}) });
+  assert.ok(thumbSvg.includes('DAILY LATEST DEV NEWS'));
+  assert.ok(thumbSvg.includes('font-size="58"'));
+  assert.ok(!thumbSvg.includes('DEV NEWS // DIFFDAY'));
+  assert.ok(thumbSvg.includes('CLAUDE CODE'));
 });
 
 test('live channels pick up none of the diffday-only fields', () => {

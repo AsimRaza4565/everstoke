@@ -673,11 +673,9 @@ export function buildThumbnailSvg(headline, imageB64 = '', opts = {}) {
   const accent = opts.accent || '#F5E31C';
   const eyebrow = opts.eyebrow || '';
   const vertical = Boolean(opts.vertical);
-  // label: false (landscape only): no eyebrow text and no bar under it — the
-  // title alone, centred top to bottom. Documentaries use it (owner-approved
-  // look, 11-29: the bar sat 18px above the title and the title's shadow
-  // closed the gap). Shorts and the default landscape layout keep the label.
-  const labelled = vertical || opts.label !== false;
+  // label: false: omit eyebrow text and the bar under it (used by
+  // documentaries since 11-29 and Everstoke Shorts since 12-18).
+  const labelled = opts.label !== false;
   const W = vertical ? 1080 : 1280;
   const H = vertical ? 1920 : 720;
 
@@ -716,8 +714,15 @@ export function buildThumbnailSvg(headline, imageB64 = '', opts = {}) {
   const esc = accentWord ? accentWord.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : null;
   const cx = W / 2;
   // (landscape without a label: nothing between the gradient and the title)
+  const eyeLen = String(eyebrow).length;
+  const eyeSize = vertical ? (eyeLen > 28 ? 44 : eyeLen > 23 ? 50 : 58) : 34;
+  const eyeTracking = vertical ? 4 : 10;
+  const barW = vertical ? 240 : 160;
+  const barH = vertical ? 8 : 7;
   const labelBlock = labelled
-    ? `  <text text-anchor="middle" x="${cx}" y="${eyeY}" font-family="'Oswald', 'Arial Narrow', sans-serif" font-weight="600" font-size="34" letter-spacing="10" fill="${accent}">${escapeXml(eyebrow)}</text>\n  <rect x="${cx - 80}" y="${barY}" width="160" height="7" rx="3.5" fill="${accent}"/>\n`
+    ? vertical
+      ? `  <text text-anchor="middle" x="${cx}" y="${eyeY}" font-family="'Oswald', 'Arial Narrow', sans-serif" font-weight="700" font-size="${eyeSize}" letter-spacing="${eyeTracking}" fill="#000000" opacity="0.7" filter="url(#soft)" transform="translate(0,6)">${escapeXml(eyebrow)}</text>\n  <text text-anchor="middle" x="${cx}" y="${eyeY}" font-family="'Oswald', 'Arial Narrow', sans-serif" font-weight="700" font-size="${eyeSize}" letter-spacing="${eyeTracking}" fill="${accent}" stroke="#000000" stroke-width="6" stroke-linejoin="round" paint-order="stroke">${escapeXml(eyebrow)}</text>\n  <rect x="${cx - barW / 2}" y="${barY}" width="${barW}" height="${barH}" rx="${barH / 2}" fill="${accent}"/>\n`
+      : `  <text text-anchor="middle" x="${cx}" y="${eyeY}" font-family="'Oswald', 'Arial Narrow', sans-serif" font-weight="600" font-size="${eyeSize}" letter-spacing="${eyeTracking}" fill="${accent}">${escapeXml(eyebrow)}</text>\n  <rect x="${cx - barW / 2}" y="${barY}" width="${barW}" height="${barH}" rx="3.5" fill="${accent}"/>\n`
     : '';
   const lineEls = lines.map((line, i) => {
     let inner = escapeXml(line);
@@ -1790,7 +1795,7 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
     // Urdu Shorts: the Urdu headline (owner, 12-06), never the Roman one
     thumb = isUrdu && script.thumbHeadlineUr
       ? renderUrduShortThumbnail(script.thumbHeadlineUr, frameFile, `${POOL_DIR}/yt-thumb-ur-${page.id}.jpg`)
-      : await renderYouTubeThumbnail(script.cardHeadline || script.thumbHeadline || script.hook, frameFile, { accent: brand.accent, eyebrow: brand.eyebrow || brand.label, vertical: true });
+      : await renderYouTubeThumbnail(script.cardHeadline || script.thumbHeadline || script.hook, frameFile, { accent: brand.accent, eyebrow: brand.eyebrow || brand.label, vertical: true, ...(brand.thumbLabel === false ? { label: false } : {}) });
     if (isUrdu && !script.thumbHeadlineUr) console.log('      [YT Script] ⚠ no Urdu thumbnail headline — Roman thumbnail used');
     fs.rmSync(frameFile, { force: true });
   } catch (e) { console.log(`      [YT Script] Thumbnail skipped (${String(e.message).slice(0, 80)})`); }

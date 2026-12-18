@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { buildAssCaptions, buildScriptMeta, buildShortSegmentFilter, buildShortConcatFilter, buildThumbnailSvg, buildSectionCardSvg } from '../youtube-engine.mjs';
 import { isMoodCleanHit } from '../youtube-clips.mjs';
 import { resolveBrand } from '../lib/brand-resolve.mjs';
@@ -107,13 +108,20 @@ test('buildThumbnailSvg: without the label a 13-character line still drops to 15
   assert.ok(one.includes('font-size="210"') && one.includes('y="435"'), 'a lone short line: 210, baseline 435');
 });
 
-test('buildThumbnailSvg: the label stays for the default landscape layout and for Shorts', () => {
+test('buildThumbnailSvg: the label stays by default for landscape and vertical Shorts, and drops when label: false is passed', () => {
   const wide = buildThumbnailSvg('MARCUS AURELIUS DAILY RULE', 'AAAA', { eyebrow: 'DAILY DISCIPLINE // EVERSTOKE' });
   assert.ok(wide.includes('DAILY DISCIPLINE // EVERSTOKE'), 'landscape default keeps the label');
   assert.ok(wide.includes('x="560" y="150"'), 'landscape default keeps the bar');
   assert.ok(wide.includes('y="300"'), 'landscape default: title still starts at 300');
-  const short = buildThumbnailSvg("SAMURAI'S CODE", 'AAAA', { eyebrow: 'DAILY DISCIPLINE // EVERSTOKE', vertical: true, label: false });
-  assert.ok(short.includes('y="420"') && short.includes('y="455"'), 'Shorts keep the label even when label false is passed');
+  const shortDefault = buildThumbnailSvg("SAMURAI'S CODE", 'AAAA', { eyebrow: 'DAILY LATEST DEV NEWS', vertical: true });
+  assert.ok(shortDefault.includes('DAILY LATEST DEV NEWS') && shortDefault.includes('font-size="58"') && shortDefault.includes('y="420"') && shortDefault.includes('y="455"'), 'Shorts keep and enlarge the label by default');
+  const shortNoLabel = buildThumbnailSvg('EXILED TO CORSICA', 'AAAA', { accent: '#FF6B1A', eyebrow: 'DAILY DISCIPLINE // EVERSTOKE', vertical: true, label: false });
+  assert.ok(!shortNoLabel.includes('DAILY DISCIPLINE'), 'label: false removes Everstoke eyebrow heading from Shorts thumbnail');
+  assert.ok(!shortNoLabel.includes('height="8"') && !shortNoLabel.includes('width="160" height="7"'), 'label: false removes accent bar under heading');
+  assert.ok(shortNoLabel.includes('EXILED TO') && shortNoLabel.includes('CORSICA'), 'title still renders on vertical Shorts thumbnail');
+
+  const engSrc = fs.readFileSync(new URL('../youtube-engine.mjs', import.meta.url), 'utf8');
+  assert.match(engSrc, /renderYouTubeThumbnail\([^\n]*brand\.thumbLabel === false \? \{ label: false \} : \{\}/);
 });
 
 test('buildSectionCardSvg scales down long hooks instead of slicing off the final punchline word', () => {
@@ -125,7 +133,6 @@ test('buildSectionCardSvg scales down long hooks instead of slicing off the fina
 });
 
 test('buildSectionCardSvg omits the bottom handle/DAILY footer across all channels, future defaults, and IG cuts', async () => {
-  const fs = await import('node:fs');
   const sharp = (await import('sharp')).default;
   const cases = [
     ['#FF6B1A', { kicker: 'MARCUS AURELIUS', big: '' }, '@everstoke-a5h', 'motivation'],

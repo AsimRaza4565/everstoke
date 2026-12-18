@@ -26,6 +26,7 @@ test('retention kit fields are scoped strictly to Everstoke; Ankahi and Diffday 
   assert.equal(ever.ttsSpeed, 1.08);
   assert.equal(ever.zoomHook, true);
   assert.equal(ever.cleanCards, true);
+  assert.equal(ever.thumbLabel, false);
   assert.equal(ever.musicFadeOut, 0.05);
   assert.equal(ever.script.beatsMin, 4);
   assert.equal(ever.script.beatsMax, 8);
@@ -36,7 +37,7 @@ test('retention kit fields are scoped strictly to Everstoke; Ankahi and Diffday 
 
   for (const slug of ['ankahi-tareekh', 'diffday']) {
     const other = resolveBrand(slug);
-    for (const key of ['tightPacing', 'ttsSpeed', 'zoomHook', 'cleanCards', 'musicFadeOut']) {
+    for (const key of ['tightPacing', 'ttsSpeed', 'zoomHook', 'cleanCards', 'thumbLabel', 'musicFadeOut']) {
       assert.equal(other[key], undefined, `${slug}.${key} must remain unset`);
     }
   }
