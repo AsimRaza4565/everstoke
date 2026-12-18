@@ -124,6 +124,43 @@ test('buildSectionCardSvg scales down long hooks instead of slicing off the fina
   assert.ok(svg2.includes('EXCUSES?'), 'Samurai hook must retain final word');
 });
 
+test('buildSectionCardSvg omits the bottom handle/DAILY footer across all channels, future defaults, and IG cuts', async () => {
+  const fs = await import('node:fs');
+  const sharp = (await import('sharp')).default;
+  const cases = [
+    ['#FF6B1A', { kicker: 'MARCUS AURELIUS', big: '' }, '@everstoke-a5h', 'motivation'],
+    ['#FF6B1A', { kicker: '', big: '' }, '@everstoke_a5h', 'motivation'],
+    ['#C9A227', { kicker: '', big: '' }, '@ankahi-tareekh', 'tareekh'],
+    ['#C9A227', { kicker: '', big: '' }, '@ankahi_tareekh_a5h', 'tareekh'],
+    ['#22D3EE', { kicker: 'TAURI 2.13', big: 'TAURI JUST CHANGED LINUX BUILDS' }, '@diffday-a5h', 'dev news'],
+    ['#38BDF8', { num: '1', big: 'FUTURE CHANNEL POINT', noFooter: false }, '@future-channel', 'future topic'],
+    ['#38BDF8', { kicker: 'WATCH TILL THE END', big: 'Future Hook' }, '@future_ig', 'wisdom'],
+  ];
+  for (const [accent, section, handle, kwShort] of cases) {
+    const svg = buildSectionCardSvg(accent, section, handle, kwShort);
+    assert.doesNotMatch(svg, /y="1798"/, `footer y=1798 removed for ${handle}`);
+    assert.doesNotMatch(svg, new RegExp(handle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), `handle removed for ${handle}`);
+    assert.doesNotMatch(svg, /•\s*DAILY\b/, `DAILY footer removed for ${handle}`);
+  }
+
+  // Empty card (used by Urdu Shorts & IG Reels) still rasterizes to a valid 1080x1920 transparent PNG
+  const emptySvg = buildSectionCardSvg('#C9A227', { kicker: '', big: '' }, '@ankahi-tareekh', 'tareekh');
+  const buf = await sharp(Buffer.from(emptySvg)).png().toBuffer();
+  const meta = await sharp(buf).metadata();
+  assert.equal(meta.width, 1080);
+  assert.equal(meta.height, 1920);
+  assert.equal(meta.channels, 4);
+  const raw = await sharp(buf).ensureAlpha().raw().toBuffer();
+  let maxAlpha = 0;
+  for (let i = 3; i < raw.length; i += 4) if (raw[i] > maxAlpha) maxAlpha = raw[i];
+  assert.equal(maxAlpha, 0, 'empty card PNG must be fully transparent');
+
+  // Verify youtube-engine.mjs does not force noFooter: false on IG cards or leave footer text in renderOverlay
+  const engSrc = fs.readFileSync(new URL('../youtube-engine.mjs', import.meta.url), 'utf8');
+  assert.doesNotMatch(engSrc, /noFooter:\s*false/);
+  assert.doesNotMatch(engSrc, /y="1798"[^>]*DAILY/);
+});
+
 test('isMoodCleanHit rejects food/cooking/cartoon tags and everstoke exposes moody brollQueries', () => {
   assert.equal(isMoodCleanHit({ tags: 'mushrooms, food, slicing, kitchen' }), false);
   assert.equal(isMoodCleanHit({ tags: 'stickman, animation, cartoon' }), false);

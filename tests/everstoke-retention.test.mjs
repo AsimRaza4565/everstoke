@@ -81,7 +81,7 @@ test('Everstoke moment validator allows tight 4-beat / ~48-word stories without 
   assert.match(prompt, /45-105 words/);
 });
 
-test('buildShortSections: cleanCards removes hook headline banner, footer, and REMEMBER THIS exit cue for Everstoke only', () => {
+test('buildShortSections: cleanCards removes hook headline banner and REMEMBER THIS exit cue for Everstoke only; footer stays off everywhere', () => {
   const story = {
     format: 'story',
     storyKind: 'moment',
@@ -96,17 +96,19 @@ test('buildShortSections: cleanCards removes hook headline banner, footer, and R
   const everSections = buildShortSections(story, resolveBrand('everstoke'));
   assert.equal(everSections[0].big, '', 'hook clears static card headline so captions lead without competition');
   assert.equal(everSections[0].kicker, 'MARCUS AURELIUS');
-  assert.equal(everSections[0].noFooter, true);
   assert.equal(everSections[2].kicker, 'MARCUS AURELIUS', 'closing drops REMEMBER THIS ending banner');
-  assert.equal(everSections[2].noFooter, true);
 
   const svgClean = buildSectionCardSvg('#FF6B1A', everSections[0], '@everstoke-a5h', 'motivation');
   assert.doesNotMatch(svgClean, /@everstoke-a5h/);
+  assert.doesNotMatch(svgClean, /DAILY MOTIVATION/);
 
   const diffSections = buildShortSections({ ...story, storyKind: undefined }, resolveBrand('diffday'));
   assert.equal(diffSections[0].big, 'WRITTEN DURING A PLAGUE');
-  assert.equal(diffSections[0].noFooter, false);
   assert.equal(diffSections[2].kicker, 'YOUR TAKE?');
+
+  const diffSvg = buildSectionCardSvg('#22D3EE', diffSections[0], '@diffday-a5h', 'dev news');
+  assert.doesNotMatch(diffSvg, /@diffday-a5h/);
+  assert.doesNotMatch(diffSvg, /DAILY DEV NEWS/);
 
   // When hook big text is empty, IG keeps captions enabled so the hook frame never renders textless
   const igHook = igSection(everSections[0], 0);

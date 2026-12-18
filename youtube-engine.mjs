@@ -576,7 +576,7 @@ function buildHook(postData, styleIndex) {
 }
 
 // ---------------------------------------------------------------------------
-// Overlay PNG — channel identity: eyebrow + huge hook + footer.
+// Overlay PNG — channel identity: eyebrow + huge hook.
 // (The spoken words live in the ASS captions, so no body text needed when
 // narration is present.)
 // ---------------------------------------------------------------------------
@@ -619,7 +619,6 @@ async function renderOverlay(pageId, brand, hook, bodyLines, takeaway, withNarra
   ${hlEls}
   ${bodyEls}
   ${takeawayEl}
-  <text ${anchor} y="1798" font-family="'Oswald', 'Arial Narrow', sans-serif" font-weight="500" font-size="30" letter-spacing="4" fill="#9A9A9A">${escapeXml(brand.handle || brand.label || '')} • DAILY ${escapeXml(brand.kwShort.toUpperCase())}</text>
 </svg>`;
   const file = `${POOL_DIR}/yt-overlay-${pageId}.png`;
   await sharp(Buffer.from(svg)).png().toFile(file);
@@ -1170,7 +1169,7 @@ export function shortsFootageMode(brand) {
  * Build the SVG overlay for a YouTube Short section card.
  * Progressively scales down font size on longer hooks so the final punchline word is never sliced off.
  */
-export function buildSectionCardSvg(accent, section, handle, kwShort) {
+export function buildSectionCardSvg(accent, section = {}, handle, kwShort) {
   const anchor = 'text-anchor="middle" x="540"';
   const els = [];
   if (section.kicker) {
@@ -1203,9 +1202,6 @@ export function buildSectionCardSvg(accent, section, handle, kwShort) {
     const subLines = wrapTextToLines(section.sub, 30).slice(0, 4);
     subLines.forEach((l, i) => els.push(
       `<text ${anchor} y="${y + i * 64}" font-family="'Oswald', 'Arial Narrow', sans-serif" font-size="46" fill="#E8E8E8">${escapeXml(l)}</text>`));
-  }
-  if (!section.noFooter) {
-    els.push(`<text ${anchor} y="1798" font-family="'Oswald', 'Arial Narrow', sans-serif" font-weight="500" font-size="30" letter-spacing="4" fill="#9A9A9A">${escapeXml(handle || '')} • DAILY ${escapeXml((kwShort || 'WISDOM').toUpperCase())}</text>`);
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920">
   <defs><style>${EMBEDDED_FONTS_CSS}</style></defs>
@@ -1453,9 +1449,9 @@ export function buildShortSections(script, brand = {}) {
   }
   if (script.format === 'story') {
     return [
-      { text: script.hook, kicker: script.subject || '', big: cleanCards ? '' : (script.cardHeadline || script.thumbHeadline || ''), noFooter: cleanCards },
-      ...(script.points || []).map((p) => ({ text: p.line, kicker: script.subject || '', big: '', noFooter: cleanCards })),
-      { text: script.closing, kicker: storyClosingKicker, big: '', noFooter: cleanCards },
+      { text: script.hook, kicker: script.subject || '', big: cleanCards ? '' : (script.cardHeadline || script.thumbHeadline || '') },
+      ...(script.points || []).map((p) => ({ text: p.line, kicker: script.subject || '', big: '' })),
+      { text: script.closing, kicker: storyClosingKicker, big: '' },
     ].filter((s) => s.text);
   }
   return [
@@ -1649,7 +1645,7 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
       ? await writeUrduHighlightOverlay(capWords, { dur, buildDir, tag: `ig-${i}`, highlight: urHighlightHex }).catch(() => null)
       : null;
     fs.writeFileSync(igAss, buildAssCaptions(igCapOverlay ? [] : capWords, urduCaps ? { urdu: true, headings: igHeadings, dur } : capStyle), 'utf8');
-    const igCard = await renderSectionCard(page.id, brand.accent, igUr ? { kicker: '', big: '' } : { ...igPlan.card, noFooter: false }, ig.handle, brand.kwShort);
+    const igCard = await renderSectionCard(page.id, brand.accent, igUr ? { kicker: '', big: '' } : igPlan.card, ig.handle, brand.kwShort);
     const clip = ig.shots[i] || baseClip;
     const used = ig.used.get(clip.file) || 0;
     const igSeg = path.resolve(`${buildDir}/ig-seg-${String(i).padStart(2, '0')}.mp4`);
@@ -1688,7 +1684,7 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
       : lastW
         ? Math.max(tightPacing ? 1.2 : 3.5, Math.min(20, Math.round((lastW.s + lastW.d + (tightPacing ? 0.1 : 0.8)) * 10) / 10))
         : (tightPacing ? 3 : 4.5);
-    // Urdu headings go into the captions file, so the SVG card keeps only the footer
+    // Urdu headings go into the captions file, so the SVG card stays empty
     const card = await renderSectionCard(page.id, brand.accent, sec.ur ? { kicker: '', big: '' } : sec, brand.handle, brand.kwShort);
     const segFile = path.resolve(`${buildDir}/seg-${String(i).padStart(2, '0')}.mp4`);
     let assFile = null;
