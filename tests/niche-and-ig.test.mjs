@@ -9,7 +9,6 @@ import {
 } from '../lib/niche-guard.mjs';
 import { buildScriptMeta } from '../youtube-engine.mjs';
 import {
-  ankahiBackfillSlotPolicy,
   ANKAHI_FALLBACK_THUMB_OFFSET_MS,
   buildIgCaption,
   buildIgMediaPayload,
@@ -241,52 +240,6 @@ test('buildIgCaption formats ankahi-tareekh captions without duplicating Roman U
   assert.ok(caption.includes('Tareekh ki aur ankahi kahaniyon ke liye'));
   assert.ok(caption.includes('#islamichistory #ankahitareekh'));
   assert.ok(!caption.includes('daily discipline'));
-});
-
-// TEMP (ankahi-backfill, 2026-12-14): remove with ankahiBackfillSlotPolicy once 7-reel backlog finishes
-test('ankahiBackfillSlotPolicy splits 03:05 UTC (old) and 15:05 UTC (new) without touching other channels', () => {
-  const oldSlotMs = Date.parse('2026-12-15T03:05:00Z'); // 8:05 AM PKT
-  const newSlotMs = Date.parse('2026-12-15T15:05:00Z'); // 8:05 PM PKT
-  const everstokeSlotMs = Date.parse('2026-12-14T22:20:00Z'); // 3:20 AM PKT
-
-  // Other channels are completely untouched at every hour
-  for (const slug of ['everstoke', 'diffday']) {
-    for (const nowMs of [oldSlotMs, newSlotMs, everstokeSlotMs]) {
-      assert.deepEqual(ankahiBackfillSlotPolicy(slug, { nowMs }), { skip: false, newest: false });
-    }
-  }
-
-  // Ankahi skips Everstoke's 22:20 UTC slot unless forced, and picks oldest at 03:05 vs newest at 15:05
-  assert.deepEqual(ankahiBackfillSlotPolicy('ankahi-tareekh', { nowMs: everstokeSlotMs }), { skip: true, newest: false });
-  assert.deepEqual(ankahiBackfillSlotPolicy('ankahi-tareekh', { nowMs: everstokeSlotMs, force: true }), { skip: false, newest: false });
-  assert.deepEqual(ankahiBackfillSlotPolicy('ankahi-tareekh', { nowMs: oldSlotMs }), { skip: false, newest: false });
-  assert.deepEqual(ankahiBackfillSlotPolicy('ankahi-tareekh', { nowMs: newSlotMs }), { skip: false, newest: true });
-
-  // End-to-end slot simulation: old backlog drains at 03:05 UTC while today's 15:00 UTC Short posts at 15:05 UTC
-  const oldDec07 = { filename: '100-s0.json', meta: { slug: 'ankahi-tareekh', publishAt: '2026-12-07T15:00:00Z', title: 'Old 1' }, fileBytes: 9e6, videoExists: true };
-  const oldDec08 = { filename: '200-s0.json', meta: { slug: 'ankahi-tareekh', publishAt: '2026-12-08T15:00:00Z', title: 'Old 2' }, fileBytes: 9e6, videoExists: true };
-  const newDec15 = { filename: '300-s0.json', meta: { slug: 'ankahi-tareekh', publishAt: '2026-12-15T15:00:00Z', title: 'New Today' }, fileBytes: 9e6, videoExists: true };
-  const queue = [newDec15, oldDec08, oldDec07];
-  const posted = new Set();
-
-  // 03:05 UTC (8:05 AM PKT): newDec15 is deferred (>2h ahead), so Old 1 (Dec 7) posts
-  const amPol = ankahiBackfillSlotPolicy('ankahi-tareekh', { nowMs: oldSlotMs });
-  const amRes = selectNextIgSlot(queue, posted, { nowMs: oldSlotMs, newest: amPol.newest });
-  assert.equal(amRes.chosen?.filename, '100-s0.json');
-  assert.equal(amRes.deferred.length, 1);
-  posted.add(amRes.chosen.stampKey);
-
-  // 15:05 UTC (8:05 PM PKT): New Today (Dec 15) posts ahead of Old 2 (Dec 8)
-  const pmPol = ankahiBackfillSlotPolicy('ankahi-tareekh', { nowMs: newSlotMs });
-  const pmRes = selectNextIgSlot(queue, posted, { nowMs: newSlotMs, newest: pmPol.newest });
-  assert.equal(pmRes.chosen?.filename, '300-s0.json');
-  posted.add(pmRes.chosen.stampKey);
-
-  // Once backlog clears (only future Dec 22 Short queued), 03:05 UTC is a safe no-op
-  const futureDec22 = { filename: '400-s0.json', meta: { slug: 'ankahi-tareekh', publishAt: '2026-12-22T15:00:00Z', title: 'Future' }, fileBytes: 9e6, videoExists: true };
-  const idleRes = selectNextIgSlot([futureDec22], new Set(), { nowMs: Date.parse('2026-12-22T03:05:00Z'), newest: false });
-  assert.equal(idleRes.chosen, null);
-  assert.equal(idleRes.deferred.length, 1);
 });
 
 test('buildIgMediaPayload sets thumb_offset only for Ankahi Reels without a dedicated IG cut', () => {
