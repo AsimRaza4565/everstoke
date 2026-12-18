@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
   URDU_DOC_CHAPTERS, buildUrduDocPrompt, buildUrduDocReviewPrompt, validUrduEpisode, validUrduDocReview,
-  normalizeUrduEpisode, docSections, docTakes, cutPlan, buildUrduDocMeta,
+  normalizeUrduEpisode, docSections, docTakes, cutPlan, docVisualSpecs, urduDocThumbLayout, buildUrduDocMeta,
 } from '../lib/urdu-doc.mjs';
 import { applyChannelGeminiKey, applyChannelKeys, channelGeminiEnvName, dropChannelKeys, resetSharedKeyStash } from '../lib/channel-keys.mjs';
 import { resolveBrand } from '../lib/brand-resolve.mjs';
@@ -198,4 +198,62 @@ test('AI-use option (owner 12-06): uploads never touch it — no code sends cont
 test('titles (owner 12-06): no " | Ankahi Tareekh" ending on documentaries', () => {
   const meta = buildUrduDocMeta({ brand: resolveBrand('ankahi-tareekh'), ep: normalizeUrduEpisode(episode()) });
   assert.equal(meta.title, 'Sultan Ki Ankahi Kahani');
+});
+
+test('documentary visual upgrade: scene plan prompt/normalizer, fallback beats, widescreen captions/thumb layout, no legacy library', async () => {
+  const p = buildUrduDocPrompt({ brand: resolveBrand('ankahi-tareekh'), themeLine: 'Topic: Mohacs' });
+  assert.match(p, /"scenes"/);
+  assert.match(p, /"visual"/);
+  assert.match(buildUrduDocReviewPrompt(episode()), /Visual scenes/);
+
+  const withScenes = normalizeUrduEpisode(episode({
+    intro: { ur: 'سَن چودہ سو ترپن میں', roman: 'San 1453 mein', visual: 'Ottoman cannons facing stone walls', queries: ['ottoman cannon', 'ancient fortress'] },
+    chapters: Array.from({ length: URDU_DOC_CHAPTERS }, (_, i) => ({
+      title: `Baab ${i + 1}`,
+      title_ur: 'باب',
+      ur: UR,
+      roman: 'First event happened here. Second event moved fast. Third event ended the siege.',
+      scenes: [
+        { visual: 'wide siege camp at dawn', queries: ['siege camp', 'ottoman tents'] },
+        { visual: 'heavy cannons firing at stone wall', queries: ['cannon smoke', 'stone wall'] },
+        { visual: 'wooden ships dragged over hill', queries: ['wooden warship', 'ancient harbor'] },
+      ],
+    })),
+  }));
+  assert.equal(withScenes.introVisual, 'Ottoman cannons facing stone walls');
+  assert.deepEqual(withScenes.introQueries, ['ottoman cannon', 'ancient fortress']);
+  assert.equal(withScenes.chapters[0].scenes.length, 3);
+
+  const segs = docVisualSpecs(withScenes, [12, 60, 60, 60, 60, 60, 60]);
+  assert.equal(segs.length, 7);
+  assert.equal(segs[0].parts.length, 1);
+  assert.equal(segs[1].parts.length, 3);
+  assert.equal(segs[1].parts[2].visual, 'wooden ships dragged over hill');
+  assert.equal(segs[1].parts[1].seconds, 20);
+
+  // Legacy episode JSON without `scenes` falls back smoothly to chapter sentence beats
+  const legacyEp = normalizeUrduEpisode(episode());
+  const legacySegs = docVisualSpecs(legacyEp, [10, 60, 60, 60, 60, 60, 60]);
+  assert.equal(legacySegs.length, 7);
+  assert.ok(legacySegs[1].parts.length >= 1 && legacySegs[1].parts[0].queries.length >= 1);
+
+  // Widescreen thumbnail layout never collapses spacing on long 3-line titles
+  const lay = urduDocThumbLayout('سلطان محمد فاتح نے 1453 میں قسطنطنیہ کی مضبوط فصیلوں کو کیسے گرایا');
+  assert.equal(lay.length, 3);
+  assert.ok(lay[1].y - lay[0].y >= Math.round(lay[0].size * 0.72));
+  assert.equal(lay[2].last, true);
+
+  // yt-deepdive-ur uses historyDocShots + Pango yellow highlights instead of legacy clip-library
+  const src = fs.readFileSync('yt-deepdive-ur.mjs', 'utf8');
+  assert.ok(!src.includes('clip-library'), 'yt-deepdive-ur detached from legacy clip-library');
+  assert.match(src, /historyDocShots/);
+  assert.match(src, /writeUrduHighlightOverlay/);
+
+  // segmentArgs keeps English yt-deepdive untouched by default and supports optional capOverlay for Urdu docs
+  const { segmentArgs } = await import('../lib/doc-format.mjs');
+  const enArgs = segmentArgs({ clips: [{ file: 'a.mp4', frames: 30 }], audio: 'a.wav', overlay: 'ov.png', assFile: 'c.ass', outFile: 'o.mp4', dur: 1 });
+  assert.ok(!enArgs.includes('-f'), 'English doc args stay untouched when capOverlay omitted');
+  const urArgs = segmentArgs({ clips: [{ file: 'a.mp4', frames: 30 }], audio: 'a.wav', overlay: 'ov.png', assFile: 'c.ass', capOverlay: { file: 'cap.ffconcat', y: 625 }, outFile: 'o.mp4', dur: 1 });
+  assert.ok(urArgs.includes('cap.ffconcat'));
+  assert.match(urArgs.join(' '), /overlay=0:625/);
 });

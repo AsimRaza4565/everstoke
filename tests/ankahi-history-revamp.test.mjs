@@ -21,7 +21,7 @@ import {
   isWikimediaPublicDomain, searchWikimediaArt, searchMetArt, searchClevelandArt, searchChicagoArt,
   normArtUrlKey, computeImageDHash, dHashDistance, isNearDuplicateHash, searchHistoryArtPool,
   simplifyHistoryScene, buildCloudflareArtPrompt, generateCloudflareHistoryArt, parseBarCropFilter, buildArtAnimationFilter,
-  renderArtToClip, findHistoryPartClip, collectHistoryFootage, CF_MIN_SCORE,
+  renderArtToClip, findHistoryPartClip, collectHistoryFootage, CF_MIN_SCORE, MAX_DOC_VISION_CALLS, historyMomentPrompt,
 } from '../lib/history-footage.mjs';
 import {
   DEFAULT_URDU_HIGHLIGHT, buildUrduHighlightSteps, writeUrduHighlightOverlay,
@@ -497,10 +497,32 @@ test('SFX license filter, schedule spacing, and FFmpeg filter strings build clea
   assert.match(concatSfx, /\[3:a\].*\[asfx\]/);
   assert.match(concatSfx, /amix=inputs=3/);
   assert.match(buildArtAnimationFilter({ seconds: 4, mode: 0 }), /zoompan=/);
+  assert.equal(MAX_DOC_VISION_CALLS, 72);
+  assert.match(buildCloudflareArtPrompt('Ottoman fleet', { landscape: true }), /wide horizontal 16:9 composition/);
+  assert.doesNotMatch(buildCloudflareArtPrompt('Ottoman fleet', { landscape: false }), /wide horizontal 16:9/);
+  assert.match(historyMomentPrompt({ text: 'T', visual: 'V' }, 'S', true, { landscape: true }), /16:9 widescreen shot/);
+  assert.match(historyArtCheckPrompt({ text: 'T', visual: 'V' }, 'S', { landscape: true }), /16:9 widescreen framing/);
+  assert.match(buildArtAnimationFilter({ seconds: 16, mode: 0, orientation: 'landscape' }), /s=1920x1080/);
+  assert.match(buildArtAnimationFilter({ seconds: 16, mode: 2, orientation: 'landscape' }), /crop=2880:1620:/);
 });
 
-test('FFmpeg offline SFX mix + Ken Burns art clip render cleanly', { skip: NO_FF }, async () => {
-  // Real FFmpeg test: synthesize offline SFX track + render Ken Burns art clip
+test('writeUrduHighlightOverlay supports 1920x260 widescreen documentary geometry without touching Shorts defaults', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ur-doc-cap-'));
+  try {
+    const out = await writeUrduHighlightOverlay(
+      [{ w: 'میسور', s: 0.1, d: 0.4 }, { w: 'کی', s: 0.5, d: 0.3 }, { w: 'جنگ', s: 0.8, d: 0.4 }],
+      { dur: 1.5, buildDir: dir, tag: 'doc-1', width: 1920, height: 260, centerY: 755, fontSize: 64, outline: 7 }
+    );
+    assert.ok(out && fs.existsSync(out.file));
+    assert.equal(out.y, 625);
+    assert.ok(out.steps.some((s) => s.activeIdx >= 0 && fs.existsSync(s.file)));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('FFmpeg offline SFX mix + portrait & landscape 16:9 Ken Burns art clips render cleanly', { skip: NO_FF }, async () => {
+  // Real FFmpeg test: synthesize offline SFX track + render portrait 9:16 & landscape 16:9 clips
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ankahi-ff-'));
   try {
     const sfxOut = path.join(dir, 'sfx.wav');
@@ -516,7 +538,19 @@ test('FFmpeg offline SFX mix + Ken Burns art clip render cleanly', { skip: NO_FF
     const srcImg = path.join(dir, 'battle.png');
     await sharp({ create: { width: 1200, height: 800, channels: 3, background: '#3a2210' } }).png().toFile(srcImg);
     const vid = renderArtToClip(srcImg, 1.5, path.join(dir, 'pan.mp4'), { mode: 2, focus: 'center' });
-    assert.ok(fs.statSync(vid.file).size > 20000, 'Ken Burns pan video clip rendered');
+    assert.ok(fs.statSync(vid.file).size > 20000, 'Ken Burns portrait pan video clip rendered');
+
+    // Landscape 16:9 tests: square 1024x1024 CF image tilt + odd-dimension pan + zoompan
+    const sqImg = path.join(dir, 'cf-square.png');
+    const oddImg = path.join(dir, 'odd-museum.png');
+    await sharp({ create: { width: 1024, height: 1024, channels: 3, background: '#261b12' } }).png().toFile(sqImg);
+    await sharp({ create: { width: 1201, height: 799, channels: 3, background: '#1e2733' } }).png().toFile(oddImg);
+    const lPanSq = renderArtToClip(sqImg, 1.6, path.join(dir, 'land-sq.mp4'), { mode: 2, orientation: 'landscape' });
+    const lPanOdd = renderArtToClip(oddImg, 1.6, path.join(dir, 'land-odd.mp4'), { mode: 3, orientation: 'landscape' });
+    const lZoom = renderArtToClip(sqImg, 1.6, path.join(dir, 'land-zoom.mp4'), { mode: 0, focus: 'top', orientation: 'landscape' });
+    for (const f of [lPanSq.file, lPanOdd.file, lZoom.file]) {
+      assert.ok(fs.statSync(f).size > 20000, `rendered 16:9 clip ${path.basename(f)}`);
+    }
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

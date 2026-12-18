@@ -9,10 +9,10 @@
 //   script   Gemini draft -> strict Gemini review (fix or reject), like the Shorts
 //   voice    the channel's Gemini voice, 6 requests (intro and outro share the
 //            first and last chapter's request: the free tier allows ~10 a day)
-//   footage  the channel's vetted clip library, a cut about every 14s, no clip
-//            twice in one episode, least recently used first, Islamic clips
-//            only for a story about religion; no search, no AI check
-//   screen   Urdu (Nastaliq) captions and chapter titles drawn by libass
+//   footage  16:9 history waterfall (Stock video -> Museum Art -> Cloudflare AI
+//            oil painting), per scene from script, zero repeats and no legacy library
+//   screen   Urdu (Nastaliq) word-by-word yellow highlight captions (Sharp/Pango)
+//            + right-aligned chapter titles and intro headings drawn by libass
 //   upload   private + publishAt at the kit's longSlot, Urdu language, the
 //            altered/synthetic flag only for aiDisclosure kits (Ankahi: off, owner 12-06)
 // --no-upload renders only (no state, no upload); --out copies the video,
@@ -49,10 +49,10 @@ const { resolveBinary } = await import('./lib/ffmpeg.mjs');
 const { geminiJson, DEFAULT_URDU_MODELS } = await import('./lib/gemini-text.mjs');
 const {
   buildUrduDocPrompt, buildUrduDocReviewPrompt, validUrduEpisode, validUrduDocReview, normalizeUrduEpisode,
-  docSections, docTakes, cutPlan, buildUrduDocMeta, URDU_DOC_TAGLINE, urduChapterLabel, urduThumbLines, toLatinDigits,
+  docSections, docTakes, buildUrduDocMeta, URDU_DOC_TAGLINE, urduChapterLabel, urduThumbLines, urduDocThumbLayout, toLatinDigits,
 } = await import('./lib/urdu-doc.mjs');
-const { loadLibrary, libraryClips, loadUsage, saveUsage, recordUsage, orderLibraryClips, isReligiousStory } = await import('./lib/clip-library.mjs');
-const { getLibraryClip } = await import('./youtube-clips.mjs');
+const { historyDocShots } = await import('./lib/history-footage.mjs');
+const { writeUrduHighlightOverlay, DEFAULT_URDU_HIGHLIGHT } = await import('./lib/urdu-captions.mjs');
 const { narrateGeminiStory, buildAssCaptions } = await import('./youtube-engine.mjs');
 const { frameSplit, segmentArgs, finishAudio } = await import('./lib/doc-format.mjs');
 const { EMBEDDED_FONTS_CSS } = await import('./typography-poster-engine.mjs');
@@ -175,29 +175,20 @@ if (REUSE) {
 }
 const durs = segAudio.map((f) => probeDur(f));
 
-// ---------- footage: the vetted library, no clip twice in one episode ----------
+// ---------- footage: 16:9 scene-matched waterfall (Stock -> Museum Art -> Cloudflare AI, zero repeats) ----------
 const clipSegs = sections.length - 1; // the end card has no footage
-const lib = libraryClips(loadLibrary(), slug);
-if (!lib.length) { log('no clip library for this channel — episode skipped'); process.exit(1); }
-const usage = loadUsage();
-const religious = isReligiousStory(ep);
-const order = orderLibraryClips(lib, { religious, usage: usage[slug] || {}, matchWords: ep.tags.join(' ') });
-const wanted = PREVIEW ? clipSegs : durs.slice(0, clipSegs).reduce((n, d) => n + Math.max(1, Math.round(d / 14)), 0);
-log(`footage: ${lib.length} library clips, ${religious ? 'religious story (Islamic first)' : 'history clips only'}, ${wanted} cuts wanted`);
-const got = [];
-let misses = 0;
-for (const entry of order) {
-  if (got.length >= wanted || misses >= 8) break;
-  try {
-    const clip = await getLibraryClip(entry, 12);
-    if (clip?.file) got.push(clip); else { misses++; log(`library clip ${entry.id} is gone — next`); }
-  } catch (e) { misses++; log(`library clip ${entry.id} failed: ${String(e?.message || e).slice(0, 80)} — next`); }
-}
-const plan = cutPlan(durs.slice(0, clipSegs), got.length);
-if (!plan) { log(`only ${got.length} clips downloaded — not enough for one per segment, episode skipped`); process.exit(1); }
-// a test render does not move the rotation
-if (!NO_UPLOAD) saveUsage(recordUsage(usage, slug, got.slice(0, plan.reduce((a, c) => a + c, 0)).map((c) => c.id), today()));
-log(`footage: ${got.length} different clips, cuts per segment ${plan.join('/')}`);
+const visualRun = await historyDocShots({
+  slug,
+  ep,
+  durs: durs.slice(0, clipSegs),
+  workDir: work,
+  fontsCss: EMBEDDED_FONTS_CSS,
+  preview: PREVIEW,
+  noUpload: NO_UPLOAD,
+});
+const segClips = visualRun.segClips;
+const got = segClips.flat();
+if (!got.length) { log('no documentary visuals generated — episode skipped'); process.exit(1); }
 
 // ---------- screens ----------
 const gold = assColor(b.accent || '#C9A227');
@@ -230,10 +221,27 @@ const endCard = await png(`<svg xmlns="http://www.w3.org/2000/svg" width="1920" 
 </svg>`, 'card-end.png');
 
 const CAP = { urdu: true, w: 1920, h: 1080, y: 790, size: 118 };
-function captions(i, headings = []) {
+const DOC_HIGHLIGHT_HEX = /^#[0-9a-f]{6}$/i.test(String(b.headingColor || '').trim())
+  ? String(b.headingColor).trim()
+  : DEFAULT_URDU_HIGHLIGHT;
+async function buildDocCaptions(i, headings = []) {
   const f = path.join(work, `cap-${sections[i].key}.ass`).replace(/\\/g, '/');
-  fs.writeFileSync(f, buildAssCaptions(voiced[i].words, { ...CAP, headings, dur: durs[i] }), 'utf8');
-  return f;
+  const words = voiced[i]?.words || [];
+  const capOverlay = words.length
+    ? await writeUrduHighlightOverlay(words, {
+        dur: durs[i],
+        buildDir: work,
+        tag: `doc-${sections[i].key}`,
+        width: 1920,
+        height: 260,
+        centerY: 755,
+        fontSize: 64,
+        outline: 7,
+        highlight: DOC_HIGHLIGHT_HEX,
+      }).catch(() => null)
+    : null;
+  fs.writeFileSync(f, buildAssCaptions(capOverlay ? [] : words, { ...CAP, headings, dur: durs[i] }), 'utf8');
+  return { assFile: f, capOverlay };
 }
 
 // ---------- render ----------
@@ -242,13 +250,13 @@ function captions(i, headings = []) {
 // yellow like the Everstoke thumbnails. libass draws it (the SVG renderer has
 // no Urdu font). Returns a 1280x720 JPEG buffer.
 function renderUrduThumb(frameFile, title) {
-  const lines = urduThumbLines(title);
-  const size = lines.length === 1 ? 300 : 260;
-  const gap = lines.length === 3 ? 200 : 230;
-  const top = 360 - ((lines.length - 1) * gap) / 2;
-  const headings = lines.map((text, k) => ({
-    text, y: Math.round(top + k * gap), size, outline: 10, shadow: 6,
-    color: k === lines.length - 1 ? ASS_YELLOW : ASS_WHITE_TEXT,
+  const headings = urduDocThumbLayout(title).map((h) => ({
+    text: h.text,
+    y: h.y,
+    size: h.size,
+    outline: h.outline,
+    shadow: h.shadow,
+    color: h.last ? ASS_YELLOW : ASS_WHITE_TEXT,
   }));
   const assFile = path.join(work, 'thumb.ass');
   fs.writeFileSync(assFile, buildAssCaptions([], { urdu: true, w: 1280, h: 720, headings, dur: 5 }), 'utf8');
@@ -261,30 +269,47 @@ function renderUrduThumb(frameFile, title) {
 
 const PREVIEW_DIR = OUT_DIR || work;
 // one frame 2.5s into a segment: the clip (or the end card) + overlay + captions
-function previewStill(clipFile, overlayPng, assFile, key) {
+function previewStill(clipFile, overlayPng, { assFile, capOverlay }, key) {
   const ass = path.relative(process.cwd(), assFile).replace(/\\/g, '/');
   fs.mkdirSync(PREVIEW_DIR, { recursive: true });
   const out = path.join(PREVIEW_DIR, `${slug}-doc-preview-${key}.jpg`);
-  const inputs = clipFile ? ['-ss', '1', '-i', clipFile, '-i', overlayPng] : ['-loop', '1', '-i', overlayPng];
+  const capPng = capOverlay?.steps?.find((s) => s.activeIdx >= 0 && s.end >= 2.5)?.file
+    || capOverlay?.steps?.find((s) => s.activeIdx >= 0)?.file
+    || null;
+  const inputs = clipFile
+    ? ['-ss', '1', '-i', clipFile, '-i', overlayPng, ...(capPng ? ['-i', capPng] : [])]
+    : ['-loop', '1', '-i', overlayPng, ...(capPng ? ['-i', capPng] : [])];
   const bg = clipFile
     ? '[0:v]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,setpts=PTS-STARTPTS+2.5/TB[bg];[bg][1:v]overlay=0:0'
     : '[0:v]scale=1920:1080,setpts=PTS-STARTPTS+2.5/TB';
-  sh(['-y', ...inputs, '-filter_complex', `${bg},ass=${ass}:fontsdir=image-tools/fonts[v]`, '-map', '[v]', '-frames:v', '1', '-q:v', '3', out]);
+  const capIdx = clipFile ? 2 : 1;
+  const filter = capPng
+    ? `${bg},ass=${ass}:fontsdir=image-tools/fonts[va];[va][${capIdx}:v]overlay=0:${capOverlay.y}:format=auto[v]`
+    : `${bg},ass=${ass}:fontsdir=image-tools/fonts[v]`;
+  sh(['-y', ...inputs, '-filter_complex', filter, '-map', '[v]', '-frames:v', '1', '-q:v', '3', out]);
   log(`preview: ${out}`);
 }
 const segs = [];
-let cursor = 0;
 for (let i = 0; i < clipSegs; i++) {
-  const clips = got.slice(cursor, cursor + plan[i]);
-  cursor += plan[i];
-  const weights = clips.map((c) => Math.min(16, Math.max(8, c.duration || 14)));
+  const clips = segClips[i];
+  const weights = clips.map((c) => Math.max(8, c.seconds || c.duration || 14));
   const frames = frameSplit(durs[i], 30, weights);
   const isIntro = i === 0;
   // Urdu on the right of the band: the tagline (intro), or "باب 1" over the chapter title
+  const introTitleLines = isIntro && ep.titleUr ? urduThumbLines(toLatinDigits(ep.titleUr)) : [];
+  const introMaxLen = Math.max(1, ...introTitleLines.map((l) => l.length));
+  const introSize = Math.min(introTitleLines.length === 1 ? 150 : introTitleLines.length === 2 ? 128 : 108, Math.floor(4200 / introMaxLen));
+  const introGap = Math.round(introSize * 0.85);
+  const introTop = 415 - ((introTitleLines.length - 1) * introGap) / 2;
   const head = isIntro
     ? [
-      // years stay digits on screen (1638), also for scripts saved before that rule
-      ...(ep.titleUr ? [{ text: toLatinDigits(ep.titleUr), y: 410, size: 150, color: gold, pop: true }] : []),
+      ...introTitleLines.map((text, k) => ({
+        text,
+        y: Math.round(introTop + k * introGap),
+        size: introSize,
+        color: k === introTitleLines.length - 1 ? ASS_YELLOW : ASS_WHITE_TEXT,
+        pop: true,
+      })),
       { text: URDU_DOC_TAGLINE, x: 1860, y: 985, size: 104, color: gold, align: 'right' },
     ]
     : [
@@ -292,24 +317,35 @@ for (let i = 0; i < clipSegs; i++) {
       ...(sections[i].titleUr ? [{ text: toLatinDigits(sections[i].titleUr), x: 1860, y: 1022, size: 116, color: ASS_YELLOW, align: 'right', pop: true }] : []),
     ];
   const out = path.join(work, `seg-${String(i).padStart(2, '0')}.mp4`);
-  if (PREVIEW) { previewStill(clips[0].file, isIntro ? introOverlay : await chapterOverlay(i), captions(i, head), sections[i].key); continue; }
+  const capBuilt = await buildDocCaptions(i, head);
+  if (PREVIEW) { previewStill(clips[0].file, isIntro ? introOverlay : await chapterOverlay(i), capBuilt, sections[i].key); continue; }
   sh(segmentArgs({
     clips: clips.map((c, k) => ({ file: c.file, frames: frames[k] })),
-    audio: segAudio[i], overlay: isIntro ? introOverlay : await chapterOverlay(i), assFile: path.relative(process.cwd(), captions(i, head)).replace(/\\/g, '/'), outFile: out, dur: durs[i],
+    audio: segAudio[i],
+    overlay: isIntro ? introOverlay : await chapterOverlay(i),
+    assFile: path.relative(process.cwd(), capBuilt.assFile).replace(/\\/g, '/'),
+    capOverlay: capBuilt.capOverlay,
+    outFile: out,
+    dur: durs[i],
   }));
   segs.push(out);
-  log(`segment ${sections[i].key}: ${durs[i].toFixed(0)}s, ${clips.length} clips (${clips.map((c) => c.id).join(', ')})`);
+  log(`segment ${sections[i].key}: ${durs[i].toFixed(0)}s, ${clips.length} scenes (${clips.map((c) => c.id).join(', ')})`);
 }
 const endIdx = sections.length - 1;
 const endSeg = path.join(work, 'seg-end.mp4');
-const endAss = path.relative(process.cwd(), captions(endIdx, [{ text: URDU_DOC_TAGLINE, y: 240, size: 112, color: gold }])).replace(/\\/g, '/');
+const endBuilt = await buildDocCaptions(endIdx, [{ text: URDU_DOC_TAGLINE, y: 240, size: 112, color: gold }]);
+const endAss = path.relative(process.cwd(), endBuilt.assFile).replace(/\\/g, '/');
 if (PREVIEW) {
-  previewStill(null, endCard, endAss, 'end');
+  previewStill(null, endCard, endBuilt, 'end');
   log(`preview stills written to ${PREVIEW_DIR}`);
   process.exit(0);
 }
+const endFilter = endBuilt.capOverlay
+  ? `[0:v]scale=1920:1080,fps=30,format=yuv420p,ass=${endAss}:fontsdir=image-tools/fonts[va];[va][2:v]overlay=0:${endBuilt.capOverlay.y}:format=auto:eof_action=pass,fade=t=in:st=0:d=0.5[v]`
+  : `[0:v]scale=1920:1080,fps=30,format=yuv420p,ass=${endAss}:fontsdir=image-tools/fonts,fade=t=in:st=0:d=0.5[v]`;
 sh(['-y', '-loop', '1', '-i', endCard, '-i', segAudio[endIdx],
-  '-filter_complex', `[0:v]scale=1920:1080,fps=30,format=yuv420p,ass=${endAss}:fontsdir=image-tools/fonts,fade=t=in:st=0:d=0.5[v]`,
+  ...(endBuilt.capOverlay ? ['-f', 'concat', '-safe', '0', '-i', endBuilt.capOverlay.file] : []),
+  '-filter_complex', endFilter,
   '-map', '[v]', '-map', '1:a', '-t', String(durs[endIdx]), '-r', '30', '-fps_mode', 'cfr',
   '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-c:a', 'aac', '-b:a', '160k', '-ar', '44100', '-ac', '2',
   '-video_track_timescale', '15360', endSeg]);
