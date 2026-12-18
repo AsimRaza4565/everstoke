@@ -100,7 +100,7 @@ test('buildIgCaption strips YouTube metadata artifacts, music URLs, and broken h
       'Try the 15-minute reset now –',
       'Follow Everstoke for daily motivation.',
       '#motivation #discipli',
-      '🎵 Skye Cuillin — "Skye Cuillin" by Kevin MacLeod (incompetech.com), Licensed under CC BY 4.0',
+      '🎵 Skye Cuillin — "Skye Cuillin" by Kevin MacLeod (incompetech.com), licensed under CC BY 4.0',
     ].join('\n'),
   }, '#motivation #discipline #stoicism #mindset #selfimprovement');
 

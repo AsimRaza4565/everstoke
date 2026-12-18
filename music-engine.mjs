@@ -193,7 +193,7 @@ export async function pickMusicTrack(pageIndex = 0, opts = {}) {
       file,
       title: String(track.title || slug).trim(),
       feel: track.feel || '',
-      credit: `"${String(track.title).trim()}" by Kevin MacLeod (incompetech.com), Licensed under CC BY 4.0`,
+      credit: `"${String(track.title).trim()}" by Kevin MacLeod (incompetech.com), licensed under CC BY 4.0`,
     };
     fs.writeFileSync(lastFile, JSON.stringify({ title: info.title, at: Date.now(), pageIndex }));
     return info;
@@ -245,7 +245,7 @@ export async function pickApprovedTrack(titles, { allowOwn = true } = {}) {
       file,
       title: String(track.title || slug).trim(),
       feel: track.feel || '',
-      credit: `"${String(track.title).trim()}" by Kevin MacLeod (incompetech.com), Licensed under CC BY 4.0`,
+      credit: `"${String(track.title).trim()}" by Kevin MacLeod (incompetech.com), licensed under CC BY 4.0`,
     };
   } catch (e) {
     console.warn('      [music] approved-pool pick failed: ' + e.message);
