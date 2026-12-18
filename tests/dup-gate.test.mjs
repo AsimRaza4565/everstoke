@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isDupTitle, normTitle, findDup, recentUploadTitles } from '../lib/dup-gate.mjs';
+import { isDupTitle, normTitle, findDup, recentUploadTitles, recentDocTitles, findVagueTitleReason } from '../lib/dup-gate.mjs';
 
 // Real title pairs from the Oct-09..15 investor's-compass runs (#91) — pulled
 // verbatim from GH run logs 37912688508 / 38378589467 / 38700767657.
@@ -112,4 +112,43 @@ test('#36 recentUploadTitles still prefers live titles on success', async () => 
   };
   const out = await recentUploadTitles(ok, { fallback: ['Hist | Ch'] });
   assert.deepEqual(out, ['Live Title | Ch']);
+});
+
+test('documentary mode disables 1-word template-sibling bypass so Weakness/Failure duplicates are caught', () => {
+  const a = "What Stoics Know About Weakness That You Don't";
+  const b = "What Stoics Know About Failure That You Don't";
+  assert.equal(isDupTitle(a, b, { allowTemplateSiblings: false }), true);
+  assert.equal(findDup(a, [b], [], { allowTemplateSiblings: false }), b);
+});
+
+test('recentDocTitles paginates uploads and keeps only videos > 62s, falling back cleanly on error', async () => {
+  const ok = {
+    channels: { list: async () => ({ data: { items: [{ contentDetails: { relatedPlaylists: { uploads: 'UU1' } } }] } }) },
+    playlistItems: {
+      list: async ({ pageToken }) => pageToken
+        ? { data: { items: [{ snippet: { resourceId: { videoId: 'doc2' } } }] } }
+        : { data: { nextPageToken: 'p2', items: [{ snippet: { resourceId: { videoId: 'short1' } } }, { snippet: { resourceId: { videoId: 'doc1' } } }] } },
+    },
+    videos: {
+      list: async ({ id }) => {
+        const all = {
+          short1: { id: 'short1', contentDetails: { duration: 'PT38S' }, snippet: { title: 'Short 1' } },
+          doc1: { id: 'doc1', contentDetails: { duration: 'PT7M49S' }, snippet: { title: 'Doc 1' } },
+          doc2: { id: 'doc2', contentDetails: { duration: 'PT6M44S' }, snippet: { title: 'Doc 2' } },
+        };
+        return { data: { items: id.split(',').map((k) => all[k]).filter(Boolean) } };
+      },
+    },
+  };
+  assert.deepEqual(await recentDocTitles(ok), ['Doc 1', 'Doc 2']);
+  const broken = { channels: { list: async () => { throw new Error('quotaExceeded'); } } };
+  assert.deepEqual(await recentDocTitles(broken, { fallback: ['Fallback Doc'] }), ['Fallback Doc']);
+});
+
+test('findVagueTitleReason flags pronoun/nameless titles and keeps named ones', () => {
+  assert.ok(findVagueTitleReason('Why He Wrote On The Frontlines', { figure: 'Marcus Aurelius' }));
+  assert.ok(findVagueTitleReason('The Emperor Who Reminded Himself He Was Nobody', { figure: 'Marcus Aurelius' }));
+  assert.ok(findVagueTitleReason('How A Defeated General Rose After Total Failure', { figure: 'Admiral Coligny' }));
+  assert.equal(findVagueTitleReason('Why Musashi Hid For Two Years', { figure: 'Miyamoto Musashi' }), null);
+  assert.equal(findVagueTitleReason('Roosevelt Lost Everything Then Rebuilt His Life', { figure: 'Theodore Roosevelt' }), null);
 });

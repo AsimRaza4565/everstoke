@@ -213,3 +213,43 @@ test('buildScriptMeta preserves full >480 char descriptions without mid-word cut
   const beforeMusic = capped.description.split('\n🎵 ')[0];
   assert.match(beforeMusic, /word\d+$/, 'oversized descriptions clip on whole word boundaries');
 });
+
+test('yt-daily upload uses meta.description directly without duplicating b.hashtags', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../yt-daily.mjs', import.meta.url), 'utf8');
+  assert.match(
+    src,
+    /snippet:\s*\{\s*title:\s*meta\.title,\s*description:\s*meta\.description,/,
+    'yt-daily uploads meta.description directly since buildScriptMeta already includes visible hashtags'
+  );
+  assert.doesNotMatch(
+    src,
+    /description:\s*`\$\{meta\.description\}[^`]*b\.hashtags/,
+    'yt-daily must not append b.hashtags onto meta.description'
+  );
+
+  // Both everstoke and ankahi-tareekh descriptions already carry 3 unique hashtags once
+  for (const [slug, expected] of [
+    ['everstoke', ['#motivation', '#discipline', '#stoicism']],
+    ['ankahi-tareekh', ['#urduhistory', '#historyinurdu', '#tareekh']],
+  ]) {
+    const b = resolveBrand(slug);
+    const script = b.language === 'ur'
+      ? {
+          language: 'ur',
+          thumbHeadline: 'Sultan Ka Raaz',
+          hook: 'Saal 1453 ki raat.',
+          points: [{ title: '', line: 'Fauj khamosh thi.' }],
+          closing: 'Tareekh badal gayi.',
+        }
+      : {
+          thumbHeadline: 'Seneca On Exile',
+          hook: 'You cannot stop a mind trapped on a rock.',
+          points: [{ title: '', line: 'In 41 AD, Seneca was banished.' }],
+          closing: 'Trials forge clear thought.',
+        };
+    const meta = buildScriptMeta({ id: `yt-${slug}`, ytSlug: slug, ytBrand: b }, script, 'Track — Artist');
+    const tags = meta.description.match(/#[a-z0-9]+/gi) || [];
+    assert.deepEqual(tags, expected, `${slug}: exactly 3 hashtags in meta.description`);
+  }
+});

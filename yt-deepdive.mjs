@@ -20,11 +20,11 @@ import { pickApprovedTrack } from './music-engine.mjs';
 const APPROVED_MUSIC = JSON.parse(fs.readFileSync(new URL('./yt-brands/approved-music.json', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'), 'utf8'));
 import { renderYouTubeThumbnail, callScriptBrain, wrapTextToLines } from './youtube-engine.mjs';
 import {
-  cleanIntro, splitBeats, frameSplit, segmentArgs, clipCount, thumbHeadlineFor, balancedLines, fitsNiche, finishAudio, titleOverlaySvg,
+  cleanIntro, splitBeats, frameSplit, segmentArgs, clipCount, thumbHeadlineFor, balancedLines, fitsNiche, finishAudio, titleOverlaySvg, buildLongPrompt, findDocDup,
 } from './lib/doc-format.mjs';
 import { OFF_NICHE_TAG_RE } from './lib/niche-guard.mjs';
 import { bySlug } from './yt-brands/brands.mjs';
-const { recentUploadTitles, findDup } = await import('./lib/dup-gate.mjs');
+const { recentUploadTitles, recentDocTitles } = await import('./lib/dup-gate.mjs');
 const { resolveBrand } = await import('./lib/brand-resolve.mjs');
 
 import { resolveBinary } from './lib/ffmpeg.mjs';
@@ -82,32 +82,6 @@ async function llmScript(prompt) {
   throw new Error('all script providers failed');
 }
 
-const LONG_PROMPT = (b, theme) => `You write premium long-form YouTube documentary episodes for "${b.label}" (Niche: ${b.niche}), in the style of top ${b.authority} channels for a US audience.
-Episode theme: ${theme}
-The theme's source video is only a loose subject hint. Never mention that video, its creator, or any living person, brand, app or channel by name.
-STRICT RULES: every chapter delivers concrete, specific ${b.niches[0]} insight — stories, mechanisms, habits, mistakes, consequences. NO generic motivation, NO repetition between chapters. Documentary storytelling: each chapter opens a tension and closes a payoff.
-FACT RULE (obey exactly): never invent people, quotes, studies, numbers or events, and never describe unnamed people ("a Silicon Valley founder", "a Navy SEAL") with specific figures. Draw only on well-known, real material: the documented lives and writings of the ancient Stoics (Marcus Aurelius, Seneca, Epictetus, Musonius Rufus, Zeno, Cicero) and everyday situations the viewer recognises. If a figure, quote or study cannot be named precisely, leave it out.
-OPENING RULE (the first 15 seconds decide whether viewers stay): the intro plays over live footage. Its first sentence must be a concrete, surprising or uncomfortable line about the viewer's own situation. BANNED in the intro: "In this episode", "Today we", "In this video", "Have you ever wondered", "Let's", any greeting, and any sentence describing what the video will do or cover.
-TITLE RULES (critical for search ranking & CTR — obey ALL):
-• Must use a search-driven curiosity gap or psychological pain-point pattern:
-  - "Why [Habit/Trap] Is Secretly Destroying You (Stoic Truth)"
-  - "What Stoics Know About [Failure/Pain/Doubt] That You Don't"
-  - "The [Ancient Figure/Concept] Blueprint to [Desired Outcome]"
-  - "Why Your [Habit] Is Killing Your Focus (And How to Reclaim It)"
-• BANNED: boring abstract essay titles like "The Illusion of Comfort: Why Discipline Is Freedom". Keep title <= 65 chars.
-Return ONLY valid JSON:
-{
-  "title": "search-driven curiosity title <=65 chars",
-  "thumb_headline": "3-5 words in ALL CAPS, max 30 characters: the most striking phrase for the thumbnail",
-  "description_hook": "3-4 punchy sentences opening the description that hook the searcher, state the psychological trap, and preview the Stoic solution with high-search keywords.",
-  "tags": ["6-8 specific keywords directly relevant to this documentary theme"],
-  "pinned_comment": "Brief 1-2 sentence discussion question or poll for viewers to answer in the comments. PURELY for engagement — do NOT ask to subscribe, follow, or like.",
-  "intro": "2-3 sentences spoken over opening footage, starting with the hook line",
-  "chapters": [{"title": "<=40 chars", "text": "120-150 words of spoken-style narration"}],
-  "outro": "2 sentences with a natural subscribe push"
-}
-Exactly 8 chapters. Every chapter text MUST be 120-150 words.`;
-
 function sh(args, timeout = 900000) {
   try {
     execFileSync(FF, args, { stdio: ['ignore', 'ignore', 'pipe'], timeout });
@@ -149,7 +123,7 @@ async function introCard(title) {
   <text x="960" y="360" text-anchor="middle" font-family="Oswald" font-weight="500" font-size="38" letter-spacing="14" fill="${b.accent}">${esc(b.eyebrow)}</text>
   <rect x="810" y="400" width="300" height="6" fill="${b.accent}"/>
   ${wrapCenter(title, 92, 24, 545, 106, 3)}
-  <text x="960" y="930" text-anchor="middle" font-family="Oswald" font-weight="400" font-size="32" letter-spacing="6" fill="#FFFFFF" fill-opacity="0.65">${esc(b.label.toUpperCase())} • DAILY EPISODE</text>`;
+  <text x="960" y="930" text-anchor="middle" font-family="Oswald" font-weight="400" font-size="32" letter-spacing="6" fill="#FFFFFF" fill-opacity="0.65">${esc(b.label.toUpperCase())} • WEEKLY DOCUMENTARY</text>`;
   const f = `demos/deepdive-${slug}/card-intro.png`;
   await sharp(Buffer.from(frameSvg(inner))).png().toFile(f);
   return f;
@@ -173,8 +147,8 @@ async function chapterLowerThird(num, title) {
 }
 async function endCard() {
   const inner = `
-  <text x="960" y="420" text-anchor="middle" font-family="Oswald" font-weight="500" font-size="36" letter-spacing="12" fill="${b.accent}">DAILY EPISODES</text>
-  ${wrapCenter('Subscribe — tomorrow, same time.', 72, 24, 540, 86, 2)}
+  <text x="960" y="420" text-anchor="middle" font-family="Oswald" font-weight="500" font-size="36" letter-spacing="12" fill="${b.accent}">WEEKLY DOCUMENTARY</text>
+  ${wrapCenter("Subscribe for next Sunday's episode.", 72, 24, 540, 86, 2)}
   <text x="960" y="880" text-anchor="middle" font-family="Oswald" font-weight="700" font-size="52" letter-spacing="6" fill="${b.accent}">${esc(b.label.toUpperCase())}</text>
   <text x="960" y="960" text-anchor="middle" font-family="Oswald" font-weight="400" font-size="30" letter-spacing="4" fill="#FFFFFF" fill-opacity="0.6">${esc(b.handle)} • ${esc(b.kwShort.toUpperCase())}</text>`;
   const f = `demos/deepdive-${slug}/card-end.png`;
@@ -289,7 +263,7 @@ if (state[slug]?.deepdiveDate === today() && !FORCE) {
 }
 function today() { return new Date().toISOString().slice(0, 10); }
 
-console.log(`[long] ${b.label} — premium daily episode`);
+console.log(`[long] ${b.label} — weekly documentary episode`);
 // 2026-11-10 FIX: page() was never defined in this file — the ReferenceError
 // was swallowed by an empty catch and every chapter rendered with the black
 // fallback background instead of b-roll. getTopicClip needs { id, ytBrand }.
@@ -299,11 +273,17 @@ const clipPage = { id: slug, ytBrand: b };
 // used are skipped so episodes never circle the same subject.
 let theme = null;
 let longSeed = null;
+let oauthLong = null;
+let ytLong = null;
 try {
-  const { researchTrend } = await import('./trend-research.mjs');
   const tokLong = JSON.parse(process.env[`YT_TOKEN_${slug.toUpperCase().replace(/-/g, '_')}`] || fs.readFileSync(path.resolve(HERE, `yt-mcp/channels/${slug}/token.json`), 'utf8'));
-  const oauthLong = new google.auth.OAuth2(process.env.YOUTUBE_CLIENT_ID, process.env.YOUTUBE_CLIENT_SECRET);
+  oauthLong = new google.auth.OAuth2(process.env.YOUTUBE_CLIENT_ID, process.env.YOUTUBE_CLIENT_SECRET);
   oauthLong.setCredentials({ refresh_token: tokLong.refresh_token });
+  ytLong = google.youtube({ version: 'v3', auth: oauthLong });
+} catch { }
+try {
+  if (!oauthLong) throw new Error('no channel OAuth token');
+  const { researchTrend } = await import('./trend-research.mjs');
   const trend = await researchTrend(slug, oauthLong, [...b.niches, ...b.tags.slice(0, 2)]);
   const usedLong = Array.isArray(state[slug]?.usedLongSeeds) ? state[slug].usedLongSeeds : [];
   // 2026-11-28 TOPIC GUARD: skip trend videos that are off-niche or not in
@@ -320,15 +300,31 @@ if (!theme) {
   // Last-resort evergreen angle (not a static list — derived from the niche).
   theme = `The most searched, most argued-about question in ${b.niche} right now, told as a story-driven documentary for ${b.label}.`;
 }
-let script = await llmScript(LONG_PROMPT(b, theme));
-// 2026-11-28 NICHE GUARD: same intent as the Shorts lane (yt-daily OFF_NICHE).
-// Two regenerations at most; an episode that still drifts goes out with a
-// warning rather than not at all.
-for (let t = 0; t < 2 && !fitsNiche(JSON.stringify(script)); t++) {
-  console.log('[long] off-niche drift in the episode script — regenerating');
-  script = await llmScript(LONG_PROMPT(b, theme));
+const storedDocTitles = Array.isArray(state[slug]?.docTitleHistory) ? state[slug].docTitleHistory : [];
+const pastDocTitles = ytLong ? await recentDocTitles(ytLong, { fallback: storedDocTitles }) : storedDocTitles;
+const recentUploads = ytLong ? await recentUploadTitles(ytLong, { fallback: (state[slug]?.titleHistory || []).map((h) => h?.t).filter(Boolean) }) : [];
+const bannedDocTitles = [];
+let script = null;
+for (let attempt = 1; attempt <= 3; attempt++) {
+  const cand = await llmScript(buildLongPrompt(b, theme, { recentDocTitles: pastDocTitles, bannedTitles: bannedDocTitles }));
+  if (!fitsNiche(JSON.stringify(cand))) {
+    console.log(`[long] off-niche drift in episode script (attempt ${attempt}/3) — regenerating`);
+    if (cand?.title) bannedDocTitles.push(cand.title);
+    if (attempt < 3) continue;
+    console.log('[long] WARNING: episode script still contains off-niche material');
+  }
+  const dup = findDocDup(cand?.title, pastDocTitles, recentUploads);
+  if (!dup) {
+    script = cand;
+    break;
+  }
+  console.log(`[long] GATE (attempt ${attempt}/3): "${cand?.title}" ≈ "${dup}" — regenerating before render`);
+  if (cand?.title) bannedDocTitles.push(cand.title);
 }
-if (!fitsNiche(JSON.stringify(script))) console.log('[long] WARNING: episode script still contains off-niche material');
+if (!script) {
+  console.log('[long] GATE: all documentary title attempts collided with existing episodes — skipping before render');
+  process.exit(0);
+}
 
 fs.mkdirSync(`demos/deepdive-${slug}`, { recursive: true });
 const work = `demos/deepdive-${slug}`;
@@ -567,12 +563,13 @@ const description = [
   ...(music ? [`🎵 ${music.credit}`] : [])
 ].join('\n').slice(0, 4900);
 
-// 10-05 DUPLICATE TITLE GATE — the "Musonius Rufus" doc went out twice in two
-// days; a near-dup episode must never upload. Skip WITHOUT marking
-// deepdiveDate so tomorrow's fresh topic can go out cleanly.
-const docDup = findDup(script.title, await recentUploadTitles(yt));
+// 12-05: titleSuffix:false kits skip the fixed " | authority" ending (templated
+// endings on every title are a mass-produced signal to YouTube's reviewers).
+const docTitle = (b.titleSuffix === false ? String(script.title) : `${script.title} | ${b.authority}`).slice(0, 95);
+// Final pre-upload safety check against past documentaries (primary check already ran pre-render)
+const docDup = findDocDup(docTitle, pastDocTitles, await recentUploadTitles(yt));
 if (docDup) {
-  console.log(`GATE: duplicate episode title "${script.title}" ≈ "${docDup}" — upload skipped`);
+  console.log(`GATE: duplicate episode title "${docTitle}" ≈ "${docDup}" — upload skipped`);
   process.exit(0);
 }
 
@@ -585,10 +582,6 @@ const episodeTags = (Array.isArray(script.tags) ? script.tags : [])
 const docTags = [...episodeTags, ...(b.tags || [])]
   .filter((t, i, a) => a.indexOf(t) === i)
   .slice(0, 15);
-
-// 12-05: titleSuffix:false kits skip the fixed " | authority" ending (templated
-// endings on every title are a mass-produced signal to YouTube's reviewers).
-const docTitle = (b.titleSuffix === false ? String(script.title) : `${script.title} | ${b.authority}`).slice(0, 95);
 const res = await yt.videos.insert({
   part: ['snippet', 'status'],
   requestBody: {
@@ -615,6 +608,7 @@ if (longSeed) {
   st[slug].todayTopic = { at: today(), topic: longSeed.title };
 }
 st[slug].deepdiveVideo = { videoId: res.data.id, publishAt, title: docTitle, comment: commentText };
+st[slug].docTitleHistory = [docTitle, ...(pastDocTitles.length ? pastDocTitles : storedDocTitles).filter((t) => t !== docTitle)].slice(0, 30);
 // #99 shared-pool ledger: count this successful upload against the daily budget
 st[slug].uploadsToday = nextCounter(st[slug].uploadsToday);
 saveChannelState(slug, st[slug]);

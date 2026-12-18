@@ -46,6 +46,7 @@ export const BRANDS = [
     ttsSpeed: 1.08,
     zoomHook: true,
     cleanCards: true,
+    hookCard: true,
     thumbLabel: false,
     musicFadeOut: 0.05,
     retentionFeedback: true,

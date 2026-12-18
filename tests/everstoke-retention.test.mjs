@@ -26,6 +26,7 @@ test('retention kit fields are scoped strictly to Everstoke; Ankahi and Diffday 
   assert.equal(ever.ttsSpeed, 1.08);
   assert.equal(ever.zoomHook, true);
   assert.equal(ever.cleanCards, true);
+  assert.equal(ever.hookCard, true);
   assert.equal(ever.thumbLabel, false);
   assert.equal(ever.musicFadeOut, 0.05);
   assert.equal(ever.script.beatsMin, 4);
@@ -37,7 +38,7 @@ test('retention kit fields are scoped strictly to Everstoke; Ankahi and Diffday 
 
   for (const slug of ['ankahi-tareekh', 'diffday']) {
     const other = resolveBrand(slug);
-    for (const key of ['tightPacing', 'ttsSpeed', 'zoomHook', 'cleanCards', 'thumbLabel', 'musicFadeOut']) {
+    for (const key of ['tightPacing', 'ttsSpeed', 'zoomHook', 'cleanCards', 'hookCard', 'thumbLabel', 'musicFadeOut']) {
       assert.equal(other[key], undefined, `${slug}.${key} must remain unset`);
     }
   }
@@ -82,7 +83,7 @@ test('Everstoke moment validator allows tight 4-beat / ~48-word stories without 
   assert.match(prompt, /45-105 words/);
 });
 
-test('buildShortSections: cleanCards removes hook headline banner and REMEMBER THIS exit cue for Everstoke only; footer stays off everywhere', () => {
+test('buildShortSections: hookCard restores punchy frame-0 card while cleanCards still removes REMEMBER THIS exit cue for Everstoke only', () => {
   const story = {
     format: 'story',
     storyKind: 'moment',
@@ -95,9 +96,14 @@ test('buildShortSections: cleanCards removes hook headline banner and REMEMBER T
   };
 
   const everSections = buildShortSections(story, resolveBrand('everstoke'));
-  assert.equal(everSections[0].big, '', 'hook clears static card headline so captions lead without competition');
+  assert.equal(everSections[0].big, 'WRITTEN DURING A PLAGUE', 'hookCard keeps a punchy 2-4 word frame-0 visual hook');
   assert.equal(everSections[0].kicker, 'MARCUS AURELIUS');
   assert.equal(everSections[2].kicker, 'MARCUS AURELIUS', 'closing drops REMEMBER THIS ending banner');
+
+  // cleanCards without hookCard still clears big if explicitly configured that way
+  const cleanOnly = buildShortSections(story, { ...resolveBrand('everstoke'), hookCard: false });
+  assert.equal(cleanOnly[0].big, '');
+  assert.equal(igSection(cleanOnly[0], 0).captions, true);
 
   const svgClean = buildSectionCardSvg('#FF6B1A', everSections[0], '@everstoke-a5h', 'motivation');
   assert.doesNotMatch(svgClean, /@everstoke-a5h/);
@@ -111,9 +117,10 @@ test('buildShortSections: cleanCards removes hook headline banner and REMEMBER T
   assert.doesNotMatch(diffSvg, /@diffday-a5h/);
   assert.doesNotMatch(diffSvg, /DAILY DEV NEWS/);
 
-  // When hook big text is empty, IG keeps captions enabled so the hook frame never renders textless
+  // When hookCard shows cardHeadline on frame 0, IG uses the card without duplicating captions
   const igHook = igSection(everSections[0], 0);
-  assert.equal(igHook.captions, true);
+  assert.equal(igHook.captions, false);
+  assert.equal(igHook.card.big, 'WRITTEN DURING A PLAGUE');
 });
 
 test('buildShortSegmentFilter and buildShortConcatFilter keep defaults untouched while supporting zoomHook and 50ms musicFadeOut', () => {

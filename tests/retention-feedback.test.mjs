@@ -13,6 +13,7 @@ import {
   pickFeedbackSubNiche,
   buildRetentionPromptBlock,
   refreshRetentionFeedback,
+  extractRecentFigures,
 } from '../lib/retention-feedback.mjs';
 
 test('retentionFeedback flag is Everstoke-only; Ankahi and Diffday leave it unset', () => {
@@ -30,6 +31,7 @@ test('durSeconds and shortsLog builders keep compact metadata capped cleanly', (
     videoId: 'v1',
     title: 'Why He Refused The Bribe',
     script: {
+      figure: 'Cato',
       hook: 'He threw gold into the river.',
       points: [{ line: 'Line one here.' }, { line: 'Line two here.' }, { line: 'Line three here.' }, { line: 'Line four here.' }],
       closing: 'Keep your soul unbought.',
@@ -39,6 +41,7 @@ test('durSeconds and shortsLog builders keep compact metadata capped cleanly', (
     seconds: 21.44,
     publishAt: '2026-12-16T22:35:00Z',
   });
+  assert.equal(entry.figure, 'Cato');
   assert.equal(entry.beats, 4);
   assert.equal(entry.words, 22);
   assert.equal(entry.seconds, 21.4);
@@ -173,4 +176,35 @@ test('refreshRetentionFeedback caches for 12h, falls back if engagedViews fails,
   });
   assert.equal(offline.shortsLog.length, 1);
   assert.equal(offline.retentionSummary.avgWatchPct, 82);
+});
+
+test('analyzeShortsRetention ignores legacy listicles once story-era records exist, and extractRecentFigures combines log + titles', () => {
+  const mixed = [
+    { videoId: 'l1', title: "Samurai's Code | Discipline & Stoicism", hook: '', seconds: 38, views: 200, stayPct: 48, avgPct: 119 },
+    { videoId: 'l2', title: "Marcus' Comeback Code | Discipline & Stoicism", hook: '', seconds: 38, views: 209, stayPct: 40, avgPct: 97 },
+    { videoId: 's1', title: 'Why Franklin Woke Up At Five', hook: '', seconds: 35, views: 115, stayPct: 42.6, avgPct: 70 },
+    { videoId: 's2', title: 'Why Musashi Hid For Two Years', hook: '', seconds: 38, views: 485, stayPct: 42.3, avgPct: 58.7 },
+    { videoId: 's3', title: 'Roosevelt Lost Everything Then Rebuilt His Life', hook: '', seconds: 43, views: 116, stayPct: 45.7, avgPct: 54.2 },
+  ];
+  const noLegacy = analyzeShortsRetention(mixed);
+  assert.equal(noLegacy.version, 2);
+  assert.equal(noLegacy.analyzedCount, 3);
+  assert.ok(!noLegacy.winners.some((w) => w.title.includes(' | ')), 'excludes legacy listicles');
+
+  const withHooks = [
+    ...mixed,
+    { videoId: 'h1', title: 'Why Seneca Refused Comfort', hook: 'Exile gave him focus.', seconds: 24, views: 90, stayPct: 68, avgPct: 86 },
+    { videoId: 'h2', title: 'Why Cato Walked Barefoot', hook: 'He wore no shoes in winter.', seconds: 23, views: 85, stayPct: 66, avgPct: 84 },
+    { videoId: 'h3', title: 'How Epictetus Outlasted Nero', hook: 'A slave outlived the emperor.', seconds: 25, views: 95, stayPct: 70, avgPct: 88 },
+  ];
+  const hookedOnly = analyzeShortsRetention(withHooks);
+  assert.equal(hookedOnly.analyzedCount, 3);
+  assert.ok(hookedOnly.winners.every((w) => w.hook.length > 0));
+
+  const figs = extractRecentFigures(
+    [{ figure: 'Seneca' }, { figure: 'Marcus Aurelius' }],
+    ['Why Was Seneca Exiled To A Remote Island?', 'Why Musashi Hid For Two Years', 'Roosevelt Lost Everything Then Rebuilt His Life'],
+    { limit: 5 },
+  );
+  assert.deepEqual(figs, ['Marcus Aurelius', 'Seneca', 'Miyamoto Musashi', 'Theodore Roosevelt']);
 });
