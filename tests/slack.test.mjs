@@ -151,7 +151,7 @@ test('IG Reel Slack notices match YouTube format and map Meta errors cleanly', (
   assert.equal(publishedText({ name: 'Everstoke', kind: 'IG Reel' }), ':white_check_mark: *Everstoke*: IG Reel published');
   assert.equal(
     igFailedText({ name: 'Ankahi Tareekh', reason: 'IG resumable upload failed (HTTP 400): {"debug_info":{"type":"ProcessingFailedError"}}' }),
-    ':x: *Ankahi Tareekh*: IG Reel not published — Instagram upload processing failed (will retry next slot)'
+    ':x: *Ankahi Tareekh*: IG Reel not published — Instagram upload processing failed'
   );
   assert.equal(
     igFailedText({ name: 'Everstoke', reason: 'IG token/account error for everstoke: Error validating access token' }),
@@ -159,7 +159,7 @@ test('IG Reel Slack notices match YouTube format and map Meta errors cleanly', (
   );
   assert.equal(
     igFailedText({ name: 'Ankahi Tareekh' }),
-    ':x: *Ankahi Tareekh*: IG Reel not published — upload failed (will retry next slot)'
+    ':x: *Ankahi Tareekh*: IG Reel not published — upload failed'
   );
 });
 
