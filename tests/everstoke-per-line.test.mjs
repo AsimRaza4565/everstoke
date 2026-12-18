@@ -489,3 +489,26 @@ test('picker rules: stories before 1900 reject modern people and streets on ever
   assert.match(RULES, /sailors/);
   assert.match(reviewPrompt(LINES), /before 1900/);
 });
+
+test('moment script validator rejects vague pronoun/role titles, cliche hooks, and generic closings while keeping named titles', () => {
+  const bad = (patch) => momentScriptProblems({ ...MOMENT, ...patch });
+  assert.match(bad({ thumb_headline: 'Why He Wrote On The Frontlines' }).join(), /vague pronoun/);
+  assert.match(bad({ thumb_headline: 'The Emperor Who Reminded Himself He Was Nobody' }).join(), /vague pronoun or role/);
+  assert.match(bad({ figure: 'Admiral Coligny', subject: 'COLIGNY', thumb_headline: 'How A Defeated General Rose After Total Failure' }).join(), /vague pronoun or role/);
+  assert.match(bad({ hook: { ...MOMENT.hook, line: 'Your worst failure is just a setup to rise again.' } }).join(), /cliche/);
+  assert.match(bad({ closing: { ...MOMENT.closing, line: 'This French story proves true motivation means you rise after every fall.' } }).join(), /generic summary/);
+
+  // Named-figure titles pass even when containing "His" or referring to others
+  assert.deepEqual(bad({ figure: 'Miyamoto Musashi', subject: 'MUSASHI', thumb_headline: 'Musashi Wrote His Last Book In A Cave' }), []);
+  assert.deepEqual(bad({ figure: 'Seneca', subject: 'SENECA', thumb_headline: 'Why Was Seneca Exiled To A Remote Island?' }), []);
+
+  const prompt = buildMomentStoryPrompt({
+    label: 'EVERSTOKE',
+    niche: 'stoicism',
+    pillars: 'stoicism',
+    themeLine: 'Topic: resilience',
+    avoidFigures: ['Marcus Aurelius', 'Seneca'],
+  });
+  assert.match(prompt, /RECENTLY COVERED FIGURES.*Marcus Aurelius, Seneca/);
+  assert.match(prompt, /NEVER hide them behind "He", "She", "They"/);
+});

@@ -17,7 +17,7 @@ import { ensurePoolClip } from './cinematic-engine.mjs';
 import { getTopicClip, askQueryModel, ensureClipFile, loadUsed, markClipsUsed } from './youtube-clips.mjs';
 import { planShortShots, sceneryClipCount } from './lib/shorts-shots.mjs';
 import { compressPauses, buildKeepAudioFilter, igSection, planIgShots, clipStartOffset, buildIgSegmentFilter } from './lib/ig-short.mjs';
-import { OFF_NICHE_TAG_RE, HISTORY_OFF_NICHE_RE } from './lib/niche-guard.mjs';
+import { OFF_NICHE_TAG_RE, HISTORY_OFF_NICHE_RE, isCleanEverstokeSeed } from './lib/niche-guard.mjs';
 import { routeAndCall } from './lib/ai-adapter.mjs';
 import { capabilityProviders } from './studio/lib/provider-catalog.js';
 
@@ -1021,18 +1021,26 @@ export async function generateYouTubeScript(page, forcedTheme = null, opts = {})
   const styleLine = `You write viral, high-retention YouTube Shorts scripts for "${page.name || brand.label}" (Niche: ${brand.niche}).
 Target content pillars: ${subNichesStr}.
 Write in EASY, CLEAR, punchy English with high curiosity and immediate practical payoff. The points must deliver concrete insider-level insights that feel like real knowledge, not generic surface-level fluff.`;
-  const trendBlock = page.trend ? `\nGOING VIRAL RIGHT NOW in this exact niche (ride this wave — align your angle and wording with what is working): ${page.trend.videos.slice(0, 5).map(v => `"${v.title}"`).join(' | ')}\nHot search keywords to weave in naturally: ${page.trend.hotKeywords.join(', ')}.` : '';
+  const SC = brand.script || null;
+  const story = SC?.format === 'story';
+  const trendVideos = page.trend?.videos
+    ? (story && SC.storyKind === 'moment'
+      ? page.trend.videos.filter((v) => isCleanEverstokeSeed(v?.title))
+      : page.trend.videos)
+    : [];
+  const trendHot = (page.trend?.hotKeywords || []).filter((k) => !OFF_NICHE_TAG_RE.test(k));
+  const trendBlock = page.trend && (trendVideos.length || trendHot.length)
+    ? `${trendVideos.length ? `\nGOING VIRAL RIGHT NOW in this exact niche (ride this wave — align your angle and wording with what is working): ${trendVideos.slice(0, 5).map(v => `"${v.title}"`).join(' | ')}` : ''}${trendHot.length ? `\nHot search keywords to weave in naturally: ${trendHot.join(', ')}.` : ''}`
+    : '';
   // RETENTION ENGINE (09-19: IC/MR/DFD sat at 35-54% avg-watched and the Shorts
   // feed buried them; QQ's 86% proves the format works when viewers stay)
-  const SC = brand.script || null;
   const hookRule = SC ? `\nHOOK RULES (the first 2 seconds decide the swipe — obey ALL):
 • Open with a question, a shocking number, or a stake that involves "you". NEVER a definition, a greeting, a setup, or a list announcement ("here are N things..." is BANNED).
 • The hook must open a loop that only closes at the end.` : '';
-  const story = SC?.format === 'story';
   // 12-09 EVERSTOKE STORY (kit script.storyKind 'moment', owner go): one real,
   // checkable moment told line by line, each line with what must be on screen
   // (lib/moment-script.mjs). Diffday's news prompt below is not touched.
-  if (story && SC.storyKind === 'moment') return generateMomentScript({ page, brand, SC, themeLine, trendBlock, pillars: subNichesStr, fallback, injected: opts.injected || null, review: opts.geminiJson || null });
+  if (story && SC.storyKind === 'moment') return generateMomentScript({ page, brand, SC, themeLine, trendBlock, pillars: subNichesStr, avoidFigures: opts.avoidFigures || page.avoidFigures || [], fallback, injected: opts.injected || null, review: opts.geminiJson || null });
   const beatCount = Number(SC?.beats) || 3;
   const pacingRule = story ? `\nPACING RULES (viewers swipe away at the first weak line):
 • Tell ONE story, not a list: never number anything, never say "first", "number one" or "point two".
@@ -1100,8 +1108,8 @@ ${story
 // model that is busy (503) or out of quota just hands over to the next.
 export const MOMENT_REVIEW_MODELS = [...DEFAULT_URDU_MODELS, 'gemini-flash-lite-latest'];
 
-async function generateMomentScript({ page, brand, SC, themeLine, trendBlock, pillars, fallback, injected, review: reviewImpl }) {
-  const prompt = buildMomentStoryPrompt({ label: page.name || brand.label, niche: brand.niche, pillars, themeLine, trendBlock, SC });
+async function generateMomentScript({ page, brand, SC, themeLine, trendBlock, pillars, avoidFigures = [], fallback, injected, review: reviewImpl }) {
+  const prompt = buildMomentStoryPrompt({ label: page.name || brand.label, niche: brand.niche, pillars, themeLine, trendBlock, avoidFigures, SC });
   const slug = page?.ytSlug || page?.slug || page?.id || null;
   const ask = reviewImpl || geminiJson; // injectable for tests
   // draft (shared script brain) -> strict Gemini fact check (ok / fixed / reject); two drafts at most
@@ -1453,8 +1461,9 @@ export function buildShortSections(script, brand = {}) {
     ].filter((s) => s.text);
   }
   if (script.format === 'story') {
+    const showHookCard = brand.hookCard === true || !cleanCards;
     return [
-      { text: script.hook, kicker: script.subject || '', big: cleanCards ? '' : (script.cardHeadline || script.thumbHeadline || '') },
+      { text: script.hook, kicker: script.subject || '', big: showHookCard ? (script.cardHeadline || script.thumbHeadline || '') : '' },
       ...(script.points || []).map((p) => ({ text: p.line, kicker: script.subject || '', big: '' })),
       { text: script.closing, kicker: storyClosingKicker, big: '' },
     ].filter((s) => s.text);

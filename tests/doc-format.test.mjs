@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
   cleanIntro, splitBeats, frameSplit, segmentArgs, clipCount, thumbHeadlineFor, balancedLines, fitsNiche,
+  findDocDup, buildLongPrompt,
 } from '../lib/doc-format.mjs';
 import { isDocSafeHit, isMoodCleanHit, tagMatches } from '../youtube-clips.mjs';
 import { wrapTextToLines } from '../youtube-engine.mjs';
@@ -192,4 +193,35 @@ test('tagMatches: a search result is on-topic only when its tags contain a key w
   // whole words only; no key words means no match
   assert.equal(tagMatches({ tags: 'keypad, telephone' }, ['phone']), false);
   assert.equal(tagMatches(phone, []), false);
+});
+
+// ---- documentary title variety & pre-render dup gate ----
+
+test('findDocDup rejects banned templates, 1-word swaps, and repeated anchors while allowing fresh doc titles', () => {
+  const past = [
+    "What Stoics Know About Failure That You Don't",
+    'Why Your 4 AM Ritual Is Killing Your Focus (Stoic Truth)',
+    'Why Marcus Aurelius Called Weakness a Choice',
+  ];
+  assert.ok(findDocDup("What Stoics Know About Weakness That You Don't", past), 'catches banned template / 1-word swap');
+  assert.ok(findDocDup('Why Your Phone Is Killing Your Focus', past), 'catches banned focus template');
+  assert.ok(findDocDup('Why Marcus Aurelius Kept A Journal', past), 'catches repeated leading subject within window');
+  assert.equal(findDocDup("Seneca's Letter on Wasted Time Still Hits Harder Today", past), null);
+});
+
+test('buildLongPrompt injects past doc titles and yt-deepdive checks dupes pre-render without DAILY EPISODES wording', () => {
+  const prompt = buildLongPrompt(
+    { label: 'Everstoke', niche: 'stoicism', authority: 'Stoicism', niches: ['stoic discipline'] },
+    'discipline',
+    { recentDocTitles: ['Why Marcus Aurelius Called Weakness a Choice'], bannedTitles: ['Bad Template Title'] },
+  );
+  assert.match(prompt, /EXISTING DOCUMENTARY TITLES/);
+  assert.match(prompt, /Why Marcus Aurelius Called Weakness a Choice/);
+  assert.match(prompt, /Bad Template Title/);
+  assert.match(prompt, /BANNED repetitive templates/);
+
+  const src = fs.readFileSync(new URL('../yt-deepdive.mjs', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /DAILY EPISODES/);
+  assert.doesNotMatch(src, /tomorrow, same time/);
+  assert.ok(src.indexOf('findDocDup(cand?.title') < src.indexOf('narrate(introText'), 'dup gate runs before TTS/render');
 });

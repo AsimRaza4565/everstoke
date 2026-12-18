@@ -32,10 +32,10 @@ const { pickApprovedTrack, pickMusicTrack } = await import('./music-engine.mjs')
 const { resolveBrand } = await import('./lib/brand-resolve.mjs');
 const { researchTrend } = await import('./trend-research.mjs');
 const { archiveUpload } = await import('./yt-archive.mjs');
-const { recentUploadTitles, findDup, findShapeRepeat, titleAnchor } = await import('./lib/dup-gate.mjs');
+const { recentUploadTitles, findDup, findShapeRepeat, titleAnchor, findVagueTitleReason } = await import('./lib/dup-gate.mjs');
 const { shouldSuppressNext, resolveLastRunDate } = await import('./lib/schedule.mjs');
 import { nextCounter } from './lib/quota-ledger.mjs';
-import { resolveShortsOffNiche, hasOffNicheScript, filterOnNicheSeeds } from './lib/niche-guard.mjs';
+import { resolveShortsOffNiche, hasOffNicheScript, filterOnNicheSeeds, filterEverstokeSeeds, isCleanEverstokeSeed, OFF_NICHE_TAG_RE } from './lib/niche-guard.mjs';
 import { igHandle } from './lib/ig-format.mjs';
 import { isShortDay } from './lib/doc-days.mjs';
 import { fetchDailyDevPosts, pickDevStories, devNewsTopic } from './lib/dailydev.mjs';
@@ -45,6 +45,7 @@ import {
   buildRetentionPromptBlock,
   buildShortLogEntry,
   appendShortsLog,
+  extractRecentFigures,
 } from './lib/retention-feedback.mjs';
 
 const slug = process.argv[2];
@@ -250,7 +251,19 @@ if (RUN_SHORTS) {
   // an Urdu channel keeps Urdu-script trend titles (its own market)
   const SEED_OPTS = { allowNonEnglish: Boolean(b.language && b.language !== 'en') };
   const rawWaves = page.trend?.videos || [];
-  const waves = filterOnNicheSeeds(rawWaves, OFF_NICHE, SEED_OPTS);
+  const filteredWaves = filterOnNicheSeeds(rawWaves, OFF_NICHE, SEED_OPTS);
+  const waves = slug === 'everstoke' ? filterEverstokeSeeds(filteredWaves) : filteredWaves;
+  if (b.script?.storyKind === 'moment') {
+    page.avoidFigures = extractRecentFigures(feedback.shortsLog, recentTitles, { limit: 6 });
+  }
+  const cleanHotKeywords = (page.trend?.hotKeywords || []).filter((k) => !OFF_NICHE_TAG_RE.test(k));
+  const buildResearchTopic = (seed, subNiche, avoidList = []) => {
+    const cleanSeed = slug !== 'everstoke' || isCleanEverstokeSeed(seed?.title);
+    const seedHint = cleanSeed && seed?.title
+      ? `Build today's video around the THEME of this proven viral video in this space right now: "${seed.title}" (${(seed.views || 0).toLocaleString('en-US')} views in the last 14 days). Reimagine it natively for ${b.label} — do NOT copy its title or wording; bring a fresh, original angle.`
+      : `Choose a compelling, historically grounded theme natively suited for ${b.label} within "${subNiche}".`;
+    return `Sub-niche focus: "${subNiche}" (Channel Niche: "${b.niche}"). ${seedHint}${cleanHotKeywords.length ? ` Weave in what is currently working: ${cleanHotKeywords.slice(0, 6).join(', ')}.` : ''}${page.viewerTerms?.length ? ` Your own viewers found this channel by searching: ${page.viewerTerms.slice(0, 8).join(', ')} — work the strongest of these real search words naturally into the hook and points.` : ''}${coveredSubjects.length ? `\nSUBJECTS ALREADY COVERED by recent videos on this channel — your video MUST be about a clearly DIFFERENT subject, not another angle on these: ${coveredSubjects.join(', ')}.` : ''}${avoidList.length ? `\nEXISTING VIDEO TITLES on this channel — your thumb_headline MUST NOT duplicate, nearly-repeat, or reuse the key phrases of ANY of these: ${avoidList.join(' | ')}. Pick a genuinely different angle and wording.` : ''}`;
+  };
   const themesToday = [];
   // 10-05 PHASE B — TOPIC DESK: user-approved topics (Studio → Topic Desk,
   // stored in yt-mcp/topics-<slug>.json) are consumed FIRST — one per slot.
@@ -315,7 +328,7 @@ if (RUN_SHORTS) {
       themesToday.push({
         seed: seed.title,
         subNiche: slotSubNiche,
-        topic: `Sub-niche focus: "${slotSubNiche}" (Channel Niche: "${b.niche}"). Build today's video around the THEME of this proven viral video in this space right now: "${seed.title}" (${seed.views.toLocaleString('en-US')} views in the last 14 days). Reimagine it natively for ${b.label} — do NOT copy its title or wording; bring a fresh, original angle. Weave in what is currently working: ${(page.trend.hotKeywords.slice(0, 6)).join(', ')}.${page.viewerTerms?.length ? ` Your own viewers found this channel by searching: ${page.viewerTerms.slice(0, 8).join(', ')} — work the strongest of these real search words naturally into the hook and points.` : ''}${coveredSubjects.length ? `\nSUBJECTS ALREADY COVERED by recent videos on this channel — your video MUST be about a clearly DIFFERENT subject, not another angle on these: ${coveredSubjects.join(', ')}.` : ''}`
+        topic: buildResearchTopic(seed, slotSubNiche),
       });
     }
   }
@@ -356,18 +369,30 @@ if (RUN_SHORTS) {
       themesToday[i].topic += `\nRECENT TITLES on this channel: ${recentTitles.slice(0, 6).map((t) => `"${String(t).split('|')[0].trim()}"`).join(', ')}. Your thumb_headline must use a different subject AND a different shape from these (question, why/how line, bold claim, number, or named figure).`;
     }
     const slotPrompt = (t) => (feedbackBlock ? `${t}\n${feedbackBlock}` : t);
+    const addAvoidFigure = (cand) => {
+      if (!b.script?.storyKind) return;
+      const fig = String(cand?.figure || cand?.subject || '').trim();
+      if (!fig) return;
+      page.avoidFigures = [...new Set([...(page.avoidFigures || []), fig])].slice(0, 10);
+    };
     for (let attempt = 1; attempt <= 3 && !script; attempt++) {
       const cand = await generateYouTubeScript(page, slotPrompt(themesToday[i].topic));
       const candTitle = (cand.thumbHeadline || cand.hook || '').trim();
-      if (GENERIC_TITLE.test(candTitle)) {
-        console.log(`  TITLE-QUALITY (attempt ${attempt}/3): "${candTitle}" is generic — regenerating`);
+      const vagueReason = b.script?.storyKind === 'moment'
+        ? findVagueTitleReason(candTitle, { figure: cand.figure, subject: cand.subject })
+        : null;
+      if (GENERIC_TITLE.test(candTitle) || vagueReason) {
+        console.log(`  TITLE-QUALITY (attempt ${attempt}/3): ${vagueReason || `"${candTitle}" is generic`} — regenerating`);
         bannedTitles.push(candTitle);
+        themesToday[i].topic += `\nYour thumb_headline MUST clearly name the real figure in the story (e.g. "Why Musashi...", "What Seneca...") and NEVER hide them behind "He", "She", "They", "The Emperor", or "A General".`;
         continue;
       }
       const shape = b.titleVariety ? findShapeRepeat(candTitle, recentTitles) : null;
       if (shape && attempt < 3) {
-        console.log(`  TITLE-SHAPE (attempt ${attempt}/3): "${candTitle}" opens on "${titleAnchor(candTitle)}" like recent "${shape}" — redrafting`);
-        themesToday[i].topic += `\nDo NOT build the title on "${titleAnchor(candTitle)}" — "${shape}" already did. Pick another subject.`;
+        console.log(`  TITLE-SHAPE (attempt ${attempt}/3): "${candTitle}" opens on "${titleAnchor(candTitle)}" like recent "${shape}" — switching figure`);
+        bannedTitles.push(candTitle);
+        addAvoidFigure(cand);
+        themesToday[i].topic += `\nDo NOT build the title on "${titleAnchor(candTitle)}" — "${shape}" already did. Pick a COMPLETELY DIFFERENT historical person/figure (never hide the same person behind "He", "She", "The Emperor", or "A General").`;
         continue;
       }
       if (shape) console.log(`  TITLE-SHAPE: last attempt kept despite opening like "${shape}"`);
@@ -375,6 +400,7 @@ if (RUN_SHORTS) {
       if (!dup) { script = cand; break; }
       console.log(`  GATE (attempt ${attempt}/3): "${candTitle}" ≈ "${dup}" — cooling seed, rotating topic, banning title`);
       bannedTitles.push(candTitle);
+      addAvoidFigure(cand);
       if (themesToday[i]?.seed) rejectedSeeds.push(themesToday[i].seed);
       // 12-08 DIFFDAY: a rejected news title moves on to the next daily.dev story
       if (page.devStories?.length) {
@@ -384,7 +410,8 @@ if (RUN_SHORTS) {
         themesToday[i] = { seed: nextStory.seed, story: nextStory, topic: devNewsTopic(nextStory, { label: b.label, avoidTitles: avoidStories }) };
         continue;
       }
-      const waves2 = filterOnNicheSeeds(page.trend?.videos || [], OFF_NICHE, SEED_OPTS);
+      const waves2Raw = filterOnNicheSeeds(page.trend?.videos || [], OFF_NICHE, SEED_OPTS);
+      const waves2 = slug === 'everstoke' ? filterEverstokeSeeds(waves2Raw) : waves2Raw;
       const alt = waves2.find((v) => v.title && !usedSeeds.includes(v.title) && !themesToday.some((x) => x.seed === v.title) && !rejectedSeeds.includes(v.title));
       if (!alt) { console.log('  no unused trend topics left — giving up this slot'); break; }
       // 2026-11-26 ROOT-CAUSE FIX: all 3 attempts generated the SAME title
@@ -396,8 +423,7 @@ if (RUN_SHORTS) {
       themesToday[i] = {
         seed: alt.title,
         subNiche: themesToday[i].subNiche,
-        topic: `Sub-niche focus: "${themesToday[i].subNiche}" (Channel Niche: "${b.niche}"). Build today's video around the THEME of this proven viral video in this space right now: "${alt.title}" (${(alt.views || 0).toLocaleString('en-US')} views in the last 14 days). Reimagine it natively for ${b.label} — do NOT copy its title or wording; bring a fresh, original angle. Weave in what is currently working: ${(page.trend.hotKeywords.slice(0, 6)).join(', ')}.${page.viewerTerms?.length ? ` Your own viewers found this channel by searching: ${page.viewerTerms.slice(0, 8).join(' ')} — work the strongest of these real search words naturally into the hook and points.` : ''}${coveredSubjects.length ? `\nSUBJECTS ALREADY COVERED by recent videos on this channel — your video MUST be about a clearly DIFFERENT subject, not another angle on these: ${coveredSubjects.join(', ')}.` : ''}
-EXISTING VIDEO TITLES on this channel — your thumb_headline MUST NOT duplicate, nearly-repeat, or reuse the key phrases of ANY of these: ${avoidList.join(' | ')}. Pick a genuinely different angle and wording.`,
+        topic: buildResearchTopic(alt, themesToday[i].subNiche, avoidList),
       };
     }
     if (!script) {

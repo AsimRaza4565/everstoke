@@ -4,6 +4,8 @@ import {
   resolveShortsOffNiche,
   hasOffNicheScript,
   filterOnNicheSeeds,
+  filterEverstokeSeeds,
+  isCleanEverstokeSeed,
   fitsNiche,
   OFF_NICHE_TAG_RE,
 } from '../lib/niche-guard.mjs';
@@ -255,4 +257,22 @@ test('buildIgMediaPayload sets thumb_offset only for Ankahi Reels without a dedi
 
   const everstoke = buildIgMediaPayload({ slug: 'everstoke', mediaType: 'REELS', caption: 'hi', videoUrl: 'https://x/v.mp4', usedIgCut: false });
   assert.equal(everstoke.thumb_offset, undefined);
+});
+
+test('filterEverstokeSeeds removes Spanish, devotional, and vlog noise while keeping Stoic/warrior seeds', () => {
+  const noisy = [
+    { title: 'El hombre más poderoso del mundo escribía un diario secreto para regañarse' },
+    { title: 'Do These Things Every Morning for a Blessed Home! #shorts #diwali #karthikamasam' },
+    { title: 'Day 29 Road to recovery 💪🏻 #accident #gymbreak #minivlog' },
+    { title: "Failure Is NOT the End! ❤️ | A Father's Powerful Life Lesson" },
+    { title: "✒️ Rising After Failure: A Student's Resilience" },
+    { title: "The Emperor's Hidden Morning Ritual | Stoic Discipline" },
+    { title: 'Discipline Now, Freedom Later' },
+  ];
+  assert.deepEqual(
+    filterEverstokeSeeds(noisy).map((v) => v.title),
+    ["The Emperor's Hidden Morning Ritual | Stoic Discipline", 'Discipline Now, Freedom Later'],
+  );
+  assert.equal(isCleanEverstokeSeed('8 reglas para volverte inquebrantable | Estoicismo'), false);
+  assert.equal(isCleanEverstokeSeed('Samurai Discipline Code'), true);
 });
