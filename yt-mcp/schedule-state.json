@@ -947,7 +947,7 @@
   },
   "diffday": {
     "uploadsToday": {
-      "date": "2026-12-17",
+      "date": "2026-12-18",
       "count": 1
     },
     "lastRunDate": "2026-12-18",
@@ -962,7 +962,8 @@
       "dd:dtgt2WW77",
       "dd:MkzgoEA0a",
       "dd:3JbzSyu6q",
-      "dd:q42aP6YTu"
+      "dd:q42aP6YTu",
+      "dd:D0Pz4lemN"
     ],
     "cooldownSeeds": [],
     "todayTopics": [
@@ -1003,6 +1004,10 @@
       {
         "t": "AI Agents Killing Junior Skills?",
         "at": "2026-12-18T13:00:00Z"
+      },
+      {
+        "t": "Claude Whiteboards Is Finally Here",
+        "at": "2026-12-18T18:00:00Z"
       }
     ],
     "lastVideos": [
@@ -1010,6 +1015,12 @@
         "videoId": "MeHwgwARhNU",
         "publishAt": "2026-12-18T13:00:00Z",
         "title": "AI Agents Killing Junior Skills?",
+        "comment": "Will this change how you work? 👇 Tell us in the comments."
+      },
+      {
+        "videoId": "yXFo0sAJI4c",
+        "publishAt": "2026-12-18T18:00:00Z",
+        "title": "Claude Whiteboards Is Finally Here",
         "comment": "Will this change how you work? 👇 Tell us in the comments."
       }
     ],
