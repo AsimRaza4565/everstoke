@@ -160,10 +160,11 @@ test('urduThumbLines: the thumbnail title in even lines, digits kept, no word lo
   assert.equal(urduThumbLines('سلطان محمد فاتح کی کہانی').length, 2);
 });
 
-test('documentary screens (owner 12-06): yellow chapter titles, Urdu thumbnail without captions or band', () => {
+test('documentary screens (owner 12-06): yellow chapter titles, Urdu keyword thumbnail without captions or band', async () => {
   const src = fs.readFileSync('yt-deepdive-ur.mjs', 'utf8');
   assert.match(src, /toLatinDigits\(sections\[i\]\.titleUr\), x: 1860, y: 1022, size: 116, color: ASS_YELLOW/);
-  assert.match(src, /(?:const\s+)?thumb = renderUrduThumb\(frameFile, ep\.titleUr/);
+  assert.match(src, /(?:const\s+)?thumb = (?:await\s+)?renderUrduThumb\(frameFile, ep\.titleUr/);
+  assert.match(src, /renderUrduKeywordThumb/);
   assert.ok(!src.includes('renderYouTubeThumbnail'), 'the Roman-headline thumbnail is gone');
 });
 
@@ -298,4 +299,49 @@ test('documentary visual upgrade: scene plan prompt/normalizer, fallback beats, 
   assert.match(src, /nextDocSlot\(b\)/);
   assert.match(src, /--upload-saved/);
   assert.match(src, /st\[slug\]\.deepdiveDate = publishAt\.slice\(0, 10\)/);
+});
+
+test('Urdu doc thumbnail keyword highlights select main subject/impact words cleanly and render yellow+white pixels via Pango', async () => {
+  const { selectUrduThumbHighlights, urduDocThumbSpec, urduThumbLines } = await import('../lib/urdu-doc.mjs');
+  const { renderUrduKeywordThumb } = await import('../lib/urdu-captions.mjs');
+  const sharp = (await import('sharp')).default;
+  const os = await import('node:os');
+  const path = await import('node:path');
+
+  // 1. Prompt & normalizer preserve thumb_keywords_ur cleanly
+  const prompt = buildUrduDocPrompt({ brand: resolveBrand('ankahi-tareekh'), themeLine: 'Topic: Ranikot' });
+  assert.match(prompt, /thumb_keywords_ur/);
+  const ep = normalizeUrduEpisode(episode({
+    title_ur: 'رانی کوٹ: دنیا کا سب سے بڑا قلعہ کس نے بنوایا؟',
+    thumb_keywords_ur: ['رانی کوٹ', 'سب سے بڑا قلعہ'],
+  }));
+  assert.deepEqual(ep.thumbKeywordsUr, ['رانی کوٹ', 'سب سے بڑا قلعہ']);
+
+  // 2. Fallback heuristic (without explicit keywords) still picks key subject & superlative noun phrase cleanly
+  const titleLines = urduThumbLines('رانی کوٹ: دنیا کا سب سے بڑا قلعہ کس نے بنوایا؟');
+  const segsAuto = selectUrduThumbHighlights(titleLines);
+  assert.equal(segsAuto[0].some((s) => s.highlight && s.text.includes('رانی کوٹ')), true);
+  assert.equal(segsAuto[1].some((s) => s.highlight && s.text.includes('سب سے بڑا قلعہ')), true);
+  assert.equal(segsAuto[2].every((s) => !s.highlight), true, 'question tail stays white instead of whole last line yellow');
+
+  // 3. Rendered 1280x720 thumbnail contains both yellow (#FFD93D) and white (#FFFFFF) text pixels
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ur-kw-thumb-'));
+  try {
+    const bg = path.join(dir, 'bg.jpg');
+    await sharp({ create: { width: 1280, height: 720, channels: 3, background: '#3a2a18' } }).jpeg().toFile(bg);
+    const buf = await renderUrduKeywordThumb(bg, urduDocThumbSpec(ep.titleUr, ep.thumbKeywordsUr));
+    const meta = await sharp(buf).metadata();
+    assert.equal(meta.width, 1280);
+    assert.equal(meta.height, 720);
+    const raw = await sharp(buf).raw().toBuffer();
+    let yellowPx = 0;
+    let whitePx = 0;
+    for (let i = 0; i < raw.length; i += 3) {
+      if (raw[i] > 235 && raw[i + 1] > 195 && raw[i + 1] < 235 && raw[i + 2] < 100) yellowPx++;
+      if (raw[i] > 240 && raw[i + 1] > 240 && raw[i + 2] > 240) whitePx++;
+    }
+    assert.ok(yellowPx > 500 && whitePx > 500, `expected yellow (${yellowPx}) and white (${whitePx}) text pixels`);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

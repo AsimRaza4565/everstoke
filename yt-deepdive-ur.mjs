@@ -50,10 +50,10 @@ const { resolveBinary } = await import('./lib/ffmpeg.mjs');
 const { geminiJson, DEFAULT_URDU_MODELS } = await import('./lib/gemini-text.mjs');
 const {
   buildUrduDocPrompt, buildUrduDocReviewPrompt, validUrduEpisode, validUrduDocReview, normalizeUrduEpisode,
-  docSections, docTakes, buildUrduDocMeta, URDU_DOC_TAGLINE, urduChapterLabel, urduThumbLines, urduDocThumbLayout, toLatinDigits, introFirstSentenceEnd,
+  docSections, docTakes, buildUrduDocMeta, URDU_DOC_TAGLINE, urduChapterLabel, urduThumbLines, urduDocThumbSpec, toLatinDigits, introFirstSentenceEnd,
 } = await import('./lib/urdu-doc.mjs');
 const { historyDocShots } = await import('./lib/history-footage.mjs');
-const { writeUrduHighlightOverlay, DEFAULT_URDU_HIGHLIGHT } = await import('./lib/urdu-captions.mjs');
+const { writeUrduHighlightOverlay, renderUrduKeywordThumb, DEFAULT_URDU_HIGHLIGHT } = await import('./lib/urdu-captions.mjs');
 const { narrateGeminiStory, buildAssCaptions } = await import('./youtube-engine.mjs');
 const { frameSplit, segmentArgs, finishAudio } = await import('./lib/doc-format.mjs');
 const { EMBEDDED_FONTS_CSS } = await import('./typography-poster-engine.mjs');
@@ -259,26 +259,13 @@ async function buildDocCaptions(i, headings = []) {
 }
 
 // ---------- render ----------
-// The thumbnail (owner, 12-06): the Urdu title, big, in even lines, over a
-// clean frame of the opening clip (no captions, no band), the last line in
-// yellow like the Everstoke thumbnails. libass draws it (the SVG renderer has
-// no Urdu font). Returns a 1280x720 JPEG buffer.
-function renderUrduThumb(frameFile, title) {
-  const headings = urduDocThumbLayout(title).map((h) => ({
-    text: h.text,
-    y: h.y,
-    size: h.size,
-    outline: h.outline,
-    shadow: h.shadow,
-    color: h.last ? ASS_YELLOW : ASS_WHITE_TEXT,
-  }));
-  const assFile = path.join(work, 'thumb.ass');
-  fs.writeFileSync(assFile, buildAssCaptions([], { urdu: true, w: 1280, h: 720, headings, dur: 5 }), 'utf8');
+// The thumbnail: balanced Urdu title rendered via Sharp/Pango RTL so only key
+// impact words glow yellow (#FFD93D) while connectors stay crisp white.
+async function renderUrduThumb(frameFile, title, keywords = []) {
   const out = path.join(work, 'thumb.jpg');
-  sh(['-y', '-i', frameFile, '-vf',
-    `scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,eq=brightness=-0.12:saturation=1.08,ass=${path.relative(process.cwd(), assFile).replace(/\\/g, '/')}:fontsdir=image-tools/fonts`,
-    '-frames:v', '1', '-q:v', '2', out]);
-  return fs.readFileSync(out);
+  const buf = await renderUrduKeywordThumb(frameFile, urduDocThumbSpec(title, keywords), { highlight: DOC_HIGHLIGHT_HEX });
+  fs.writeFileSync(out, buf);
+  return buf;
 }
 
 const PREVIEW_DIR = OUT_DIR || work;
@@ -396,7 +383,7 @@ for (const off of [2, 1, 0]) {
   if (haveFrame) break;
 }
 if (!haveFrame && got[1]) sh(['-y', '-v', 'error', '-ss', '1', '-i', got[1].file, '-frames:v', '1', frameFile]);
-thumb = renderUrduThumb(frameFile, ep.titleUr || ep.chapters[0].titleUr);
+thumb = await renderUrduThumb(frameFile, ep.titleUr || ep.chapters[0].titleUr, ep.thumbKeywordsUr);
 
 // chapter start times for the description (intro first)
 const chapterStarts = [];
