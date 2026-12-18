@@ -20,11 +20,12 @@ const {
 const { buildIgSegmentFilter, planIgShots } = await import('../lib/ig-short.mjs');
 
 // ---------------------------------------------------------------- routing
-test('footage mode: everstoke takes per-line; ankahi-tareekh takes history, diffday brand', () => {
+test('footage mode: everstoke takes per-line; ankahi-tareekh takes history, diffday motion', () => {
   assert.equal(shortsFootageMode(resolveBrand('everstoke')), 'per-line');
   assert.equal(shortsFootageMode(resolveBrand('ankahi-tareekh')), 'history');
   assert.equal(shortsFootageMode({ ...resolveBrand('ankahi-tareekh'), brollMode: undefined }), 'library');
-  assert.equal(shortsFootageMode(resolveBrand('diffday')), 'brand');
+  assert.equal(shortsFootageMode(resolveBrand('diffday')), 'motion');
+  assert.equal(shortsFootageMode({ brollMode: 'brand' }), 'brand');
   // an Urdu kit never takes English per-line mode, even if set by mistake
   assert.notEqual(shortsFootageMode({ ...resolveBrand('ankahi-tareekh'), brollMode: 'per-line' }), 'per-line');
   assert.equal(shortsFootageMode({ niche: 'x' }), 'scenery');
