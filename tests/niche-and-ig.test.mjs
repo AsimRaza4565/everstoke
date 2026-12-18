@@ -244,6 +244,28 @@ test('buildIgCaption formats ankahi-tareekh captions without duplicating Roman U
   assert.ok(!caption.includes('daily discipline'));
 });
 
+test('buildIgCaption strips Unicode Urdu + popular #Shorts YouTube hashtag lines cleanly', () => {
+  const caption = buildIgCaption({
+    slug: 'ankahi-tareekh',
+    title: 'Babur Ki Kahani',
+    description: [
+      'Babur ko apna watan kis ne cheena?',
+      '',
+      'Shaybani Khan aur Mughalon ki kahani.',
+      '',
+      'Tareekh ki aur ankahi kahaniyon ke liye Ankahi Tareekh ko follow karein.',
+      '#Babur #MughalEmpire #UrduHistory #تاریخ #Shorts',
+      '🎵 Track — Artist',
+    ].join('\n'),
+  }, '#urduhistory #tareekh');
+
+  assert.ok(!caption.includes('#Babur'));
+  assert.ok(!caption.includes('#تاریخ'));
+  assert.ok(!caption.includes('#Shorts'));
+  assert.ok(caption.includes('Shaybani Khan aur Mughalon ki kahani.'));
+  assert.ok(caption.endsWith('#urduhistory #tareekh'));
+});
+
 test('buildIgMediaPayload sets thumb_offset only for Ankahi Reels without a dedicated IG cut', () => {
   const ankahiFallback = buildIgMediaPayload({ slug: 'ankahi-tareekh', mediaType: 'REELS', caption: 'hi', videoUrl: 'https://x/v.mp4', usedIgCut: false });
   assert.equal(ankahiFallback.thumb_offset, ANKAHI_FALLBACK_THUMB_OFFSET_MS);
