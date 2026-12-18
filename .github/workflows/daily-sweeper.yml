@@ -70,6 +70,15 @@ jobs:
           python3 -m pip install --quiet --user faster-whisper || pip install --quiet faster-whisper || true
           echo "YT_ALIGN_PYTHON=$(command -v python3)" >> "$GITHUB_ENV"
 
+      - name: 🎬 Cache Playwright Chromium (Diffday motion visuals)
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ hashFiles('package-lock.json') }}
+
+      - name: 🎬 Install Playwright Chromium (Diffday motion visuals)
+        run: npx playwright-core install chromium --with-deps || npx playwright-core install chromium || true
+
       - name: 🛠️ Sweep & heal
         env:
           GITHUB_PAT: ${{ secrets.GITHUB_PAT || secrets.SECRET_WRITER_PAT }}

@@ -470,6 +470,9 @@ if (RUN_SHORTS) {
     if (themesToday[i]?.story) {
       script.sourceUrl = themesToday[i].story.url;
       script.storyTags = themesToday[i].story.tags;
+      script.storyTitle = themesToday[i].story.title;
+      script.storySummary = themesToday[i].story.summary;
+      script.storySource = themesToday[i].story.source;
     }
     const out = await renderYouTubeScriptShort(page, script, music, igHandle(slug) ? { igVariant: { handle: igHandle(slug) } } : {});
     const meta = buildScriptMeta(page, script, music ? `${music.title} — ${music.credit}` : '');

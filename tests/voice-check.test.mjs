@@ -19,6 +19,14 @@ test('compareTranscript: a dropped word is a slip too', () => {
   assert.deepEqual(compareTranscript('Mobile plugins can finally run commands.', 'Mobile plugins can run commands.').missing, ['finally']);
 });
 
+test('compareTranscript (regression): repeated closing/hallucinated sentence is caught', () => {
+  const s = 'Claude Whiteboards is out. Will you use Claude to turn your brainstorms into slide decks?';
+  const repeated = 'Claude Whiteboards is out. Will you use Claude to turn your brainstorms into slide decks? Will you use Claude to turn your brainstorms into slide decks?';
+  const res = compareTranscript(s, repeated);
+  assert.equal(res.ok, false);
+  assert.match(res.missing[0], /^repeated /);
+});
+
 test('compareTranscript: numbers, names, acronyms, hyphens, apostrophes and joined words are no false alarm', () => {
   const cases = [
     [LINE, 'The Intel N one hundred mini P C handled about ninety five percent of a months office workload, fitting on a desk.'],

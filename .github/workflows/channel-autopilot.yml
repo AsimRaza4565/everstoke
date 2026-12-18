@@ -148,6 +148,17 @@ jobs:
           python3 -m pip install --quiet faster-whisper || true
           echo "YT_ALIGN_PYTHON=$(command -v python3)" >> "$GITHUB_ENV"
 
+      - name: 🎬 Cache Playwright Chromium (Diffday motion visuals)
+        if: ${{ matrix.slug.slug == 'diffday' }}
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ hashFiles('package-lock.json') }}
+
+      - name: 🎬 Install Playwright Chromium (Diffday motion visuals)
+        if: ${{ matrix.slug.slug == 'diffday' }}
+        run: npx playwright-core install chromium --with-deps || npx playwright-core install chromium || true
+
       - name: 🔑 Resolve this channel's token
         env:
           DYN_TOKEN: ${{ secrets[format('YT_TOKEN_{0}', matrix.slug.envSlug)] }}

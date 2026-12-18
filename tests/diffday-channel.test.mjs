@@ -31,7 +31,7 @@ test('diffday: resolves with its own topic source, footage mode and title rules'
   const { buildThumbnailSvg } = await import('../youtube-engine.mjs');
   const b = resolveBrand('diffday');
   assert.equal(b.topicSource, 'dailydev');
-  assert.equal(b.brollMode, 'brand');
+  assert.equal(b.brollMode, 'motion');
   assert.equal(b.eyebrow, 'DAILY LATEST DEV NEWS');
   assert.equal(b.thumbLabel, undefined);
   assert.equal(b.language, undefined, 'English channel');
