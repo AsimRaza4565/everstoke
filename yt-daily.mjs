@@ -480,7 +480,8 @@ EXISTING VIDEO TITLES on this channel — your thumb_headline MUST NOT duplicate
       requestBody: {
         // 12-05: language from the kit (Urdu channel: 'ur'); every other channel stays 'en'.
         // aiDisclosure kits also set YouTube's altered/synthetic content flag.
-        snippet: { title: meta.title, description: `${meta.description}\n\n${b.hashtags || ''}`.trim(), tags: meta.tags, categoryId: b.categoryId || '27', defaultLanguage: b.language || 'en', defaultAudioLanguage: b.language || 'en' },
+        // meta.description already carries the 3 visible hashtags above the music credit.
+        snippet: { title: meta.title, description: meta.description, tags: meta.tags, categoryId: b.categoryId || '27', defaultLanguage: b.language || 'en', defaultAudioLanguage: b.language || 'en' },
         status: { privacyStatus: 'private', publishAt, selfDeclaredMadeForKids: false, ...(b.aiDisclosure ? { containsSyntheticMedia: true } : {}) }
       },
       media: { body: Readable.from(out.buffer) }
