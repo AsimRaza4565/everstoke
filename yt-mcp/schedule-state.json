@@ -1,12 +1,11 @@
 {
   "everstoke": {
     "uploadsToday": {
-      "date": "2026-12-17",
+      "date": "2026-12-18",
       "count": 1
     },
-    "lastRunDate": "2026-12-18",
+    "lastRunDate": "2026-12-19",
     "usedTrendSeeds": [
-      "El hombre más poderoso del mundo escribía un diario secreto para regañarse",
       "Who's right: Justice or self-control? ⚖️#marcusaurelius #hammurabi #philosophy #quotes #shorts #yt",
       "🌅 The Spiritual Morning Routine of a Devotee కార్తీక మాసం స్టార్ట్",
       "The Freedom of Doing What You Hate — A Zen Monk Explains",
@@ -45,7 +44,8 @@
       "Distraction vs Monk Mode: Which are you? #discipline #focus #mindset",
       "Everyone Swam Back Up. Monk Mode Hit Gold.",
       "Failure Is NOT the End! ❤️ | A Father's Powerful Life Lesson",
-      "✒️ Rising After Failure: A Student's Resilience"
+      "✒️ Rising After Failure: A Student's Resilience",
+      "A Boss Rides. A Leader Pulls. 💎 #motivation #discipline #animation"
     ],
     "cooldownSeeds": [
       "#Stoicism#StoicQuotes #SelfRespect#Mentaliy #Philosophy#InnerPeace #Discipline#Wisdom #StoicMindset",
@@ -63,8 +63,8 @@
     ],
     "todayTopics": [
       {
-        "at": "2026-12-18",
-        "topic": "✒️ Rising After Failure: A Student's Resilience"
+        "at": "2026-12-19",
+        "topic": "A Boss Rides. A Leader Pulls. 💎 #motivation #discipline #animation"
       }
     ],
     "titleHistory": [
@@ -235,13 +235,17 @@
       {
         "t": "Why Was Seneca Exiled To A Remote Island?",
         "at": "2026-12-18T22:35:00Z"
+      },
+      {
+        "t": "How Leonidas Defended Thermopylae",
+        "at": "2026-12-19T22:35:00Z"
       }
     ],
     "lastVideos": [
       {
-        "videoId": "vTfuIkl17Cw",
-        "publishAt": "2026-12-18T22:35:00Z",
-        "title": "Why Was Seneca Exiled To A Remote Island?",
+        "videoId": "-JBesM2yhhc",
+        "publishAt": "2026-12-19T22:35:00Z",
+        "title": "How Leonidas Defended Thermopylae",
         "comment": "What would you have done in their place? 👇"
       }
     ],
@@ -271,23 +275,6 @@
     },
     "pausedUntil": "2026-12-11",
     "shortsLog": [
-      {
-        "videoId": "RPxag7OSAp4",
-        "title": "Samurai Discipline Daily | Discipline & Stoicism",
-        "hook": "",
-        "subNiche": "",
-        "seed": "",
-        "beats": 0,
-        "words": 0,
-        "seconds": 37,
-        "at": "2026-11-13T22:35:08Z",
-        "views": 2,
-        "engagedViews": 0,
-        "avgSec": 0,
-        "avgPct": 0,
-        "subsGained": 0,
-        "stayPct": 0
-      },
       {
         "videoId": "FF7qjf4uhh0",
         "title": "Rise After Failure | Discipline & Stoicism",
@@ -349,12 +336,12 @@
         "words": 0,
         "seconds": 40,
         "at": "2026-11-18T22:35:11Z",
-        "views": 5,
+        "views": 2,
         "engagedViews": 1,
         "avgSec": 9,
         "avgPct": 24,
         "subsGained": 0,
-        "stayPct": 20
+        "stayPct": 50
       },
       {
         "videoId": "beE-gUXJX84",
@@ -366,12 +353,12 @@
         "words": 0,
         "seconds": 40,
         "at": "2026-11-19T22:35:06Z",
-        "views": 224,
-        "engagedViews": 107,
-        "avgSec": 18,
-        "avgPct": 46.9,
+        "views": 56,
+        "engagedViews": 21,
+        "avgSec": 16,
+        "avgPct": 40.4,
         "subsGained": 0,
-        "stayPct": 47.8
+        "stayPct": 37.5
       },
       {
         "videoId": "1lrA_k4ryP8",
@@ -383,12 +370,12 @@
         "words": 0,
         "seconds": 41,
         "at": "2026-11-20T22:35:39Z",
-        "views": 151,
-        "engagedViews": 68,
-        "avgSec": 21,
-        "avgPct": 52,
+        "views": 28,
+        "engagedViews": 16,
+        "avgSec": 18,
+        "avgPct": 45.4,
         "subsGained": 0,
-        "stayPct": 45
+        "stayPct": 57.1
       },
       {
         "videoId": "8xjS811cFRI",
@@ -638,12 +625,12 @@
         "words": 0,
         "seconds": 40,
         "at": "2026-12-08T22:35:33Z",
-        "views": 59,
+        "views": 60,
         "engagedViews": 22,
         "avgSec": 36,
         "avgPct": 90.2,
         "subsGained": 0,
-        "stayPct": 37.3
+        "stayPct": 36.7
       },
       {
         "videoId": "xAe3VlKrfp8",
@@ -723,12 +710,12 @@
         "words": 0,
         "seconds": 41,
         "at": "2026-12-15T22:35:10Z",
-        "views": 47,
-        "engagedViews": 20,
-        "avgSec": 25,
-        "avgPct": 61.6,
+        "views": 57,
+        "engagedViews": 23,
+        "avgSec": 26,
+        "avgPct": 64.6,
         "subsGained": 0,
-        "stayPct": 42.6
+        "stayPct": 40.4
       },
       {
         "videoId": "goZL0ZruOzo",
@@ -740,12 +727,12 @@
         "words": 0,
         "seconds": 40,
         "at": "2026-12-16T22:35:32Z",
-        "views": 2,
-        "engagedViews": 1,
-        "avgSec": 49,
-        "avgPct": 123.4,
+        "views": 48,
+        "engagedViews": 19,
+        "avgSec": 29,
+        "avgPct": 73.3,
         "subsGained": 0,
-        "stayPct": 50
+        "stayPct": 39.6
       },
       {
         "videoId": "IFcOO205pCA",
@@ -756,7 +743,13 @@
         "beats": 6,
         "words": 81,
         "seconds": 26.6,
-        "at": "2026-12-17T22:35:00Z"
+        "at": "2026-12-17T22:35:00Z",
+        "views": 2,
+        "engagedViews": 1,
+        "avgSec": 34,
+        "avgPct": 128.5,
+        "subsGained": 0,
+        "stayPct": 50
       },
       {
         "videoId": "vTfuIkl17Cw",
@@ -768,37 +761,50 @@
         "words": 51,
         "seconds": 18.2,
         "at": "2026-12-18T22:35:00Z"
+      },
+      {
+        "videoId": "-JBesM2yhhc",
+        "title": "How Leonidas Defended Thermopylae",
+        "figure": "Leonidas",
+        "hook": "Leonidas chose to stay and fight at Thermopylae.",
+        "subNiche": "samurai & warrior ethos",
+        "seed": "A Boss Rides. A Leader Pulls. 💎 #motivation #discipline #animation",
+        "beats": 4,
+        "words": 55,
+        "seconds": 19.5,
+        "at": "2026-12-19T22:35:00Z"
       }
     ],
     "retentionSummary": {
-      "at": 1797556107042,
-      "analyzedCount": 22,
-      "avgStayPct": 40,
-      "avgWatchPct": 70.1,
+      "version": 2,
+      "at": 1797642517965,
+      "analyzedCount": 8,
+      "avgStayPct": 38.9,
+      "avgWatchPct": 66.1,
       "winners": [
         {
-          "videoId": "OClwq3_rIRc",
-          "title": "Samurai's Code | Discipline & Stoicism",
+          "videoId": "lKe34GKkOEk",
+          "title": "Failure Fuels Focus",
           "hook": "",
           "subNiche": "",
           "seed": "",
-          "seconds": 38,
-          "views": 31,
-          "stayPct": 48.4,
-          "avgPct": 119.1,
-          "score": 73
+          "seconds": 40,
+          "views": 60,
+          "stayPct": 36.7,
+          "avgPct": 90.2,
+          "score": 58.1
         },
         {
-          "videoId": "BXbAcLPF1FU",
-          "title": "Marcus' Comeback Code | Discipline & Stoicism",
+          "videoId": "7H_ZoLL5xNI",
+          "title": "Why Franklin Woke Up At Five",
           "hook": "",
           "subNiche": "",
           "seed": "",
-          "seconds": 38,
-          "views": 209,
-          "stayPct": 39.7,
-          "avgPct": 97,
-          "score": 62.6
+          "seconds": 35,
+          "views": 115,
+          "stayPct": 42.6,
+          "avgPct": 70,
+          "score": 53.6
         }
       ],
       "weakHooks": [
@@ -815,34 +821,34 @@
           "score": 38.2
         },
         {
-          "videoId": "94K7e0F4lcU",
-          "title": "Marcus' Kindness Code | Discipline & Stoicism",
+          "videoId": "goZL0ZruOzo",
+          "title": "Why He Wrote On The Frontlines",
           "hook": "",
           "subNiche": "",
           "seed": "",
-          "seconds": 43,
-          "views": 30,
-          "stayPct": 26.7,
-          "avgPct": 53.6,
-          "score": 37.5
+          "seconds": 40,
+          "views": 48,
+          "stayPct": 39.6,
+          "avgPct": 73.3,
+          "score": 53.1
         },
         {
-          "videoId": "du_tYv4PgfU",
-          "title": "Marcus' Morning Code | Discipline & Stoicism",
+          "videoId": "tm3CtwE6zNY",
+          "title": "The Emperor Who Reminded Himself He Was Nobody",
           "hook": "",
           "subNiche": "",
           "seed": "",
-          "seconds": 39,
-          "views": 70,
-          "stayPct": 28.6,
-          "avgPct": 134.9,
-          "score": 61.2
+          "seconds": 41,
+          "views": 57,
+          "stayPct": 40.4,
+          "avgPct": 64.6,
+          "score": 50.1
         }
       ],
       "weakMiddles": [],
       "weakSeeds": [],
       "subNicheScores": {},
-      "lengthInsight": null
+      "lengthInsight": "shorter"
     }
   },
   "ankahi-tareekh": {
