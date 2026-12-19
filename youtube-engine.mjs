@@ -548,7 +548,9 @@ export function buildAssCaptions(words, opts = {}) {
     const an = h.align === 'right' ? 6 : h.align === 'left' ? 4 : 5;
     const hStart = h.start ?? 0;
     const hEnd = h.end ?? (opts.dur || 60);
-    lines.unshift(`Dialogue: 1,${assTime(hStart)},${assTime(hEnd)},${name},,0,0,0,,{\\an${an}\\q0\\pos(${h.x ?? CX},${h.y})${pop}}${escAss(h.text)}`);
+    // Prefix RLM when an Urdu heading begins with LTR math digits ("16 سالہ") so libass keeps RTL reading order
+    const hBody = (urdu && /^[\s"'‘“(]*\d/.test(h.text) ? '\u200F' : '') + escAss(h.text);
+    lines.unshift(`Dialogue: 1,${assTime(hStart)},${assTime(hEnd)},${name},,0,0,0,,{\\an${an}\\q0\\pos(${h.x ?? CX},${h.y})${pop}}${hBody}`);
   }
 
   return `[Script Info]

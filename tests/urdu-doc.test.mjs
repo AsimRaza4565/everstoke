@@ -345,3 +345,23 @@ test('Urdu doc thumbnail keyword highlights select main subject/impact words cle
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('Urdu doc normalizer converts spelled-out ages, counts, and distances to math digits in titles while keeping voice in words', () => {
+  const ep = normalizeUrduEpisode(episode({
+    title: 'Sola Saala Fateh Aur Battees Kilometer Lambi Deewar',
+    title_ur: 'سولہ سالہ فاتح اور بتیس کلومیٹر لمبی دیوار',
+    thumb_keywords_ur: ['سولہ سالہ فاتح', 'بتیس کلومیٹر'],
+    chapters: Array.from({ length: URDU_DOC_CHAPTERS }, (_, i) => ({
+      title: i === 0 ? 'Do Ghante Ki Jang' : `Baab ${i + 1}`,
+      title_ur: i === 0 ? 'دو گھنٹے کی جنگ' : 'باب',
+      ur: UR,
+      roman: 'Teen sau sipahi qile mein dakhil huye.',
+    })),
+  }));
+  assert.equal(ep.title, '16 Saala Fateh Aur 32 Kilometer Lambi Deewar');
+  assert.equal(ep.titleUr, '16 سالہ فاتح اور 32 کلومیٹر لمبی دیوار');
+  assert.deepEqual(ep.thumbKeywordsUr, ['16 سالہ فاتح', '32 کلومیٹر']);
+  assert.equal(ep.chapters[0].title, '2 Ghante Ki Jang');
+  assert.equal(ep.chapters[0].titleUr, '2 گھنٹے کی جنگ');
+  assert.equal(ep.chapters[0].roman, '300 sipahi qile mein dakhil huye.');
+});

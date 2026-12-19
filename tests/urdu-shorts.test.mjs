@@ -481,3 +481,36 @@ test('urdu short thumbnail: the Short renders the Urdu thumbnail for Urdu script
   const src = fs.readFileSync('youtube-engine.mjs', 'utf8');
   assert.match(src, /isUrdu && script\.thumbHeadlineUr\s*\n?\s*\? renderUrduShortThumbnail\(script\.thumbHeadlineUr/);
 });
+
+test('math digits in Urdu titles, beat headers, and thumbnails (no spelled-out "Sola"/"سولہ"), while keeping spoken audio in words', async () => {
+  const { toMathDigitsUrdu, toMathDigitsRoman } = await import('../lib/urdu-script.mjs');
+  const { buildAssCaptions } = await import('../youtube-engine.mjs');
+
+  assert.equal(toMathDigitsUrdu('سولہ سالہ لڑکے کی عظیم قربانی'), '16 سالہ لڑکے کی عظیم قربانی');
+  assert.equal(toMathDigitsUrdu('سَن پندرہ سو چھبیس میں تین سو سپاہی'), 'سَن 1526 میں 300 سپاہی');
+  assert.equal(toMathDigitsUrdu('ایک بادشاہ نے جواب دو'), 'ایک بادشاہ نے جواب دو', 'non-unit homographs stay words');
+  assert.equal(toMathDigitsRoman('Sola Saala Larke Ki Azim Qurbani'), '16 Saala Larke Ki Azim Qurbani');
+  assert.equal(toMathDigitsRoman('Do Ghante Mein Bees Din'), '2 Ghante Mein 20 Din');
+  assert.equal(toMathDigitsRoman('Ek Badshah Do You Know'), 'Ek Badshah Do You Know', 'homographs without units stay untouched');
+
+  const n = normalizeUrduScript({
+    ...goodScript(),
+    hook: { ur: 'سولہ سالہ لڑکے نے چودہ سو ترپن میں فتح حاصل کی۔', roman: 'Sola saala larke ne San 1453 mein fatah hasil ki.' },
+    thumb_headline: 'SOLA SAALA LARKE KI AZIM QURBANI',
+    thumb_ur: 'سولہ سالہ لڑکے کی عظیم قربانی',
+    screen_hook: 'سولہ سالہ بہادر؟',
+    points: goodScript().points.map((p, i) => (i === 0 ? { ...p, title: 'Do Ghante Baad', title_ur: 'دو گھنٹے بعد' } : p)),
+  });
+  assert.equal(n.thumbHeadline, '16 SAALA LARKE KI AZIM QURBANI');
+  assert.equal(n.thumbHeadlineUr, '16 سالہ لڑکے کی عظیم قربانی');
+  assert.equal(n.screenHookUr, '16 سالہ بہادر؟');
+  assert.equal(n.points[0].title, '2 Ghante Baad');
+  assert.equal(n.points[0].titleUr, '2 گھنٹے بعد');
+  assert.match(n.hookUr, /سولہ سالہ/, 'spoken voice line remains in Urdu words');
+
+  const meta = buildScriptMeta({ id: 'yt-ankahi', ytSlug: 'ankahi-tareekh', ytBrand: resolveBrand('ankahi-tareekh') }, { ...n, source: 'test' });
+  assert.equal(meta.title, '16 Saala Larke Ki Azim Qurbani');
+
+  const assDigits = buildAssCaptions([], { urdu: true, headings: [{ text: '16 سالہ لڑکے', y: 780 }] });
+  assert.ok(assDigits.includes('\u200F16 سالہ لڑکے'), 'digit-leading Urdu ASS headings include RLM so numbers stay on the right');
+});
