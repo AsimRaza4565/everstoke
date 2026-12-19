@@ -15,9 +15,9 @@
   },
   "uploadsToday": {
     "date": "2026-12-18",
-    "count": 1
+    "count": 2
   },
-  "lastRunDate": "2026-12-18",
+  "lastRunDate": "2026-12-19",
   "healedDate": "2026-12-06",
   "healedCount": 1,
   "usedTrendSeeds": [
@@ -30,13 +30,14 @@
     "Ruqaiya Sultan Begum Tomb | #agra #sikandra #mughal #ruqaiyabegumgrave #history #shorts #jodhaakbar",
     "ക്യാമറയുടെ ആദ്യ തത്വം കണ്ടെത്തിയതാര്? ഇബ്ൻ അൽ-ഹൈതം | മുസ്ലിം ശാസ്ത്രജ്ഞന്മാർ - 01",
     "When Jews Flourished Under Muslim Rule | The Golden Age of Al-Andalus",
-    "Battle Cries of Countries 🔥 Part 2 # #history #geography #map"
+    "Battle Cries of Countries 🔥 Part 2 # #history #geography #map",
+    "Red Balloon and 5 Years Old Daughter"
   ],
   "cooldownSeeds": [],
   "todayTopics": [
     {
-      "at": "2026-12-17",
-      "topic": "Battle Cries of Countries 🔥 Part 2 # #history #geography #map"
+      "at": "2026-12-19",
+      "topic": "Red Balloon and 5 Years Old Daughter"
     }
   ],
   "titleHistory": [
@@ -83,19 +84,17 @@
     {
       "t": "Tipu Sultan Ke Khofnak Rockets",
       "at": "2026-12-18T15:00:00Z"
+    },
+    {
+      "t": "Sola Saala Larke Ki Azim Qurbani",
+      "at": "2026-12-19T15:00:00Z"
     }
   ],
   "lastVideos": [
     {
-      "videoId": "2UIy6_vFl0k",
-      "publishAt": "2026-12-17T15:00:00Z",
-      "title": "Qutuz Ka Azeem Jangi Nara",
-      "comment": "Is kahani ka kaun sa lamha aapko sab se hairat angez laga? Agli kahani kis par ho, comment mein batayein 👇"
-    },
-    {
-      "videoId": "YBoa_PR96b8",
-      "publishAt": "2026-12-18T15:00:00Z",
-      "title": "Tipu Sultan Ke Khofnak Rockets",
+      "videoId": "6ZncnQryvxs",
+      "publishAt": "2026-12-19T15:00:00Z",
+      "title": "Sola Saala Larke Ki Azim Qurbani",
       "comment": "Is kahani ka kaun sa lamha aapko sab se hairat angez laga? Agli kahani kis par ho, comment mein batayein 👇"
     }
   ]
