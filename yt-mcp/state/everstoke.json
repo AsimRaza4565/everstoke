@@ -1,6 +1,6 @@
 {
   "uploadsToday": {
-    "date": "2026-12-18",
+    "date": "2026-12-19",
     "count": 1
   },
   "lastRunDate": "2026-12-19",
@@ -248,7 +248,7 @@
       "comment": "What would you have done in their place? 👇"
     }
   ],
-  "deepdiveDate": "2026-12-13",
+  "deepdiveDate": "2026-12-20",
   "healedDate": "2026-12-02",
   "healedCount": 1,
   "usedLongSeeds": [
@@ -260,17 +260,18 @@
     "cheap dopamine chhod kar deep focus chuno – Khan Sir ka brain hack 🧠📵 #khansirquotes #kgs",
     "Do the hard things.",
     "The 4 AM Ritual Makes No Difference #RajShamani #Habits",
-    "Strong Man 🆚 Weak Man | #marcusaurelius"
+    "Strong Man 🆚 Weak Man | #marcusaurelius",
+    "Discipline Doesn't Negotiate"
   ],
   "todayTopic": {
-    "at": "2026-12-13",
-    "topic": "Strong Man 🆚 Weak Man | #marcusaurelius"
+    "at": "2026-12-20",
+    "topic": "Discipline Doesn't Negotiate"
   },
   "deepdiveVideo": {
-    "videoId": "e8JcB3hBdiU",
-    "publishAt": "2026-12-13T21:00:00Z",
-    "title": "What Stoics Know About Weakness That You Don't",
-    "comment": "Where in your daily routine do you notice yourself trading long-term strength for immediate comfort?"
+    "videoId": "HeuZPF6VfSE",
+    "publishAt": "2026-12-20T21:00:00Z",
+    "title": "Epictetus on Why Compromise Destroys Self-Mastery",
+    "comment": "Where in your daily routine do you find yourself bargaining with your own impulses the most: morning wake-ups or evening distractions?"
   },
   "pausedUntil": "2026-12-11",
   "shortsLog": [
@@ -848,5 +849,14 @@
     "weakSeeds": [],
     "subNicheScores": {},
     "lengthInsight": "shorter"
-  }
+  },
+  "docTitleHistory": [
+    "Epictetus on Why Compromise Destroys Self-Mastery",
+    "Why Marcus Aurelius Called Weakness a Choice",
+    "Why Your 4 AM Ritual Is Killing Your Focus (Stoic Truth)",
+    "Why Avoiding Hard Work Is Secretly Destroying You (Stoic Truth) | Discipline & Stoicism",
+    "Why Your Phone Is Killing Your Focus (And How to Reclaim It) | Discipline & Stoicism",
+    "What Stoics Know About Failure That You Don't",
+    "Why Comfort Is Secretly Destroying You (Stoic Truth)"
+  ]
 }
