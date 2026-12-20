@@ -20,8 +20,9 @@ import { pickApprovedTrack } from './music-engine.mjs';
 const APPROVED_MUSIC = JSON.parse(fs.readFileSync(new URL('./yt-brands/approved-music.json', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'), 'utf8'));
 import { renderYouTubeThumbnail, callScriptBrain, wrapTextToLines } from './youtube-engine.mjs';
 import {
-  cleanIntro, splitBeats, frameSplit, segmentArgs, clipCount, thumbHeadlineFor, balancedLines, fitsNiche, finishAudio, titleOverlaySvg, buildLongPrompt, findDocDup, buildDocMeta,
+  cleanIntro, splitBeats, frameSplit, segmentArgs, clipCount, thumbHeadlineFor, balancedLines, fitsNiche, finishAudio, titleOverlaySvg, buildLongPrompt, findDocDup,
 } from './lib/doc-format.mjs';
+import { OFF_NICHE_TAG_RE } from './lib/niche-guard.mjs';
 import { bySlug } from './yt-brands/brands.mjs';
 const { recentUploadTitles, recentDocTitles } = await import('./lib/dup-gate.mjs');
 const { resolveBrand } = await import('./lib/brand-resolve.mjs');
@@ -534,10 +535,36 @@ const chapters = script.chapters.map((c, i) => {
   return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(Math.floor(t % 60)).padStart(2, '0')} ${c.title}`;
 });
 
-// 2026-11-23 SEO-OPTIMIZED DESCRIPTION & UNIQUE EPISODE TAGS (via buildDocMeta):
-// - Search-driven opening hook, "What you'll learn", Timestamps, "Watch next" loop
-// - Topic-specific + broad documentary hashtags (no #Shorts, no stale #marcusaurelius fallback)
-const prevDocId = state[slug]?.deepdiveVideo?.videoId || state[slug]?.lastVideos?.[0]?.videoId || '';
+// 2026-11-23 SEO-OPTIMIZED DESCRIPTION:
+// - Search-driven opening hook (first 150 chars optimized for YouTube search previews)
+// - "What you'll learn" bullet points derived from chapters
+// - Explicit "Timestamps:" section
+// - Automatic "Watch next" link pointing to the previous documentary to loop views
+// - Weekly subscribe call to action
+const hookText = script.description_hook
+  || `${script.intro}\n\nIn this episode, we expose the hidden mechanisms and provide a Stoic-tested blueprint to forge mental resilience and master your daily impulses.`;
+const learnBullets = script.chapters.slice(0, 5).map(c => `→ ${c.title}`).join('\n');
+const prevDocId = state[slug]?.deepdiveVideo?.videoId || state[slug]?.lastVideos?.[0]?.videoId;
+const watchNext = prevDocId ? `🔥 Watch next: https://youtube.com/watch?v=${prevDocId}\n\n` : '';
+
+const description = [
+  hookText,
+  '',
+  "What you'll learn in this documentary:",
+  learnBullets,
+  '',
+  'Timestamps:',
+  ...chapters,
+  '',
+  script.outro,
+  '',
+  watchNext + `Subscribe for weekly Stoic discipline documentaries → ${b.handle || '@' + slug}`,
+  b.hashtags || '#stoicism #discipline #motivation #marcusaurelius',
+  ...(music ? [`🎵 ${music.credit}`] : [])
+].join('\n').slice(0, 4900);
+
+// 12-05: titleSuffix:false kits skip the fixed " | authority" ending (templated
+// endings on every title are a mass-produced signal to YouTube's reviewers).
 const docTitle = (b.titleSuffix === false ? String(script.title) : `${script.title} | ${b.authority}`).slice(0, 95);
 // Final pre-upload safety check against past documentaries (primary check already ran pre-render)
 const docDup = findDocDup(docTitle, pastDocTitles, await recentUploadTitles(yt));
@@ -546,13 +573,15 @@ if (docDup) {
   process.exit(0);
 }
 
-const { description, tags: docTags } = buildDocMeta({
-  brand: b,
-  script,
-  chapters,
-  prevDocId,
-  musicCredit: music?.credit || '',
-});
+// 2026-11-23 UNIQUE EPISODE TAGS:
+// Combine episode-specific keywords from the AI with core brand tags,
+// filtered for off-niche contaminants so each doc ranks for its unique topic.
+const episodeTags = (Array.isArray(script.tags) ? script.tags : [])
+  .map(t => String(t || '').trim().toLowerCase())
+  .filter(t => t.length > 2 && !OFF_NICHE_TAG_RE.test(t));
+const docTags = [...episodeTags, ...(b.tags || [])]
+  .filter((t, i, a) => a.indexOf(t) === i)
+  .slice(0, 15);
 const res = await yt.videos.insert({
   part: ['snippet', 'status'],
   requestBody: {

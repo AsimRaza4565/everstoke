@@ -18,7 +18,6 @@ import { getTopicClip, askQueryModel, ensureClipFile, loadUsed, markClipsUsed } 
 import { planShortShots, sceneryClipCount } from './lib/shorts-shots.mjs';
 import { compressPauses, buildKeepAudioFilter, igSection, planIgShots, clipStartOffset, buildIgSegmentFilter } from './lib/ig-short.mjs';
 import { OFF_NICHE_TAG_RE, HISTORY_OFF_NICHE_RE, isCleanEverstokeSeed } from './lib/niche-guard.mjs';
-import { buildDescriptionHashtags, buildMetadataTags } from './lib/hashtags.mjs';
 import { routeAndCall } from './lib/ai-adapter.mjs';
 import { capabilityProviders } from './studio/lib/provider-catalog.js';
 
@@ -971,9 +970,6 @@ export const validStoryScript = (p) => Boolean(p?.hook && p?.subject && Array.is
   p.points.every((b) => typeof b?.line === 'string' && b.line.trim()) && String(p.closing || '').trim());
 export function normalizeStoryScript(p, source) {
   const subject = String(p.subject || '').toUpperCase().replace(/\s+/g, ' ').trim().slice(0, 24);
-  const tags = Array.isArray(p.tags)
-    ? [...new Set(p.tags.map((t) => String(t || '').toLowerCase().trim()).filter((t) => t.length >= 2 && t.length <= 40))].slice(0, 5)
-    : [];
   return {
     ...p,
     format: 'story',
@@ -981,7 +977,6 @@ export function normalizeStoryScript(p, source) {
     points: p.points.slice(0, 4).map((b) => ({ title: '', line: String(b.line).trim() })),
     closing: String(p.closing || '').trim(),
     thumbHeadline: p.thumb_headline || subject,
-    ...(tags.length ? { tags } : {}),
     source,
   };
 }
@@ -1095,8 +1090,8 @@ ${themeLine}${trendBlock}${hookRule}${pacingRule}${numbersRule}${titleRule}
 ${structureLine}
 Return ONLY valid JSON:
 ${story
-    ? `{"hook":"<=12 words","thumb_headline":"<=6 word ALL CAPS thumbnail headline","subject":"1-3 word ALL CAPS on-screen tag naming the product or company (with the version if the story has one), e.g. TAURI 2.13","tags":["2-4 specific lowercase tech/product search tags for this story, e.g. tauri, rust, linux"],"points":[${Array.from({ length: beatCount }, () => '{"line":"one spoken sentence"}').join(',')}],"closing":"<=12 word question"}`
-    : '{"hook":"<=12 words","thumb_headline":"<=6 word ALL CAPS thumbnail headline","tags":["2-4 specific lowercase search tags for this topic"],"points":[{"title":"2-5 word ALL CAPS title","line":"1-2 short sentences"},{"title":"...","line":"..."},{"title":"...","line":"..."},{"title":"...","line":"..."}],"closing":"<=12 words"}'}`;
+    ? `{"hook":"<=12 words","thumb_headline":"<=6 word ALL CAPS thumbnail headline","subject":"1-3 word ALL CAPS on-screen tag naming the product or company (with the version if the story has one), e.g. TAURI 2.13","points":[${Array.from({ length: beatCount }, () => '{"line":"one spoken sentence"}').join(',')}],"closing":"<=12 word question"}`
+    : '{"hook":"<=12 words","thumb_headline":"<=6 word ALL CAPS thumbnail headline","points":[{"title":"2-5 word ALL CAPS title","line":"1-2 short sentences"},{"title":"...","line":"..."},{"title":"...","line":"..."},{"title":"...","line":"..."}],"closing":"<=12 words"}'}`;
   try {
     const slug = page?.ytSlug || page?.slug || page?.id || null;
     const res = await callScriptBrain({
@@ -1113,10 +1108,7 @@ ${story
     if (res.ok) {
       console.log(`      [YT Script] ${res.provider} script OK${res.walk > 1 ? ` (attempt ${res.walk})` : ''}`);
       if (story) return normalizeStoryScript(res.parsed, res.provider);
-      const rawTags = Array.isArray(res.parsed.tags)
-        ? [...new Set(res.parsed.tags.map((t) => String(t || '').toLowerCase().trim()).filter((t) => t.length >= 2 && t.length <= 40))].slice(0, 5)
-        : [];
-      return { ...res.parsed, points: res.parsed.points.slice(0, 5), closing: res.parsed.closing || '', thumbHeadline: res.parsed.thumb_headline || `${res.parsed.points.length} RULES`, ...(rawTags.length ? { tags: rawTags } : {}), source: res.provider };
+      return { ...res.parsed, points: res.parsed.points.slice(0, 5), closing: res.parsed.closing || '', thumbHeadline: res.parsed.thumb_headline || `${res.parsed.points.length} RULES`, source: res.provider };
     }
   } catch (e) {
     console.log(`      [YT Script] script brain failed (${String(e?.message || e).slice(0, 80)}) — template fallback`);
@@ -1889,7 +1881,7 @@ export function buildScriptMeta(page, script, musicLabel = '') {
     return storyCaps ? t.replace(/\b[A-Za-z][A-Za-z0-9]{1,6}\b/g, (w) => (storyCaps.has(w.toUpperCase()) ? w.toUpperCase() : w)) : t;
   };
   const title = (brand.titleSuffix === false ? headCase(script.thumbHeadline) : `${headCase(script.thumbHeadline)} | ${authority}`).replace(/\s+/g, ' ').slice(0, 95);
-  const visibleTags = buildDescriptionHashtags({ script, brand, isDoc: false, max: 5 });
+  const visibleTags = (brand.tags?.length ? brand.tags : [brand.niche || 'shorts']).slice(0, 3).map((t) => '#' + String(t).replace(/\s+/g, '').replace(/[^a-zA-Z0-9]/g, ''));
   const musicSuffix = musicLabel ? `\n🎵 ${musicLabel}` : '';
   const maxCoreLen = Math.max(0, 4900 - musicSuffix.length);
   const rawCore = [
@@ -1915,7 +1907,19 @@ export function buildScriptMeta(page, script, musicLabel = '') {
     ? rawCore
     : rawCore.slice(0, maxCoreLen).replace(/\s+\S*$/, '').trim();
   const description = (descCore + musicSuffix).slice(0, 4900);
-  const tags = buildMetadataTags({ script, page, brand, isDoc: false, maxCount: 12 });
+  // 2026-11-23 TAG PRIORITY FIX: brand tags FIRST (stoicism, discipline, etc.)
+  // so YouTube's initial test pool matches the channel's actual audience.
+  // Trend keywords fill the remaining slots (up to 12) but are filtered for
+  // off-niche contaminants that derailed audience matching (cooking, gaming,
+  // foreign-language tags from scraped viral videos).
+  const brandTags = (brand.tags || []).filter(Boolean);
+  const trendTags = (page.trend?.hotKeywords || [])
+    .filter(t => !OFF_NICHE_TAG_RE.test(t) && !brandTags.includes(t));
+  // 12-08 (diffday): a news Short adds its story's own tags (script.storyTags,
+  // e.g. "react", "rust") and drops the motivational "life lessons" filler
+  const storyTags = (script.storyTags || []).map((t) => String(t).toLowerCase()).filter((t) => t && !OFF_NICHE_TAG_RE.test(t));
+  const tags = [...brandTags, ...storyTags, ...trendTags, ...(brand.topicSource === 'dailydev' ? [] : ['life lessons'])]
+    .filter((t, i, a) => a.indexOf(t) === i).slice(0, 12);
   return { title, description, tags, format: 'script', keyword: brand.keyword };
 }
 
@@ -1926,7 +1930,7 @@ function buildUrduScriptMeta(brand, page, script, musicLabel = '') {
   const authority = brand.authority || brand.label || 'Tareekh';
   // 12-06 (owner): titleSuffix:false kits drop the fixed " | authority" ending, as on Everstoke
   const title = (brand.titleSuffix === false ? titleCase(script.thumbHeadline) : `${titleCase(script.thumbHeadline)} | ${authority}`).replace(/\s+/g, ' ').slice(0, 95);
-  const visibleTags = buildDescriptionHashtags({ script, brand, isDoc: false, max: 5 });
+  const visibleTags = (brand.tags?.length ? brand.tags : ['tareekh']).slice(0, 3).map((t) => '#' + String(t).replace(/\s+/g, '').replace(/[^a-zA-Z0-9]/g, ''));
   const musicSuffix = musicLabel ? `\n🎵 ${musicLabel}` : '';
   const rawCore = [
     String(script.hook || '').trim(),
@@ -1942,8 +1946,11 @@ function buildUrduScriptMeta(brand, page, script, musicLabel = '') {
   ].filter((l, i, a) => l !== '' || (a[i - 1] !== '' && i > 0)).join('\n');
   const maxCoreLen = Math.max(0, 4900 - musicSuffix.length);
   const descCore = rawCore.length <= maxCoreLen ? rawCore : rawCore.slice(0, maxCoreLen).replace(/\s+\S*$/, '').trim();
-  // 12-05: story tags first + channel tags + popular Short tags; trend keywords
-  // stay excluded on Urdu history (they name other videos' subjects).
-  const tags = buildMetadataTags({ script, page: null, brand, isDoc: false, maxCount: 12 });
+  // 12-05: channel-wide kit tags + this story's own tags (script.tags). Trend
+  // keywords are NOT added here: they name other videos' subjects (the first
+  // test carried "ottoman" and "empire" on an Abbasid story).
+  const brandTags = (brand.tags || []).filter(Boolean);
+  const storyTags = (script.tags || []).filter((t) => !OFF_NICHE_TAG_RE.test(t));
+  const tags = [...brandTags, ...storyTags].filter((t, i, a) => a.indexOf(t) === i).slice(0, 12);
   return { title, description: (descCore + musicSuffix).slice(0, 4900), tags, format: 'script', keyword: brand.keyword };
 }

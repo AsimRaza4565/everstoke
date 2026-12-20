@@ -58,12 +58,12 @@ test('live channels pick up none of the diffday-only fields', () => {
 });
 
 // 12-08 video settings from the dev-channel research: Science & Technology,
-// 3-5 topic-first + popular hashtags, source link, story tags, no motivational filler tag
-test('diffday: video metadata — category 28, specific + popular hashtags, source link, story tags', async () => {
+// 3 hashtags at most, source link, story tags, no motivational filler tag
+test('diffday: video metadata — category 28, 3 hashtags, source link, story tags', async () => {
   const { buildScriptMeta } = await import('../youtube-engine.mjs');
   const b = resolveBrand('diffday');
   assert.equal(b.categoryId, '28');
-  assert.equal(b.hashtags, '', 'no extra static hashtag block appended on top of description hashtags');
+  assert.equal(b.hashtags, '', 'no extra hashtag block on top of the description\'s 3');
   const script = {
     hook: 'Your builds just got faster', thumbHeadline: 'VITE GOT FASTER',
     points: [1, 2, 3, 4].map((n) => ({ title: `POINT ${n}`, line: `line ${n}` })),
@@ -72,10 +72,8 @@ test('diffday: video metadata — category 28, specific + popular hashtags, sour
   const meta = buildScriptMeta({ id: 'yt-diffday', ytSlug: 'diffday', name: 'Diffday', ytBrand: b }, script);
   assert.equal(meta.title, 'Vite Got Faster', 'no " | authority" suffix');
   assert.match(meta.description, /\nSource: https:\/\/example\.com\/story\n/);
-  const descTags = meta.description.match(/#[\p{L}\p{N}_]+/gu) || [];
-  assert.deepEqual(descTags, ['#Vite', '#JavaScript', '#Programming', '#TechNews', '#Shorts']);
+  assert.equal((meta.description.match(/#\w+/g) || []).length, 3);
   assert.ok(meta.tags.includes('vite') && meta.tags.includes('javascript'), 'story tags added');
-  assert.ok(meta.tags.includes('shorts'), 'popular shorts discovery tag added');
   assert.ok(!meta.tags.includes('cooking'), 'off-niche story tags filtered');
   assert.ok(!meta.tags.includes('life lessons'));
 });

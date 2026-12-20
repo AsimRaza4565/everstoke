@@ -201,7 +201,7 @@ test('buildScriptMeta preserves full >480 char descriptions without mid-word cut
   assert.ok(meta.description.includes('Tomorrow?'), 'retains question mark without trailing period');
   assert.ok(!meta.description.includes('?.'), 'must not append period after question mark');
   assert.ok(meta.description.includes(longScript.closing), 'keeps complete closing sentence');
-  assert.ok(meta.description.includes('#Stoicism #Discipline #Mindset #Motivation #Shorts'), 'keeps full visible hashtags');
+  assert.ok(meta.description.includes('#motivation #discipline #stoicism'), 'keeps full visible hashtags');
   assert.ok(meta.description.includes('🎵 Track — Artist'), 'keeps full music attribution');
 
   const hugeScript = {
@@ -228,10 +228,10 @@ test('yt-daily upload uses meta.description directly without duplicating b.hasht
     'yt-daily must not append b.hashtags onto meta.description'
   );
 
-  // Both everstoke and ankahi-tareekh descriptions carry 3-5 unique hashtags once, specific tags first + popular tags
+  // Both everstoke and ankahi-tareekh descriptions already carry 3 unique hashtags once
   for (const [slug, expected] of [
-    ['everstoke', ['#Seneca', '#Stoicism', '#Discipline', '#Motivation', '#Shorts']],
-    ['ankahi-tareekh', ['#Babur', '#MughalEmpire', '#UrduHistory', '#تاریخ', '#Shorts']],
+    ['everstoke', ['#motivation', '#discipline', '#stoicism']],
+    ['ankahi-tareekh', ['#urduhistory', '#historyinurdu', '#tareekh']],
   ]) {
     const b = resolveBrand(slug);
     const script = b.language === 'ur'
@@ -241,17 +241,15 @@ test('yt-daily upload uses meta.description directly without duplicating b.hasht
           hook: 'Saal 1453 ki raat.',
           points: [{ title: '', line: 'Fauj khamosh thi.' }],
           closing: 'Tareekh badal gayi.',
-          tags: ['babur', 'mughal empire'],
         }
       : {
           thumbHeadline: 'Seneca On Exile',
-          figure: 'Seneca',
           hook: 'You cannot stop a mind trapped on a rock.',
           points: [{ title: '', line: 'In 41 AD, Seneca was banished.' }],
           closing: 'Trials forge clear thought.',
         };
     const meta = buildScriptMeta({ id: `yt-${slug}`, ytSlug: slug, ytBrand: b }, script, 'Track — Artist');
-    const tags = meta.description.match(/#[\p{L}\p{N}_]+/gu) || [];
-    assert.deepEqual(tags, expected, `${slug}: expected specific + popular hashtags in meta.description`);
+    const tags = meta.description.match(/#[a-z0-9]+/gi) || [];
+    assert.deepEqual(tags, expected, `${slug}: exactly 3 hashtags in meta.description`);
   }
 });
