@@ -365,3 +365,104 @@ test('Urdu doc normalizer converts spelled-out ages, counts, and distances to ma
   assert.equal(ep.chapters[0].titleUr, '2 گھنٹے کی جنگ');
   assert.equal(ep.chapters[0].roman, '300 sipahi qile mein dakhil huye.');
 });
+
+test('bilingual doc thumbnails: Roman/English badge specs, layout reservation, and pixel rendering without altering defaults', async () => {
+  const { normalizeUrduDocBadge, urduDocThumbSpec } = await import('../lib/urdu-doc.mjs');
+  const { renderUrduKeywordThumb } = await import('../lib/urdu-captions.mjs');
+  const sharp = (await import('sharp')).default;
+  const os = await import('node:os');
+  const path = await import('node:path');
+
+  assert.equal(normalizeUrduDocBadge('sultan mehmed 1453!!'), 'SULTAN MEHMED 1453');
+  assert.equal(normalizeUrduDocBadge(''), '');
+  assert.equal(normalizeUrduDocBadge('رانی کوٹ'), '');
+  const capped = normalizeUrduDocBadge('SULTAN MEHMED FATAH QUSTUNTUNIA AUR TAREEKH');
+  assert.ok(capped.length <= 28);
+
+  const plain = urduDocThumbSpec('رانی کوٹ: دنیا کا سب سے بڑا قلعہ کس نے بنوایا؟', ['رانی کوٹ']);
+  assert.equal(plain.badge, undefined);
+  assert.equal(plain.centerY, 355);
+
+  const bilingual = urduDocThumbSpec('رانی کوٹ: دنیا کا سب سے بڑا قلعہ کس نے بنوایا؟', ['رانی کوٹ'], { thumbHeadline: 'RANIKOT FORT MYSTERY' });
+  assert.equal(bilingual.badge, 'RANIKOT FORT MYSTERY');
+  assert.ok(bilingual.centerY > 380, 'shifts Urdu title down below the top badge');
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ur-bilingual-thumb-'));
+  try {
+    const bg = path.join(dir, 'bg.jpg');
+    await sharp({ create: { width: 1280, height: 720, channels: 3, background: '#3a2a18' } }).jpeg().toFile(bg);
+    const buf = await renderUrduKeywordThumb(bg, bilingual);
+    const meta = await sharp(buf).metadata();
+    assert.equal(meta.width, 1280);
+    assert.equal(meta.height, 720);
+
+    // Top badge region (y: 25..135) must contain gold badge text (#FFD93D) pixels
+    const topBand = await sharp(buf).extract({ left: 200, top: 25, width: 880, height: 110 }).raw().toBuffer();
+    let badgeYellow = 0;
+    for (let i = 0; i < topBand.length; i += 3) {
+      if (topBand[i] > 230 && topBand[i + 1] > 190 && topBand[i + 1] < 235 && topBand[i + 2] < 100) badgeYellow++;
+    }
+    assert.ok(badgeYellow > 300, `expected gold badge text pixels in top band (${badgeYellow})`);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('documentary demand selection & topic classification: filters Shorts/vlogs, scores real docs, anchors English entity tags', async () => {
+  const {
+    parseIsoDurationSec, buildUrduDocDemandQueries, scoreUrduDocSeed, pickUrduDocSeed, deriveUrduDocEntityTags,
+  } = await import('../lib/urdu-doc.mjs');
+
+  assert.equal(parseIsoDurationSec('PT6M42S'), 402);
+  assert.equal(parseIsoDurationSec('PT1H2M5S'), 3725);
+  assert.equal(parseIsoDurationSec(''), 0);
+
+  const brand = resolveBrand('ankahi-tareekh');
+  const qs0 = buildUrduDocDemandQueries(brand, 0);
+  const qs1 = buildUrduDocDemandQueries(brand, 1);
+  assert.notEqual(qs0[0], qs1[0]);
+  assert.ok(qs0.includes('mughal empire history urdu'));
+
+  const candidates = [
+    { title: 'The 400-Year-Old Temple Built on a Cliff #Shibaozhai', views: 900000, durationSec: 45 },
+    { title: 'Ranikot Fort Vlog | Camping & Night Trip', views: 800000, durationSec: 600 },
+    { title: 'Hazrat Hud Alaihissalam – Qaum-e-Aad Ki Tabahi | Complete Urdu Islamic Movie', views: 950000, durationSec: 3600 },
+    { title: 'Aurangzeb VS Hindus ? Communal Clash', views: 990000, durationSec: 2100 },
+    { title: 'Frugal Woman vs Big Spender | Urdu Moral Stories', views: 850000, durationSec: 450 },
+    { title: 'Kurulus Osman Episode 180 Trailer Urdu', views: 700000, durationSec: 400 },
+    { title: 'Shah Jahan Ne Lal Qila Kaise Banwaya', views: 500000, durationSec: 480 },
+    { title: 'Fall of Baghdad 1258: Hulaku Khan & Abbasid Caliphate Documentary', views: 250000, durationSec: 540 },
+    { title: 'Local Fort Visit Review', views: 400000, durationSec: 320 },
+  ];
+  assert.equal(scoreUrduDocSeed(candidates[0]), null, 'drops <90s Short');
+  assert.equal(scoreUrduDocSeed(candidates[1]), null, 'drops camping/trip vlog');
+  assert.equal(scoreUrduDocSeed(candidates[2]), null, 'drops prophet/movie safety risk');
+  assert.equal(scoreUrduDocSeed(candidates[3]), null, 'drops communal conflict bait');
+  assert.equal(scoreUrduDocSeed(candidates[4]), null, 'drops moral stories');
+  assert.equal(scoreUrduDocSeed(candidates[5]), null, 'drops TV drama trailer');
+  assert.equal(scoreUrduDocSeed(candidates[6], { usedLong: ['Shah Jahan Ne Lal Qila Kaise Banwaya? Tareekh Ka Sach'] }), null, 'drops already covered doc');
+  const picked = pickUrduDocSeed(candidates, { usedLong: ['Shah Jahan Ne Lal Qila Kaise Banwaya? Tareekh Ka Sach'] });
+  assert.equal(picked?.title, 'Fall of Baghdad 1258: Hulaku Khan & Abbasid Caliphate Documentary');
+
+  const meta = buildUrduDocMeta({
+    brand,
+    ep: normalizeUrduEpisode(episode({ tags: ['mehmed ii', 'constantinople 1453'] })),
+    chapterStarts: [0],
+  });
+  assert.equal(meta.tags[0], 'mehmed ii');
+  assert.ok(meta.tags.includes('ottoman empire'));
+  assert.ok(meta.tags.includes('history documentary'));
+  assert.ok(meta.tags.includes('world history'));
+  assert.deepEqual(meta.description.match(/#[\p{L}\p{N}_]+/gu) || [], ['#urduhistory', '#historyinurdu', '#tareekh']);
+
+  const entityTags = deriveUrduDocEntityTags({ title: 'Aurangzeb aur Mughal Empire', tags: ['aurangzeb'] });
+  assert.ok(entityTags.includes('mughal history'));
+  assert.ok(entityTags.includes('indian history'));
+
+  const urSrc = fs.readFileSync('yt-deepdive-ur.mjs', 'utf8');
+  assert.match(urSrc, /buildUrduDocDemandQueries/);
+  assert.match(urSrc, /pickUrduDocSeed/);
+  assert.match(urSrc, /--thumb-only/);
+  assert.match(urSrc, /ep\.thumbHeadline\)/);
+  assert.ok(!urSrc.includes("import('./trend-research.mjs')"), 'doc demand lookup keeps Shorts trend-research separate');
+});

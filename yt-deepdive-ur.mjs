@@ -30,8 +30,9 @@ import { applyChannelKeys } from './lib/channel-keys.mjs';
 
 const slug = process.argv[2];
 const FORCE = process.argv.includes('--force');
-const UPLOAD_SAVED = process.argv.includes('--upload-saved');
-const NO_UPLOAD = !UPLOAD_SAVED && ['--no-upload', '--reuse-voice', '--preview'].some((f) => process.argv.includes(f));
+const THUMB_ONLY = process.argv.includes('--thumb-only');
+const UPLOAD_SAVED = !THUMB_ONLY && process.argv.includes('--upload-saved');
+const NO_UPLOAD = THUMB_ONLY || (!UPLOAD_SAVED && ['--no-upload', '--reuse-voice', '--preview'].some((f) => process.argv.includes(f)));
 const OUT_DIR = (process.argv.find((a) => a.startsWith('--out=')) || '').slice(6);
 // local re-render without new AI calls: reuse the script and voice of the last
 // run (demos/deepdive-<slug>/voice.json + voice-*.wav). Implies --no-upload.
@@ -51,6 +52,7 @@ const { geminiJson, DEFAULT_URDU_MODELS } = await import('./lib/gemini-text.mjs'
 const {
   buildUrduDocPrompt, buildUrduDocReviewPrompt, validUrduEpisode, validUrduDocReview, normalizeUrduEpisode,
   docSections, docTakes, buildUrduDocMeta, URDU_DOC_TAGLINE, urduChapterLabel, urduThumbLines, urduDocThumbSpec, toLatinDigits, introFirstSentenceEnd,
+  buildUrduDocDemandQueries, parseIsoDurationSec, pickUrduDocSeed,
 } = await import('./lib/urdu-doc.mjs');
 const { historyDocShots } = await import('./lib/history-footage.mjs');
 const { writeUrduHighlightOverlay, renderUrduKeywordThumb, DEFAULT_URDU_HIGHLIGHT } = await import('./lib/urdu-captions.mjs');
@@ -58,7 +60,7 @@ const { narrateGeminiStory, buildAssCaptions } = await import('./youtube-engine.
 const { frameSplit, segmentArgs, finishAudio } = await import('./lib/doc-format.mjs');
 const { EMBEDDED_FONTS_CSS } = await import('./typography-poster-engine.mjs');
 const { pickApprovedTrack } = await import('./music-engine.mjs');
-const { OFF_NICHE_TAG_RE, HISTORY_OFF_NICHE_RE } = await import('./lib/niche-guard.mjs');
+const { OFF_NICHE_TAG_RE } = await import('./lib/niche-guard.mjs');
 const { nextCounter } = await import('./lib/quota-ledger.mjs');
 
 const FF = resolveBinary('ffmpeg');
@@ -72,8 +74,8 @@ if (b.language !== 'ur') { console.error(`[long-ur] ${slug} is not an Urdu chann
 
 // ---------- gates (same as the English episode) ----------
 const state = loadAllStates();
-if ((state[slug]?.pausedUntil || '') >= today()) { log(`${slug} paused until ${state[slug].pausedUntil} — episode skipped`); process.exit(0); }
-if (!isDocDay(b) && !FORCE && !UPLOAD_SAVED) {
+if ((state[slug]?.pausedUntil || '') >= today() && !THUMB_ONLY) { log(`${slug} paused until ${state[slug].pausedUntil} — episode skipped`); process.exit(0); }
+if (!isDocDay(b) && !FORCE && !UPLOAD_SAVED && !THUMB_ONLY) {
   log(`doc days ${docDaysOf(b).join('/') || '(none)'} — today is not one, episode skipped`);
   process.exit(0);
 }
@@ -111,6 +113,37 @@ let meta = null;
 let total = 0;
 let final = path.join(work, 'episode.mp4');
 let thumb = null;
+const DOC_HIGHLIGHT_HEX = /^#[0-9a-f]{6}$/i.test(String(b.headingColor || '').trim())
+  ? String(b.headingColor).trim()
+  : DEFAULT_URDU_HIGHLIGHT;
+
+// The thumbnail: balanced Urdu title rendered via Sharp/Pango RTL with a crisp
+// Roman/English hook badge at top so both PK Urdu and IN/Roman viewers read it.
+async function renderUrduThumb(frameFile, title, keywords = [], thumbHeadline = '') {
+  const out = path.join(work, 'thumb.jpg');
+  const buf = await renderUrduKeywordThumb(
+    frameFile,
+    urduDocThumbSpec(title, keywords, { thumbHeadline }),
+    { highlight: DOC_HIGHLIGHT_HEX },
+  );
+  fs.writeFileSync(out, buf);
+  return buf;
+}
+
+if (THUMB_ONLY) {
+  const saved = JSON.parse(fs.readFileSync(path.join(work, 'episode-meta.json'), 'utf8'));
+  const savedEp = saved?.ep || {};
+  const frameFile = path.join(work, 'frame.jpg');
+  if (!fs.existsSync(frameFile)) { log(`missing frame image: ${frameFile}`); process.exit(1); }
+  const buf = await renderUrduThumb(frameFile, savedEp.titleUr || savedEp.title, savedEp.thumbKeywordsUr, savedEp.thumbHeadline);
+  if (OUT_DIR) {
+    fs.mkdirSync(OUT_DIR, { recursive: true });
+    fs.writeFileSync(path.join(OUT_DIR, `${slug}-thumb-test.jpg`), buf);
+  }
+  log(`✅ thumbnail regenerated: ${path.join(work, 'thumb.jpg')} (${Math.round(buf.length / 1024)} KB)`);
+  process.exit(0);
+}
+
 if (UPLOAD_SAVED) {
   const saved = JSON.parse(fs.readFileSync(path.join(work, 'episode-meta.json'), 'utf8'));
   ({ meta, ep } = saved);
@@ -133,25 +166,46 @@ if (REUSE) {
   segAudio = sections.map((s) => path.join(work, `voice-${s.key}.wav`));
   log(`reusing the script and voice of the last run: "${ep.title}"`);
 } else {
-  // ---------- topic: research-led, never a story the channel already told ----------
+  // ---------- topic: documentary-demand lookup (never pollutes Shorts trend cache) ----------
   const usedLong = Array.isArray(state[slug]?.usedLongSeeds) ? state[slug].usedLongSeeds : [];
+  const recentTitles = (state[slug]?.titleHistory || []).slice(-25).map((t) => t.t || t).filter(Boolean);
   seed = null;
-  let themeLine = 'Choose the single most compelling, little-known but well-documented story in the niche for this week\'s episode.';
+  let themeLine = 'Choose the single most compelling, in-demand, well-documented story in the niche for this week\'s episode.';
   try {
-    const { researchTrend } = await import('./trend-research.mjs');
-    const trend = await researchTrend(slug, channelAuth(), [...b.niches, ...b.tags.slice(0, 2)], 1, {
-      regionCode: b.trendRegion, relevanceLanguage: b.trendLanguage, suffixes: ['', ' urdu', ' history urdu', ' documentary'],
-    });
-    const usable = (trend.videos || []).filter((v) => v?.title && !HISTORY_OFF_NICHE_RE.test(String(v.title)));
-    seed = usable.find((v) => !usedLong.includes(v.title)) || null;
-    if (seed) themeLine = `This week's subject direction comes from a video doing well in the niche right now: "${seed.title}". Use it only as a direction: tell your own deeper, true story on that subject (or the strongest story closely related to it). Never copy its title or wording, and never mention it.`;
-    log(`topic seed: ${seed ? `"${seed.title}"` : '(none usable — the model picks)'}`);
+    const ytRead = google.youtube({ version: 'v3', auth: channelAuth() });
+    const daySlot = Math.floor(Date.now() / 86400000);
+    const queries = buildUrduDocDemandQueries(b, daySlot).slice(0, 4);
+    const after = new Date(Date.now() - 120 * 86400000).toISOString();
+    const idSet = new Set();
+    for (const q of queries) {
+      const s = await ytRead.search.list({
+        part: 'snippet', q, order: 'viewCount', publishedAfter: after,
+        maxResults: 10, type: 'video',
+        ...(b.trendRegion ? { regionCode: b.trendRegion } : {}),
+        ...(b.trendLanguage ? { relevanceLanguage: b.trendLanguage } : {}),
+      });
+      for (const item of s.data.items || []) if (item.id?.videoId) idSet.add(item.id.videoId);
+    }
+    if (idSet.size) {
+      const ids = [...idSet].slice(0, 30);
+      const vids = await ytRead.videos.list({ part: ['snippet', 'statistics', 'contentDetails'], id: ids });
+      const candidates = (vids.data.items || []).map((v) => ({
+        videoId: v.id,
+        title: v.snippet?.title || '',
+        channel: v.snippet?.channelTitle || '',
+        views: Number(v.statistics?.viewCount || 0),
+        durationSec: parseIsoDurationSec(v.contentDetails?.duration),
+      }));
+      seed = pickUrduDocSeed(candidates, { usedLong, recentTitles });
+    }
+    if (seed) themeLine = `This week's subject direction comes from a high-demand documentary performing well in the niche: "${seed.title}". Use it only as inspiration: tell your own deeper, true story on that historical conflict/empire/ruler (or a closely linked dramatic turning point). Never copy its title or wording, and never mention it.`;
+    log(`topic seed: ${seed ? `"${seed.title}" (${seed.views} views, ${seed.durationSec}s)` : '(none eligible — the model picks an in-demand pillar story)'}`);
   } catch (e) {
-    log(`trend research failed (${String(e?.message || e).slice(0, 80)}) — the model picks the story`);
+    log(`topic demand lookup failed (${String(e?.message || e).slice(0, 80)}) — the model picks an in-demand pillar story`);
   }
   const avoid = [
     ...usedLong.slice(-10),
-    ...(state[slug]?.titleHistory || []).slice(-15).map((t) => t.t || t),
+    ...recentTitles.slice(-15),
   ].filter(Boolean);
 
   // ---------- script: draft -> strict review ----------
@@ -235,9 +289,6 @@ const endCard = await png(`<svg xmlns="http://www.w3.org/2000/svg" width="1920" 
 </svg>`, 'card-end.png');
 
 const CAP = { urdu: true, w: 1920, h: 1080, y: 790, size: 118 };
-const DOC_HIGHLIGHT_HEX = /^#[0-9a-f]{6}$/i.test(String(b.headingColor || '').trim())
-  ? String(b.headingColor).trim()
-  : DEFAULT_URDU_HIGHLIGHT;
 async function buildDocCaptions(i, headings = []) {
   const f = path.join(work, `cap-${sections[i].key}.ass`).replace(/\\/g, '/');
   const words = voiced[i]?.words || [];
@@ -258,15 +309,7 @@ async function buildDocCaptions(i, headings = []) {
   return { assFile: f, capOverlay };
 }
 
-// ---------- render ----------
-// The thumbnail: balanced Urdu title rendered via Sharp/Pango RTL so only key
-// impact words glow yellow (#FFD93D) while connectors stay crisp white.
-async function renderUrduThumb(frameFile, title, keywords = []) {
-  const out = path.join(work, 'thumb.jpg');
-  const buf = await renderUrduKeywordThumb(frameFile, urduDocThumbSpec(title, keywords), { highlight: DOC_HIGHLIGHT_HEX });
-  fs.writeFileSync(out, buf);
-  return buf;
-}
+// Thumbnail logic defined above (renderUrduThumb) so --thumb-only can reuse it without TDZ.
 
 const PREVIEW_DIR = OUT_DIR || work;
 // one frame 2.5s into a segment: the clip (or the end card) + overlay + captions
@@ -383,7 +426,7 @@ for (const off of [2, 1, 0]) {
   if (haveFrame) break;
 }
 if (!haveFrame && got[1]) sh(['-y', '-v', 'error', '-ss', '1', '-i', got[1].file, '-frames:v', '1', frameFile]);
-thumb = await renderUrduThumb(frameFile, ep.titleUr || ep.chapters[0].titleUr, ep.thumbKeywordsUr);
+thumb = await renderUrduThumb(frameFile, ep.titleUr || ep.chapters[0].titleUr, ep.thumbKeywordsUr, ep.thumbHeadline);
 
 // chapter start times for the description (intro first)
 const chapterStarts = [];
