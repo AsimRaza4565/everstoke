@@ -25,6 +25,7 @@ permissions:
 jobs:
   post:
     name: Post one queued reel per channel
+    if: false # temporarily paused for 24h cooldown
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
