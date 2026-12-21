@@ -1,11 +1,10 @@
 {
   "uploadsToday": {
-    "date": "2026-12-19",
+    "date": "2026-12-20",
     "count": 1
   },
-  "lastRunDate": "2026-12-19",
+  "lastRunDate": "2026-12-21",
   "usedTrendSeeds": [
-    "Who's right: Justice or self-control? ⚖️#marcusaurelius #hammurabi #philosophy #quotes #shorts #yt",
     "🌅 The Spiritual Morning Routine of a Devotee కార్తీక మాసం స్టార్ట్",
     "The Freedom of Doing What You Hate — A Zen Monk Explains",
     "The 2-Minute Habit Killing Your Study Focus ⚠️ #shorts #studytips #students",
@@ -44,7 +43,8 @@
     "Everyone Swam Back Up. Monk Mode Hit Gold.",
     "Failure Is NOT the End! ❤️ | A Father's Powerful Life Lesson",
     "✒️ Rising After Failure: A Student's Resilience",
-    "A Boss Rides. A Leader Pulls. 💎 #motivation #discipline #animation"
+    "A Boss Rides. A Leader Pulls. 💎 #motivation #discipline #animation",
+    "He Lost Everything, Yet Never Stopped Smiling 👑 | Marcus Aurelius #shorts #stoicism #mindset"
   ],
   "cooldownSeeds": [
     "#Stoicism#StoicQuotes #SelfRespect#Mentaliy #Philosophy#InnerPeace #Discipline#Wisdom #StoicMindset",
@@ -62,8 +62,8 @@
   ],
   "todayTopics": [
     {
-      "at": "2026-12-19",
-      "topic": "A Boss Rides. A Leader Pulls. 💎 #motivation #discipline #animation"
+      "at": "2026-12-21",
+      "topic": "He Lost Everything, Yet Never Stopped Smiling 👑 | Marcus Aurelius #shorts #stoicism #mindset"
     }
   ],
   "titleHistory": [
@@ -238,13 +238,17 @@
     {
       "t": "How Leonidas Defended Thermopylae",
       "at": "2026-12-19T22:35:00Z"
+    },
+    {
+      "t": "How Cato Chose Virtue Over Caesar",
+      "at": "2026-12-21T22:35:00Z"
     }
   ],
   "lastVideos": [
     {
-      "videoId": "-JBesM2yhhc",
-      "publishAt": "2026-12-19T22:35:00Z",
-      "title": "How Leonidas Defended Thermopylae",
+      "videoId": "cw8m3IIqHgk",
+      "publishAt": "2026-12-21T22:35:00Z",
+      "title": "How Cato Chose Virtue Over Caesar",
       "comment": "What would you have done in their place? 👇"
     }
   ],
@@ -275,23 +279,6 @@
   },
   "pausedUntil": "2026-12-11",
   "shortsLog": [
-    {
-      "videoId": "FF7qjf4uhh0",
-      "title": "Rise After Failure | Discipline & Stoicism",
-      "hook": "",
-      "subNiche": "",
-      "seed": "",
-      "beats": 0,
-      "words": 0,
-      "seconds": 39,
-      "at": "2026-11-14T22:35:20Z",
-      "views": 1,
-      "engagedViews": 1,
-      "avgSec": 5,
-      "avgPct": 14.9,
-      "subsGained": 0,
-      "stayPct": 100
-    },
     {
       "videoId": "dr9yHlWmx7Y",
       "title": "How Stoics Erase Yesterday's Failure | Discipline & Stoicism",
@@ -353,12 +340,12 @@
       "words": 0,
       "seconds": 40,
       "at": "2026-11-19T22:35:06Z",
-      "views": 56,
-      "engagedViews": 21,
-      "avgSec": 16,
-      "avgPct": 40.4,
+      "views": 5,
+      "engagedViews": 2,
+      "avgSec": 23,
+      "avgPct": 59,
       "subsGained": 0,
-      "stayPct": 37.5
+      "stayPct": 40
     },
     {
       "videoId": "1lrA_k4ryP8",
@@ -370,12 +357,12 @@
       "words": 0,
       "seconds": 41,
       "at": "2026-11-20T22:35:39Z",
-      "views": 28,
-      "engagedViews": 16,
-      "avgSec": 18,
-      "avgPct": 45.4,
+      "views": 3,
+      "engagedViews": 1,
+      "avgSec": 1,
+      "avgPct": 3,
       "subsGained": 0,
-      "stayPct": 57.1
+      "stayPct": 33.3
     },
     {
       "videoId": "8xjS811cFRI",
@@ -387,12 +374,12 @@
       "words": 0,
       "seconds": 42,
       "at": "2026-11-21T22:35:28Z",
-      "views": 305,
-      "engagedViews": 129,
+      "views": 9,
+      "engagedViews": 3,
       "avgSec": 27,
-      "avgPct": 64.3,
-      "subsGained": 1,
-      "stayPct": 42.3
+      "avgPct": 65.9,
+      "subsGained": 0,
+      "stayPct": 33.3
     },
     {
       "videoId": "M4jrRkFpquw",
@@ -710,12 +697,12 @@
       "words": 0,
       "seconds": 41,
       "at": "2026-12-15T22:35:10Z",
-      "views": 57,
-      "engagedViews": 23,
-      "avgSec": 26,
-      "avgPct": 64.6,
+      "views": 60,
+      "engagedViews": 25,
+      "avgSec": 25,
+      "avgPct": 62.8,
       "subsGained": 0,
-      "stayPct": 40.4
+      "stayPct": 41.7
     },
     {
       "videoId": "goZL0ZruOzo",
@@ -727,12 +714,12 @@
       "words": 0,
       "seconds": 40,
       "at": "2026-12-16T22:35:32Z",
-      "views": 48,
-      "engagedViews": 19,
-      "avgSec": 29,
-      "avgPct": 73.3,
+      "views": 55,
+      "engagedViews": 22,
+      "avgSec": 30,
+      "avgPct": 76,
       "subsGained": 0,
-      "stayPct": 39.6
+      "stayPct": 40
     },
     {
       "videoId": "IFcOO205pCA",
@@ -744,12 +731,12 @@
       "words": 81,
       "seconds": 26.6,
       "at": "2026-12-17T22:35:00Z",
-      "views": 2,
-      "engagedViews": 1,
-      "avgSec": 34,
-      "avgPct": 128.5,
+      "views": 48,
+      "engagedViews": 19,
+      "avgSec": 11,
+      "avgPct": 43.5,
       "subsGained": 0,
-      "stayPct": 50
+      "stayPct": 39.6
     },
     {
       "videoId": "vTfuIkl17Cw",
@@ -760,7 +747,13 @@
       "beats": 4,
       "words": 51,
       "seconds": 18.2,
-      "at": "2026-12-18T22:35:00Z"
+      "at": "2026-12-18T22:35:00Z",
+      "views": 75,
+      "engagedViews": 20,
+      "avgSec": 12,
+      "avgPct": 64.5,
+      "subsGained": 0,
+      "stayPct": 26.7
     },
     {
       "videoId": "-JBesM2yhhc",
@@ -773,14 +766,26 @@
       "words": 55,
       "seconds": 19.5,
       "at": "2026-12-19T22:35:00Z"
+    },
+    {
+      "videoId": "cw8m3IIqHgk",
+      "title": "How Cato Chose Virtue Over Caesar",
+      "figure": "Cato the Younger",
+      "hook": "Cato refused to accept mercy from Julius Caesar.",
+      "subNiche": "rise after failure stories",
+      "seed": "He Lost Everything, Yet Never Stopped Smiling 👑 | Marcus Aurelius #shorts #stoicism #mindset",
+      "beats": 4,
+      "words": 54,
+      "seconds": 19.1,
+      "at": "2026-12-21T22:35:00Z"
     }
   ],
   "retentionSummary": {
     "version": 2,
-    "at": 1797642517965,
-    "analyzedCount": 8,
-    "avgStayPct": 38.9,
-    "avgWatchPct": 66.1,
+    "at": 1797815339129,
+    "analyzedCount": 10,
+    "avgStayPct": 37.9,
+    "avgWatchPct": 63.8,
     "winners": [
       {
         "videoId": "lKe34GKkOEk",
@@ -795,16 +800,16 @@
         "score": 58.1
       },
       {
-        "videoId": "7H_ZoLL5xNI",
-        "title": "Why Franklin Woke Up At Five",
+        "videoId": "goZL0ZruOzo",
+        "title": "Why He Wrote On The Frontlines",
         "hook": "",
         "subNiche": "",
         "seed": "",
-        "seconds": 35,
-        "views": 115,
-        "stayPct": 42.6,
-        "avgPct": 70,
-        "score": 53.6
+        "seconds": 40,
+        "views": 55,
+        "stayPct": 40,
+        "avgPct": 76,
+        "score": 54.4
       }
     ],
     "weakHooks": [
@@ -821,33 +826,49 @@
         "score": 38.2
       },
       {
-        "videoId": "goZL0ZruOzo",
-        "title": "Why He Wrote On The Frontlines",
-        "hook": "",
-        "subNiche": "",
-        "seed": "",
-        "seconds": 40,
-        "views": 48,
-        "stayPct": 39.6,
-        "avgPct": 73.3,
-        "score": 53.1
+        "videoId": "vTfuIkl17Cw",
+        "title": "Why Was Seneca Exiled To A Remote Island?",
+        "hook": "You cannot stop a mind trapped on a rock.",
+        "subNiche": "dopamine detox & deep focus",
+        "seed": "✒️ Rising After Failure: A Student's Resilience",
+        "seconds": 18.2,
+        "views": 75,
+        "stayPct": 26.7,
+        "avgPct": 64.5,
+        "score": 41.8
       },
       {
-        "videoId": "tm3CtwE6zNY",
-        "title": "The Emperor Who Reminded Himself He Was Nobody",
-        "hook": "",
-        "subNiche": "",
-        "seed": "",
-        "seconds": 41,
-        "views": 57,
-        "stayPct": 40.4,
-        "avgPct": 64.6,
-        "score": 50.1
+        "videoId": "IFcOO205pCA",
+        "title": "How A Defeated General Rose After Total Failure",
+        "hook": "Your worst failure is just a setup to rise again.",
+        "subNiche": "mental toughness & hard things",
+        "seed": "Failure Is NOT the End! ❤️ | A Father's Powerful Life Lesson",
+        "seconds": 26.6,
+        "views": 48,
+        "stayPct": 39.6,
+        "avgPct": 43.5,
+        "score": 41.2
       }
     ],
     "weakMiddles": [],
-    "weakSeeds": [],
-    "subNicheScores": {},
+    "weakSeeds": [
+      "✒️ Rising After Failure: A Student's Resilience",
+      "Failure Is NOT the End! ❤️ | A Father's Powerful Life Lesson"
+    ],
+    "subNicheScores": {
+      "mental toughness & hard things": {
+        "count": 1,
+        "avgScore": 41.2,
+        "avgStayPct": 39.6,
+        "avgWatchPct": 43.5
+      },
+      "dopamine detox & deep focus": {
+        "count": 1,
+        "avgScore": 41.8,
+        "avgStayPct": 26.7,
+        "avgWatchPct": 64.5
+      }
+    },
     "lengthInsight": "shorter"
   },
   "docTitleHistory": [
