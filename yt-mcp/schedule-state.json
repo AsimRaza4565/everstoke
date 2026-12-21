@@ -985,10 +985,10 @@
   },
   "diffday": {
     "uploadsToday": {
-      "date": "2026-12-18",
+      "date": "2026-12-20",
       "count": 1
     },
-    "lastRunDate": "2026-12-18",
+    "lastRunDate": "2026-12-21",
     "pausedUntil": "2026-12-10",
     "healedDate": "2026-12-08",
     "healedCount": 1,
@@ -1001,13 +1001,14 @@
       "dd:MkzgoEA0a",
       "dd:3JbzSyu6q",
       "dd:q42aP6YTu",
-      "dd:D0Pz4lemN"
+      "dd:D0Pz4lemN",
+      "dd:qhfj1bXab"
     ],
     "cooldownSeeds": [],
     "todayTopics": [
       {
-        "at": "2026-12-18",
-        "topic": "dd:q42aP6YTu"
+        "at": "2026-12-21",
+        "topic": "dd:qhfj1bXab"
       }
     ],
     "titleHistory": [
@@ -1046,19 +1047,17 @@
       {
         "t": "Claude Whiteboards Is Finally Here",
         "at": "2026-12-18T18:00:00Z"
+      },
+      {
+        "t": "Obsidian Is Your Best LLM",
+        "at": "2026-12-21T13:00:00Z"
       }
     ],
     "lastVideos": [
       {
-        "videoId": "MeHwgwARhNU",
-        "publishAt": "2026-12-18T13:00:00Z",
-        "title": "AI Agents Killing Junior Skills?",
-        "comment": "Will this change how you work?"
-      },
-      {
-        "videoId": "yXFo0sAJI4c",
-        "publishAt": "2026-12-18T18:00:00Z",
-        "title": "Claude Whiteboards Is Finally Here",
+        "videoId": "_0xNBApsqGE",
+        "publishAt": "2026-12-21T13:00:00Z",
+        "title": "Obsidian Is Your Best LLM",
         "comment": "Will this change how you work?"
       }
     ],
