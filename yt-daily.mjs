@@ -32,7 +32,7 @@ const { pickApprovedTrack, pickMusicTrack } = await import('./music-engine.mjs')
 const { resolveBrand } = await import('./lib/brand-resolve.mjs');
 const { researchTrend } = await import('./trend-research.mjs');
 const { archiveUpload } = await import('./yt-archive.mjs');
-const { recentUploadTitles, findDup, findShapeRepeat, titleAnchor, findVagueTitleReason } = await import('./lib/dup-gate.mjs');
+const { recentUploadTitles, mergeHistoryTitles, recentUploadSubjectTags, extractCoveredSubjects, extractAvoidSubjects, buildSubjectEntry, appendSubjectHistory, findDup, findShapeRepeat, titleAnchor, findVagueTitleReason } = await import('./lib/dup-gate.mjs');
 const { shouldSuppressNext, resolveLastRunDate } = await import('./lib/schedule.mjs');
 import { nextCounter } from './lib/quota-ledger.mjs';
 import { resolveShortsOffNiche, hasOffNicheScript, filterOnNicheSeeds, filterEverstokeSeeds, isCleanEverstokeSeed, OFF_NICHE_TAG_RE } from './lib/niche-guard.mjs';
@@ -217,33 +217,29 @@ if (RUN_SHORTS) {
   }
   const feedbackBlock = b.retentionFeedback === true ? buildRetentionPromptBlock(feedback.retentionSummary) : '';
   const weakSeeds = b.retentionFeedback === true ? (feedback.retentionSummary?.weakSeeds || []) : [];
-  // 10-05 DUPLICATE TITLE GATE — live titles from YouTube (state can be days
-  // thin), plus this run's own titles so one run can never repeat itself.
-  // #36: on API failure fall back to the durable titleHistory instead of
-  // failing the gate open — quota exhaustion was the exact correlated
-  // condition of the Oct-1 collapse.
-  const recentTitles = await recentUploadTitles(yt, {
-    fallback: (state[slug]?.titleHistory || []).map((h) => h?.t).filter(Boolean),
-  });
+  // 10-05 DUPLICATE TITLE GATE — merge live YouTube titles (reflects YT Studio
+  // edits + manual uploads, including private/scheduled videos) WITH durable
+  // local titleHistory/subjectHistory (so completely rewritten titles/tags/
+  // descriptions on YT Studio never erase memory of the original topic).
+  const storedTitles = [
+    ...(state[slug]?.titleHistory || []).map((h) => h?.t).filter(Boolean),
+    ...(state[slug]?.subjectHistory || []).map((h) => h?.t).filter(Boolean),
+  ];
+  const liveTitles = await recentUploadTitles(yt, { fallback: [] });
+  const recentTitles = mergeHistoryTitles(liveTitles, storedTitles, { max: 60 });
+  const liveSubjectTags = await recentUploadSubjectTags(yt, { brandTags: b.tags || [] });
+  const subjectHistory = Array.isArray(state[slug]?.subjectHistory) ? state[slug].subjectHistory : [];
   const seenThisRun = [];
-  // 2026-11-26 TOPIC ROTATION: near-identical TITLES are gated, but concept
-  // reruns passed the gate — "Dopamine Detox" Nov 18 (33 views) then
-  // "Stoic Dopamine Detox" Nov 24, "Samurai Discipline Code" then
-  // "Samurai's Code" — and YouTube suppresses distribution of repeated
-  // subjects. Extract the distinctive subject words from recent uploads and
-  // forbid them in the generation prompt for 14 days' worth of uploads.
-  const TITLE_STOPWORDS = new Set(`the a an and or of for to in on with your you my our their his her its this that these those is are was were be been being do does did doing have has had how what why when where which who whom not no never stop start every day days week weeks month year today now here there new top best most more less than then so such very much many some each all any about after before again between through during without within over under out up down off from into onto against also just even still always already per another because while if then else as at by like from into | shorts short video videos marcus aurelius seneca epictetus stoic stoics stoicism discipline motivation mindset mental daily rule code secret hack wisdom philosophy keep going keepgoing`.split(/\s+/));
-  const extractSubjects = (titles) => {
-    const words = new Set();
-    for (const t of titles || []) {
-      const base = String(t).split('|')[0];
-      for (const w of base.toLowerCase().replace(/[^a-z\s]/g, ' ').split(/\s+/)) {
-        if (w.length > 3 && !TITLE_STOPWORDS.has(w)) words.add(w);
-      }
-    }
-    return [...words].slice(0, 24);
-  };
-  const coveredSubjects = extractSubjects(recentTitles);
+  // 2026-11-26 TOPIC ROTATION + 12-22 STUDIO-EDIT SAFE SUBJECT MEMORY:
+  // Extract distinctive subject words across merged titles, persisted subjectHistory,
+  // and live non-brand YouTube tags so rewritten YT metadata cannot repeat topics.
+  const coveredSubjects = extractCoveredSubjects({
+    titles: recentTitles,
+    subjectHistory,
+    extraTags: liveSubjectTags,
+    brandTags: b.tags || [],
+  });
+  const avoidTopics = extractAvoidSubjects({ subjectHistory, shortsLog: feedback.shortsLog, limit: 10 });
   const rejectedSeeds = []; // dup-gate rejections cool their trend source (#91)
   const usedSeeds = Array.isArray(state[slug]?.usedTrendSeeds) ? state[slug].usedTrendSeeds : [];
   const dayIdx = Math.floor(Date.now() / 86400000);
@@ -254,7 +250,7 @@ if (RUN_SHORTS) {
   const filteredWaves = filterOnNicheSeeds(rawWaves, OFF_NICHE, SEED_OPTS);
   const waves = slug === 'everstoke' ? filterEverstokeSeeds(filteredWaves) : filteredWaves;
   if (b.script?.storyKind === 'moment') {
-    page.avoidFigures = extractRecentFigures(feedback.shortsLog, recentTitles, { limit: 6 });
+    page.avoidFigures = extractRecentFigures(feedback.shortsLog, recentTitles, { subjectHistory, limit: 6 });
   }
   const cleanHotKeywords = (page.trend?.hotKeywords || []).filter((k) => !OFF_NICHE_TAG_RE.test(k));
   const buildResearchTopic = (seed, subNiche, avoidList = []) => {
@@ -262,7 +258,7 @@ if (RUN_SHORTS) {
     const seedHint = cleanSeed && seed?.title
       ? `Build today's video around the THEME of this proven viral video in this space right now: "${seed.title}" (${(seed.views || 0).toLocaleString('en-US')} views in the last 14 days). Reimagine it natively for ${b.label} — do NOT copy its title or wording; bring a fresh, original angle.`
       : `Choose a compelling, historically grounded theme natively suited for ${b.label} within "${subNiche}".`;
-    return `Sub-niche focus: "${subNiche}" (Channel Niche: "${b.niche}"). ${seedHint}${cleanHotKeywords.length ? ` Weave in what is currently working: ${cleanHotKeywords.slice(0, 6).join(', ')}.` : ''}${page.viewerTerms?.length ? ` Your own viewers found this channel by searching: ${page.viewerTerms.slice(0, 8).join(', ')} — work the strongest of these real search words naturally into the hook and points.` : ''}${coveredSubjects.length ? `\nSUBJECTS ALREADY COVERED by recent videos on this channel — your video MUST be about a clearly DIFFERENT subject, not another angle on these: ${coveredSubjects.join(', ')}.` : ''}${avoidList.length ? `\nEXISTING VIDEO TITLES on this channel — your thumb_headline MUST NOT duplicate, nearly-repeat, or reuse the key phrases of ANY of these: ${avoidList.join(' | ')}. Pick a genuinely different angle and wording.` : ''}`;
+    return `Sub-niche focus: "${subNiche}" (Channel Niche: "${b.niche}"). ${seedHint}${cleanHotKeywords.length ? ` Weave in what is currently working: ${cleanHotKeywords.slice(0, 6).join(', ')}.` : ''}${page.viewerTerms?.length ? ` Your own viewers found this channel by searching: ${page.viewerTerms.slice(0, 8).join(', ')} — work the strongest of these real search words naturally into the hook and points.` : ''}${coveredSubjects.length ? `\nSUBJECTS ALREADY COVERED by recent videos on this channel — your video MUST be about a clearly DIFFERENT subject, not another angle on these: ${coveredSubjects.join(', ')}.` : ''}${avoidTopics.length ? `\nSPECIFIC TOPICS/FIGURES ALREADY COVERED — do NOT repeat any of these: ${avoidTopics.join(', ')}.` : ''}${avoidList.length ? `\nEXISTING VIDEO TITLES on this channel — your thumb_headline MUST NOT duplicate, nearly-repeat, or reuse the key phrases of ANY of these: ${avoidList.join(' | ')}. Pick a genuinely different angle and wording.` : ''}`;
   };
   const themesToday = [];
   // 10-05 PHASE B — TOPIC DESK: user-approved topics (Studio → Topic Desk,
@@ -338,6 +334,7 @@ if (RUN_SHORTS) {
   let slotErrors = 0; // #35: a mid-loop throw used to kill the whole run silently
   const slotErrorMsgs = []; // 12-10: the reason goes into the alert (Slack explains it in plain words)
   const newShortLogs = [];
+  const newSubjectEntries = [];
   for (let i = 0; i < slotLimit; i++) {
     let publishAt = null;
     try {
@@ -543,6 +540,12 @@ if (RUN_SHORTS) {
       }
     } catch (e) { console.log(`  [archive] skipped: ${String(e.message).slice(0, 60)}`); }
     results.push({ videoId, publishAt, title: meta.title, comment: b.firstComment || `Which one hit hardest? 👇` });
+    newSubjectEntries.push(buildSubjectEntry({
+      title: meta.title,
+      script,
+      story: themesToday[i]?.story || null,
+      publishAt,
+    }));
     if (b.retentionFeedback === true) {
       newShortLogs.push(buildShortLogEntry({
         videoId,
@@ -616,6 +619,7 @@ if (RUN_SHORTS) {
       // 10-05: durable title history — lastVideos alone only ever held the last
       // run, which is why cross-day duplicates went unnoticed for weeks
       titleHistory: [...(state[slug]?.titleHistory || []), ...results.filter(r => r.videoId).map(r => ({ t: r.title, at: r.publishAt }))].slice(-60),
+      subjectHistory: appendSubjectHistory(state[slug]?.subjectHistory, newSubjectEntries),
       lastVideos: results, deepdiveDate: state[slug]?.deepdiveDate || null,
       ...(b.retentionFeedback === true ? {
         shortsLog: appendShortsLog(feedback.shortsLog, newShortLogs),

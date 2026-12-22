@@ -27,6 +27,17 @@ import { loadEnv } from './lib/env.mjs';
 import { notifyScheduled } from './lib/slack.mjs';
 loadEnv();
 import { applyChannelKeys } from './lib/channel-keys.mjs';
+import {
+  recentUploadTitles,
+  recentDocTitles,
+  mergeHistoryTitles,
+  recentUploadSubjectTags,
+  extractCoveredSubjects,
+  extractAvoidSubjects,
+  buildSubjectEntry,
+  appendSubjectHistory,
+  findDup,
+} from './lib/dup-gate.mjs';
 
 const slug = process.argv[2];
 const FORCE = process.argv.includes('--force');
@@ -168,11 +179,22 @@ if (REUSE) {
 } else {
   // ---------- topic: documentary-demand lookup (never pollutes Shorts trend cache) ----------
   const usedLong = Array.isArray(state[slug]?.usedLongSeeds) ? state[slug].usedLongSeeds : [];
-  const recentTitles = (state[slug]?.titleHistory || []).slice(-25).map((t) => t.t || t).filter(Boolean);
+  const storedDocTitles = Array.isArray(state[slug]?.docTitleHistory) ? state[slug].docTitleHistory : [];
+  const storedTitleHistory = (state[slug]?.titleHistory || []).map((t) => t.t || t).filter(Boolean);
+  const subjectHistory = Array.isArray(state[slug]?.subjectHistory) ? state[slug].subjectHistory : [];
+  let recentTitles = mergeHistoryTitles([], [...storedDocTitles, ...storedTitleHistory, ...subjectHistory], { max: 60 });
+  let liveSubjectTags = [];
   seed = null;
   let themeLine = 'Choose the single most compelling, in-demand, well-documented story in the niche for this week\'s episode.';
   try {
     const ytRead = google.youtube({ version: 'v3', auth: channelAuth() });
+    const [liveDocTitles, liveUploads, liveTags] = await Promise.all([
+      recentDocTitles(ytRead, { fallback: [] }),
+      recentUploadTitles(ytRead, { fallback: [] }),
+      recentUploadSubjectTags(ytRead, { brandTags: b.tags || [] }),
+    ]);
+    recentTitles = mergeHistoryTitles([...liveDocTitles, ...liveUploads], [...storedDocTitles, ...storedTitleHistory, ...subjectHistory], { max: 60 });
+    liveSubjectTags = liveTags;
     const daySlot = Math.floor(Date.now() / 86400000);
     const queries = buildUrduDocDemandQueries(b, daySlot).slice(0, 4);
     const after = new Date(Date.now() - 120 * 86400000).toISOString();
@@ -205,13 +227,17 @@ if (REUSE) {
   }
   const avoid = [
     ...usedLong.slice(-10),
-    ...recentTitles.slice(-15),
+    ...recentTitles.slice(0, 15),
   ].filter(Boolean);
+  const avoidSubjects = [
+    ...extractAvoidSubjects({ subjectHistory, limit: 10 }),
+    ...extractCoveredSubjects({ titles: recentTitles.slice(0, 15), subjectHistory, extraTags: liveSubjectTags, brandTags: b.tags || [], limit: 16 }),
+  ];
 
   // ---------- script: draft -> strict review ----------
   const models = Array.isArray(b.scriptModels) && b.scriptModels.length ? b.scriptModels : DEFAULT_URDU_MODELS;
   for (let draftNo = 1; draftNo <= 2 && !ep; draftNo++) {
-    const draft = await geminiJson(buildUrduDocPrompt({ brand: b, themeLine, avoid }), { models, accept: validUrduEpisode, temperature: 0.8, timeoutMs: 240000 });
+    const draft = await geminiJson(buildUrduDocPrompt({ brand: b, themeLine, avoid, avoidSubjects }), { models, accept: validUrduEpisode, temperature: 0.8, timeoutMs: 240000 });
     if (!draft.ok) { log(`draft ${draftNo} failed: ${draft.errors.join('; ')}`); continue; }
     const rv = await geminiJson(buildUrduDocReviewPrompt(draft.parsed), { models, accept: validUrduDocReview, temperature: 0.2, timeoutMs: 240000 });
     if (!rv.ok) { log(`review unavailable: ${rv.errors.join('; ')} — not publishing an unreviewed episode`); break; }
@@ -455,8 +481,12 @@ if (NO_UPLOAD) {
 
 // ---------- upload, scheduled ----------
 const yt = google.youtube({ version: 'v3', auth: channelAuth() });
-const { recentUploadTitles, findDup } = await import('./lib/dup-gate.mjs');
-const dup = findDup(meta.title, await recentUploadTitles(yt));
+const preUploadTitles = mergeHistoryTitles(
+  await recentUploadTitles(yt, { fallback: [] }),
+  [...(state[slug]?.docTitleHistory || []), ...(state[slug]?.titleHistory || []), ...(state[slug]?.subjectHistory || [])],
+  { max: 60 },
+);
+const dup = findDup(meta.title, preUploadTitles);
 if (dup) { log(`GATE: duplicate title "${meta.title}" ≈ "${dup}" — upload skipped`); process.exit(0); }
 const publishAt = nextDocSlot(b);
 const res = await yt.videos.insert({
@@ -476,6 +506,8 @@ if (seed) st[slug].usedLongSeeds = [...(st[slug].usedLongSeeds || []), seed.titl
 st[slug].usedLongSeeds = [...(st[slug].usedLongSeeds || []), ep.title].slice(-40);
 // posted by first-comments.mjs once the video is public
 st[slug].deepdiveVideo = { videoId: res.data.id, publishAt, title: meta.title, comment: ep.pinnedComment || b.firstComment || '' };
+st[slug].docTitleHistory = mergeHistoryTitles([meta.title], st[slug].docTitleHistory || [], { max: 30 });
+st[slug].subjectHistory = appendSubjectHistory(st[slug].subjectHistory, [buildSubjectEntry({ title: meta.title, script: ep, publishAt, isDoc: true })]);
 st[slug].uploadsToday = nextCounter(st[slug].uploadsToday);
 saveChannelState(slug, st[slug]);
 // 12-10: Slack "scheduled" notice (no-op without SLACK_WEBHOOK_URL, never throws)

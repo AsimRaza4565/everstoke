@@ -1,6 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isDupTitle, normTitle, findDup, recentUploadTitles, recentDocTitles, findVagueTitleReason } from '../lib/dup-gate.mjs';
+import {
+  isDupTitle, normTitle, findDup, recentUploadTitles, recentDocTitles, findVagueTitleReason,
+  mergeHistoryTitles, recentUploadSubjectTags, buildSubjectEntry, appendSubjectHistory,
+  extractCoveredSubjects, extractAvoidSubjects,
+} from '../lib/dup-gate.mjs';
+import { extractRecentFigures } from '../lib/retention-feedback.mjs';
+import { buildLongPrompt } from '../lib/doc-format.mjs';
+import { buildUrduDocPrompt } from '../lib/urdu-doc.mjs';
 
 // Real title pairs from the Oct-09..15 investor's-compass runs (#91) — pulled
 // verbatim from GH run logs 37912688508 / 38378589467 / 38700767657.
@@ -151,4 +158,112 @@ test('findVagueTitleReason flags pronoun/nameless titles and keeps named ones', 
   assert.ok(findVagueTitleReason('How A Defeated General Rose After Total Failure', { figure: 'Admiral Coligny' }));
   assert.equal(findVagueTitleReason('Why Musashi Hid For Two Years', { figure: 'Miyamoto Musashi' }), null);
   assert.equal(findVagueTitleReason('Roosevelt Lost Everything Then Rebuilt His Life', { figure: 'Theodore Roosevelt' }), null);
+});
+
+test('mergeHistoryTitles keeps live YT Studio edits AND original titleHistory without case dupes', () => {
+  const merged = mergeHistoryTitles(
+    ['Duniya Jise Sikandar Ka Taboot Samjhti Rahi', '16 Saala Larke Ki Azeem Qurbani'],
+    [
+      { t: '16 Saala Larke Ki Azeem Qurbani', at: '2026-12-19T15:00:00Z' },
+      { t: 'Sultan Ki Sab Se Bari Daryaft', at: '2026-12-22T07:15:00Z' },
+      { t: 'Tipu Sultan Ke Khofnak Rockets', at: '2026-12-18T15:00:00Z' },
+    ],
+  );
+  assert.deepEqual(merged, [
+    'Duniya Jise Sikandar Ka Taboot Samjhti Rahi',
+    '16 Saala Larke Ki Azeem Qurbani',
+    'Sultan Ki Sab Se Bari Daryaft',
+    'Tipu Sultan Ke Khofnak Rockets',
+  ]);
+});
+
+test('recentUploadSubjectTags extracts non-brand story tags and fails closed on API error', async () => {
+  const ok = {
+    channels: { list: async () => ({ data: { items: [{ contentDetails: { relatedPlaylists: { uploads: 'UU1' } } }] } }) },
+    playlistItems: { list: async () => ({ data: { items: [{ snippet: { resourceId: { videoId: 'v1' } } }] } }) },
+    videos: {
+      list: async () => ({
+        data: {
+          items: [{
+            snippet: {
+              tags: ['urdu history', 'tareekh', 'history shorts', 'Tipu Sultan', 'Mysore Rockets', '42'],
+            },
+          }],
+        },
+      }),
+    },
+  };
+  assert.deepEqual(
+    await recentUploadSubjectTags(ok, { brandTags: ['urdu history', 'tareekh'] }),
+    ['tipu sultan', 'mysore rockets'],
+  );
+  const broken = { channels: { list: async () => { throw new Error('quota'); } } };
+  assert.deepEqual(await recentUploadSubjectTags(broken), []);
+});
+
+test('subjectHistory + coveredSubjects preserve topic memory even when title, tags, and description are rewritten on YouTube', () => {
+  const everEntry = buildSubjectEntry({
+    title: 'How Cato Chose Virtue Over Caesar',
+    script: { figure: 'Cato', subject: 'CATO' },
+    publishAt: '2026-12-22T22:35:00Z',
+  });
+  const ankahiEntry = buildSubjectEntry({
+    title: 'Sultan Ki Sab Se Bari Daryaft',
+    script: { brollQuery: 'ottoman tomb excavation', tags: ['alexander sarcophagus', 'sidon 1887', 'tareekh'] },
+    publishAt: '2026-12-22T07:15:00Z',
+  });
+  const diffdayEntry = buildSubjectEntry({
+    title: 'Claude Whiteboards Is Finally Here',
+    script: { storyTags: ['anthropic', 'claude', 'coding'] },
+    story: { title: 'Anthropic launches Claude Whiteboards' },
+    publishAt: '2026-12-18T18:00:00Z',
+  });
+
+  const hist = appendSubjectHistory([], [everEntry, ankahiEntry, diffdayEntry]);
+  assert.equal(hist.length, 3);
+  // Deduplicates identical title+subject pairs
+  assert.equal(appendSubjectHistory(hist, [everEntry]).length, 3);
+
+  // Simulate user completely rewriting YT title, description, and tags to unrelated vague wording
+  const subjects = extractCoveredSubjects({
+    titles: ['Do This When Everything Falls Apart'],
+    subjectHistory: hist,
+    extraTags: ['custom manual tag'],
+    brandTags: ['urdu history', 'motivation', 'developer news'],
+  });
+  for (const expected of ['cato', 'sarcophagus', 'sidon', 'anthropic', 'claude', 'custom', 'manual']) {
+    assert.ok(subjects.includes(expected), `expected "${expected}" in coveredSubjects`);
+  }
+  assert.ok(!subjects.includes('urdu'));
+  assert.ok(!subjects.includes('motivation'));
+
+  const avoid = extractAvoidSubjects({ subjectHistory: hist });
+  assert.ok(avoid.includes('Cato'));
+  assert.ok(avoid.includes('alexander sarcophagus'));
+  assert.ok(avoid.includes('Anthropic launches Claude Whiteboards'));
+
+  // Everstoke figure rotation still remembers Cato even after title rewrite
+  assert.ok(
+    extractRecentFigures([], ['Do This When Everything Falls Apart'], { subjectHistory: [everEntry] }).includes('Cato'),
+  );
+});
+
+test('documentary prompts include avoidSubjects only when provided (preserving existing defaults)', () => {
+  const longPlain = buildLongPrompt({ label: 'Everstoke', niche: 'stoicism', authority: 'Stoic', niches: ['discipline'] }, 'theme');
+  assert.doesNotMatch(longPlain, /SUBJECTS ALREADY COVERED/);
+  const longAvoid = buildLongPrompt(
+    { label: 'Everstoke', niche: 'stoicism', authority: 'Stoic', niches: ['discipline'] },
+    'theme',
+    { avoidSubjects: ['Cato', 'Epictetus'] },
+  );
+  assert.match(longAvoid, /SUBJECTS ALREADY COVERED recently.*Cato, Epictetus/);
+
+  const urPlain = buildUrduDocPrompt({ brand: { label: 'Ankahi Tareekh', niche: 'history', niches: ['ottoman'] }, themeLine: 'Topic' });
+  assert.doesNotMatch(urPlain, /Subjects\/entities already covered recently/);
+  const urAvoid = buildUrduDocPrompt({
+    brand: { label: 'Ankahi Tareekh', niche: 'history', niches: ['ottoman'] },
+    themeLine: 'Topic',
+    avoidSubjects: ['Ranikot Fort', 'Tipu Sultan'],
+  });
+  assert.match(urAvoid, /Subjects\/entities already covered recently.*Ranikot Fort, Tipu Sultan/);
 });

@@ -24,7 +24,7 @@ import {
 } from './lib/doc-format.mjs';
 import { OFF_NICHE_TAG_RE } from './lib/niche-guard.mjs';
 import { bySlug } from './yt-brands/brands.mjs';
-const { recentUploadTitles, recentDocTitles } = await import('./lib/dup-gate.mjs');
+const { recentUploadTitles, recentDocTitles, mergeHistoryTitles, recentUploadSubjectTags, extractCoveredSubjects, extractAvoidSubjects, buildSubjectEntry, appendSubjectHistory } = await import('./lib/dup-gate.mjs');
 const { resolveBrand } = await import('./lib/brand-resolve.mjs');
 
 import { resolveBinary } from './lib/ffmpeg.mjs';
@@ -301,12 +301,21 @@ if (!theme) {
   theme = `The most searched, most argued-about question in ${b.niche} right now, told as a story-driven documentary for ${b.label}.`;
 }
 const storedDocTitles = Array.isArray(state[slug]?.docTitleHistory) ? state[slug].docTitleHistory : [];
-const pastDocTitles = ytLong ? await recentDocTitles(ytLong, { fallback: storedDocTitles }) : storedDocTitles;
-const recentUploads = ytLong ? await recentUploadTitles(ytLong, { fallback: (state[slug]?.titleHistory || []).map((h) => h?.t).filter(Boolean) }) : [];
+const storedTitleHistory = (state[slug]?.titleHistory || []).map((h) => h?.t).filter(Boolean);
+const subjectHistory = Array.isArray(state[slug]?.subjectHistory) ? state[slug].subjectHistory : [];
+const liveDocTitles = ytLong ? await recentDocTitles(ytLong, { fallback: [] }) : [];
+const liveUploads = ytLong ? await recentUploadTitles(ytLong, { fallback: [] }) : [];
+const liveSubjectTags = ytLong ? await recentUploadSubjectTags(ytLong, { brandTags: b.tags || [] }) : [];
+const pastDocTitles = mergeHistoryTitles(liveDocTitles, storedDocTitles, { max: 40 });
+const recentUploads = mergeHistoryTitles(liveUploads, [...storedTitleHistory, ...subjectHistory], { max: 60 });
+const avoidSubjects = [
+  ...extractAvoidSubjects({ subjectHistory, shortsLog: state[slug]?.shortsLog || [], limit: 10 }),
+  ...extractCoveredSubjects({ titles: pastDocTitles.slice(0, 15), subjectHistory, extraTags: liveSubjectTags, brandTags: b.tags || [], limit: 16 }),
+];
 const bannedDocTitles = [];
 let script = null;
 for (let attempt = 1; attempt <= 3; attempt++) {
-  const cand = await llmScript(buildLongPrompt(b, theme, { recentDocTitles: pastDocTitles, bannedTitles: bannedDocTitles }));
+  const cand = await llmScript(buildLongPrompt(b, theme, { recentDocTitles: pastDocTitles, bannedTitles: bannedDocTitles, avoidSubjects }));
   if (!fitsNiche(JSON.stringify(cand))) {
     console.log(`[long] off-niche drift in episode script (attempt ${attempt}/3) — regenerating`);
     if (cand?.title) bannedDocTitles.push(cand.title);
@@ -567,7 +576,8 @@ const description = [
 // endings on every title are a mass-produced signal to YouTube's reviewers).
 const docTitle = (b.titleSuffix === false ? String(script.title) : `${script.title} | ${b.authority}`).slice(0, 95);
 // Final pre-upload safety check against past documentaries (primary check already ran pre-render)
-const docDup = findDocDup(docTitle, pastDocTitles, await recentUploadTitles(yt));
+const finalRecentUploads = mergeHistoryTitles(await recentUploadTitles(yt), storedTitleHistory, { max: 60 });
+const docDup = findDocDup(docTitle, pastDocTitles, finalRecentUploads);
 if (docDup) {
   console.log(`GATE: duplicate episode title "${docTitle}" ≈ "${docDup}" — upload skipped`);
   process.exit(0);
@@ -609,6 +619,7 @@ if (longSeed) {
 }
 st[slug].deepdiveVideo = { videoId: res.data.id, publishAt, title: docTitle, comment: commentText };
 st[slug].docTitleHistory = [docTitle, ...(pastDocTitles.length ? pastDocTitles : storedDocTitles).filter((t) => t !== docTitle)].slice(0, 30);
+st[slug].subjectHistory = appendSubjectHistory(st[slug].subjectHistory, [buildSubjectEntry({ title: docTitle, script, publishAt, isDoc: true })]);
 // #99 shared-pool ledger: count this successful upload against the daily budget
 st[slug].uploadsToday = nextCounter(st[slug].uploadsToday);
 saveChannelState(slug, st[slug]);
