@@ -898,8 +898,8 @@
       "comment": "Kya aap ke khayal mein Ranikot kisi purani saltanat ki sarhad thi ya sirf ek panah gah? Apni raye ka izhaar zaroor karein."
     },
     "uploadsToday": {
-      "date": "2026-12-18",
-      "count": 2
+      "date": "2026-12-21",
+      "count": 1
     },
     "lastRunDate": "2026-12-19",
     "healedDate": "2026-12-06",
@@ -972,13 +972,17 @@
       {
         "t": "Sola Saala Larke Ki Azim Qurbani",
         "at": "2026-12-19T15:00:00Z"
+      },
+      {
+        "t": "Sultan Ki Sab Se Bari Daryaft",
+        "at": "2026-12-22T07:15:00Z"
       }
     ],
     "lastVideos": [
       {
-        "videoId": "6ZncnQryvxs",
-        "publishAt": "2026-12-19T15:00:00Z",
-        "title": "Sola Saala Larke Ki Azim Qurbani",
+        "videoId": "j3iiGimZmps",
+        "publishAt": "2026-12-22T07:15:00Z",
+        "title": "Sultan Ki Sab Se Bari Daryaft",
         "comment": "Is kahani ka kaun sa lamha aapko sab se hairat angez laga? Agli kahani kis par ho, comment mein batayein 👇"
       }
     ]
