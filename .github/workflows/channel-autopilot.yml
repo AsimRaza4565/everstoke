@@ -60,6 +60,9 @@ jobs:
     steps:
       - name: 📥 Checkout
         uses: actions/checkout@v4
+
+      - name: 🔄 Sync latest state from main
+        run: git pull --rebase --autostash origin main || { git rebase --abort 2>/dev/null || true; }
       - name: 🔎 Read the channel registry
         id: disc
         env:
@@ -110,6 +113,9 @@ jobs:
     steps:
       - name: 📥 Checkout
         uses: actions/checkout@v4
+
+      - name: 🔄 Sync latest state from main
+        run: git pull --rebase --autostash origin main || { git rebase --abort 2>/dev/null || true; }
 
       - name: 💾 Restore Pixabay 4K clip pool
         uses: actions/cache@v4
@@ -250,7 +256,7 @@ jobs:
           git config user.email "bot@everstoke.local"
           git add yt-mcp/state/ yt-mcp/schedule-state.json yt-mcp/studio-channels.json yt-mcp/clip-library-usage.json 2>/dev/null || git add yt-mcp/state/ yt-mcp/schedule-state.json yt-mcp/studio-channels.json || true
           git diff --cached --quiet || git commit -m "autopilot ${SLUG} daily state [skip ci]"
-          git pull --rebase --autostash origin main || true
+          git pull --rebase --autostash -X theirs origin main || { git rebase --abort 2>/dev/null || true; }
           git push || echo "::warning::state push failed for ${SLUG} — state stays local to this run"
 
       - name: 📣 Tell Slack this job failed

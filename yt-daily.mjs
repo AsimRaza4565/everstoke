@@ -33,7 +33,7 @@ const { resolveBrand } = await import('./lib/brand-resolve.mjs');
 const { researchTrend } = await import('./trend-research.mjs');
 const { archiveUpload } = await import('./yt-archive.mjs');
 const { recentUploadTitles, mergeHistoryTitles, recentUploadSubjectTags, extractCoveredSubjects, extractAvoidSubjects, buildSubjectEntry, appendSubjectHistory, findDup, findShapeRepeat, titleAnchor, findVagueTitleReason } = await import('./lib/dup-gate.mjs');
-const { shouldSuppressNext, resolveLastRunDate } = await import('./lib/schedule.mjs');
+const { shouldSuppressNext, resolveLastRunDate, findMatchingShortForSlot, recentUploadSlotVideos } = await import('./lib/schedule.mjs');
 import { nextCounter } from './lib/quota-ledger.mjs';
 import { resolveShortsOffNiche, hasOffNicheScript, filterOnNicheSeeds, filterEverstokeSeeds, isCleanEverstokeSeed, OFF_NICHE_TAG_RE } from './lib/niche-guard.mjs';
 import { igHandle } from './lib/ig-format.mjs';
@@ -158,6 +158,35 @@ const themes = [];
 const page = { id: 'yt-' + slug, ytSlug: slug, name: b.label, niche: b.niche, ytBrand: b };
 
 if (RUN_SHORTS) {
+  const yt = google.youtube({ version: 'v3', auth: channelAuth(slug) });
+  // 12-22 DOUBLE-SCHEDULE GUARD: when a queued workflow run checked out stale
+  // git state or a previous state push failed, state.lastRunDate still reads
+  // yesterday. Check YouTube directly before spending any LLM/TTS/render quota
+  // and skip slots that already have a scheduled/published Short within ±2h.
+  const coveredSlots = new Map();
+  if (!FORCE && !TOPUP_N && Array.isArray(b.slots) && b.slots.length) {
+    const liveVideos = await recentUploadSlotVideos(yt, { max: 25 });
+    for (let k = 0; k < b.slots.length; k++) {
+      const hit = findMatchingShortForSlot(liveVideos, nextSlotISO(b.slots[k]));
+      if (hit) coveredSlots.set(k, hit);
+    }
+  }
+  if (!FORCE && !TOPUP_N && b.slots.length > 0 && coveredSlots.size === b.slots.length) {
+    const coveredList = [...coveredSlots.values()];
+    console.log(`[${slug}] slot(s) already covered on YouTube (${coveredList.map((c) => `${c.videoId} @ ${c.publishAt}`).join(', ')}) — skipping duplicate production`);
+    const existingHistory = Array.isArray(state[slug]?.titleHistory) ? state[slug].titleHistory : [];
+    const seenHistory = new Set(existingHistory.map((h) => String(h?.t || '').toLowerCase()));
+    const addedHistory = coveredList
+      .filter((c) => c.title && !seenHistory.has(c.title.toLowerCase()))
+      .map((c) => ({ t: c.title, at: c.publishAt }));
+    state[slug] = {
+      ...(state[slug] || {}),
+      lastRunDate: today,
+      lastVideos: coveredList.map((c) => ({ videoId: c.videoId, publishAt: c.publishAt, title: c.title, comment: b.firstComment || 'Which one hit hardest? 👇' })),
+      titleHistory: [...existingHistory, ...addedHistory].slice(-60),
+    };
+    saveState();
+  } else {
   // 09-30: topics are RESEARCH-LED. The static theme banks are gone — each
   // slot's topic comes from what is provably getting views in this niche
   // right now (top-viewed videos of the last 14 days, one viral wave per
@@ -198,8 +227,6 @@ if (RUN_SHORTS) {
   } catch (e) {
     console.log(`[terms] skipped: ${String(e.message).slice(0, 70)}`);
   }
-
-  const yt = google.youtube({ version: 'v3', auth: channelAuth(slug) });
   // 12-16 RETENTION FEEDBACK LOOP (kit retentionFeedback — Everstoke only):
   // fetch per-Short Analytics metrics (stay proxy + watch %), merge with past
   // script metadata, and steer sub-niche selection, weak seed cooldown & prompt.
@@ -269,6 +296,7 @@ if (RUN_SHORTS) {
   try { deskQueue = JSON.parse(fs.readFileSync(deskPath, 'utf8')).queue || []; } catch { }
   let deskUsed = 0;
   for (let k = 0; k < b.slots.length && deskQueue.length; k++) {
+    if (coveredSlots.has(k)) { themesToday.push(null); continue; }
     const t = deskQueue.shift();
     deskUsed++;
     const topic = t.kind === 'search'
@@ -286,7 +314,8 @@ if (RUN_SHORTS) {
   // (most upvoted unused story first); trend waves only fill what is left.
   if (page.devStories?.length) {
     for (let k = themesToday.length; k < b.slots.length; k++) {
-      const story = page.devStories.find((s) => !themesToday.some((t) => t.seed === s.seed));
+      if (coveredSlots.has(k)) { themesToday.push(null); continue; }
+      const story = page.devStories.find((s) => !themesToday.some((t) => t && t.seed === s.seed));
       if (!story) break;
       themesToday.push({ seed: story.seed, story, topic: devNewsTopic(story, { label: b.label, avoidTitles: (recentTitles || []).slice(0, 10) }) });
     }
@@ -295,15 +324,16 @@ if (RUN_SHORTS) {
     const subNicheList = Array.isArray(b.niches) && b.niches.length ? b.niches : [b.niche];
     const recentSubNiches = feedback.shortsLog.slice(-3).map((x) => x.subNiche).filter(Boolean).reverse();
     for (let k = themesToday.length; k < b.slots.length; k++) {
+      if (coveredSlots.has(k)) { themesToday.push(null); continue; }
       let seed = null;
       for (let off = 0; off < waves.length; off++) {
         const cand = waves[(dayIdx * b.slots.length + k + off) % waves.length];
-        if (!usedSeeds.includes(cand.title) && !weakSeeds.includes(cand.title) && !themesToday.some((t) => t.seed === cand.title)) { seed = cand; break; }
+        if (!usedSeeds.includes(cand.title) && !weakSeeds.includes(cand.title) && !themesToday.some((t) => t && t.seed === cand.title)) { seed = cand; break; }
       }
       if (!seed) {
         for (let off = 0; off < waves.length; off++) {
           const cand = waves[(dayIdx * b.slots.length + k + off) % waves.length];
-          if (!usedSeeds.includes(cand.title) && !themesToday.some((t) => t.seed === cand.title)) { seed = cand; break; }
+          if (!usedSeeds.includes(cand.title) && !themesToday.some((t) => t && t.seed === cand.title)) { seed = cand; break; }
         }
       }
       if (!seed) {
@@ -328,7 +358,7 @@ if (RUN_SHORTS) {
       });
     }
   }
-  console.log(`[topics] ${themesToday.map(t => '← ' + (t.subNiche ? `[${t.subNiche}] ` : '') + (t.story ? t.story.title : t.seed).slice(0, 40)).join(' | ') || 'none — research unavailable'}`);
+  console.log(`[topics] ${themesToday.filter(Boolean).map(t => '← ' + (t.subNiche ? `[${t.subNiche}] ` : '') + (t.story ? t.story.title : t.seed).slice(0, 40)).join(' | ') || 'none — research unavailable'}`);
 
   const slotLimit = TOPUP_N > 0 ? Math.min(TOPUP_N, b.slots.length) : b.slots.length;
   let slotErrors = 0; // #35: a mid-loop throw used to kill the whole run silently
@@ -338,6 +368,12 @@ if (RUN_SHORTS) {
   for (let i = 0; i < slotLimit; i++) {
     let publishAt = null;
     try {
+      if (coveredSlots.has(i)) {
+        const hit = coveredSlots.get(i);
+        console.log(`\n[${slug}] short ${i + 1}/${b.slots.length} already covered on YouTube (${hit.videoId} @ ${hit.publishAt}) — skipped`);
+        results.push({ videoId: hit.videoId, publishAt: hit.publishAt, title: hit.title, comment: b.firstComment || `Which one hit hardest? 👇` });
+        continue;
+      }
       publishAt = nextSlotISO(b.slots[i]);
     console.log(`\n[${slug}] short ${i + 1}/${b.slots.length} → goes public ${publishAt}`);
     if (!themesToday[i]) {
@@ -613,9 +649,9 @@ if (RUN_SHORTS) {
         topupCount: TOPUP_N,
       }),
       ...(TOPUP_N > 0 && anyUploaded ? { healedDate: today, healedCount: results.length } : {}),
-      usedTrendSeeds: [...usedSeeds, ...themesToday.map(t => t.seed)].slice(-40),
+      usedTrendSeeds: [...usedSeeds, ...themesToday.filter(Boolean).map(t => t.seed)].slice(-40),
       cooldownSeeds: [...new Set([...(state[slug]?.cooldownSeeds || []), ...rejectedSeeds])].slice(-12),
-      todayTopics: themesToday.map(t => ({ at: today, topic: t.seed })),
+      todayTopics: themesToday.filter(Boolean).map(t => ({ at: today, topic: t.seed })),
       // 10-05: durable title history — lastVideos alone only ever held the last
       // run, which is why cross-day duplicates went unnoticed for weeks
       titleHistory: [...(state[slug]?.titleHistory || []), ...results.filter(r => r.videoId).map(r => ({ t: r.title, at: r.publishAt }))].slice(-60),
@@ -638,6 +674,7 @@ if (RUN_SHORTS) {
       await sendAlert({ text: `${slug}: ${slotErrors} Shorts slot(s) failed mid-run — state saved with error markers, remaining slots were still attempted. Error: ${slotErrorMsgs.join(' | ') || 'unknown'}`, title: `[${slug}] Shorts slots failed` });
     } catch { }
     process.exit(1);
+  }
   }
 } else {
   console.log(`[${slug}] Shorts already done today — episode-only pass`);

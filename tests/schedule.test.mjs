@@ -18,7 +18,7 @@ test('nextSlotISO rolls to tomorrow when the slot already passed', () => {
 });
 
 // ---- #37: topup suppress semantics ----
-import { shouldSuppressNext, resolveLastRunDate } from '../lib/schedule.mjs';
+import { shouldSuppressNext, resolveLastRunDate, findMatchingShortForSlot, recentUploadSlotVideos } from '../lib/schedule.mjs';
 
 test('#37 a reel landing TODAY must not suppress tomorrow (oscillation kill)', () => {
   const results = [{ videoId: 'v1', publishAt: '2026-10-24T22:35:00Z' }];
@@ -103,4 +103,47 @@ test('resolveLastRunDate advances to today on partial/full upload and tomorrow o
     }),
     '2026-11-26',
   );
+});
+
+test('findMatchingShortForSlot catches exact/near slot Shorts and ignores docs, manual catch-up slots, and other days', () => {
+  const target = '2026-12-22T15:00:00Z';
+  const videos = [
+    // Documentary > 62s on same slot should NOT block the Short
+    { id: 'doc1', contentDetails: { duration: 'PT7M30S' }, status: { publishAt: '2026-12-22T15:00:00Z' }, snippet: { title: 'Doc' } },
+    // Manual catch-up Short > 2h earlier should NOT block the regular 15:00 slot
+    { id: 'catchup', contentDetails: { duration: 'PT46S' }, status: { publishAt: '2026-12-22T07:15:00Z' }, snippet: { title: 'Catchup' } },
+    // Rescheduled future Short on Dec 25 should NOT block Dec 22
+    { id: 'future', contentDetails: { duration: 'PT20S' }, status: { publishAt: '2026-12-25T15:00:00Z' }, snippet: { title: 'Future' } },
+  ];
+  assert.equal(findMatchingShortForSlot(videos, target), null);
+
+  // Run 1 already scheduled today's 15:00 UTC Short -> Run 2 sees and skips it
+  const withToday = [
+    ...videos,
+    { id: 'dup1', contentDetails: { duration: 'PT50S' }, status: { publishAt: '2026-12-22T15:00:00Z', privacyStatus: 'private' }, snippet: { title: 'Akbar Ka Challenge' } },
+  ];
+  const hit = findMatchingShortForSlot(withToday, target);
+  assert.equal(hit?.videoId, 'dup1');
+  assert.equal(hit?.title, 'Akbar Ka Challenge');
+
+  // Public Short published 24s after slot also matches
+  const pubHit = findMatchingShortForSlot(
+    [{ id: 'pub1', contentDetails: { duration: 'PT38S' }, status: { privacyStatus: 'public' }, snippet: { publishedAt: '2026-12-22T15:00:24Z', title: 'Live' } }],
+    target,
+  );
+  assert.equal(pubHit?.videoId, 'pub1');
+});
+
+test('recentUploadSlotVideos fetches uploads and fails open on API error', async () => {
+  const okYt = {
+    channels: { list: async () => ({ data: { items: [{ contentDetails: { relatedPlaylists: { uploads: 'UU1' } } }] } }) },
+    playlistItems: { list: async () => ({ data: { items: [{ snippet: { resourceId: { videoId: 'v1' } } }] } }) },
+    videos: { list: async () => ({ data: { items: [{ id: 'v1', snippet: { title: 'S1' }, status: { publishAt: '2026-12-22T15:00:00Z' }, contentDetails: { duration: 'PT40S' } }] } }) },
+  };
+  const items = await recentUploadSlotVideos(okYt);
+  assert.equal(items.length, 1);
+  assert.equal(items[0].id, 'v1');
+
+  const brokenYt = { channels: { list: async () => { throw new Error('quota'); } } };
+  assert.deepEqual(await recentUploadSlotVideos(brokenYt), []);
 });
