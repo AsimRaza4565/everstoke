@@ -1,11 +1,10 @@
 {
   "uploadsToday": {
-    "date": "2026-12-20",
+    "date": "2026-12-21",
     "count": 1
   },
-  "lastRunDate": "2026-12-21",
+  "lastRunDate": "2026-12-22",
   "usedTrendSeeds": [
-    "🌅 The Spiritual Morning Routine of a Devotee కార్తీక మాసం స్టార్ట్",
     "The Freedom of Doing What You Hate — A Zen Monk Explains",
     "The 2-Minute Habit Killing Your Study Focus ⚠️ #shorts #studytips #students",
     "The Strength to Stand Again: Rise Stronger After Failure",
@@ -44,7 +43,8 @@
     "Failure Is NOT the End! ❤️ | A Father's Powerful Life Lesson",
     "✒️ Rising After Failure: A Student's Resilience",
     "A Boss Rides. A Leader Pulls. 💎 #motivation #discipline #animation",
-    "He Lost Everything, Yet Never Stopped Smiling 👑 | Marcus Aurelius #shorts #stoicism #mindset"
+    "He Lost Everything, Yet Never Stopped Smiling 👑 | Marcus Aurelius #shorts #stoicism #mindset",
+    "🍎 Back to School: A Morning Classroom Ritual"
   ],
   "cooldownSeeds": [
     "#Stoicism#StoicQuotes #SelfRespect#Mentaliy #Philosophy#InnerPeace #Discipline#Wisdom #StoicMindset",
@@ -62,8 +62,8 @@
   ],
   "todayTopics": [
     {
-      "at": "2026-12-21",
-      "topic": "He Lost Everything, Yet Never Stopped Smiling 👑 | Marcus Aurelius #shorts #stoicism #mindset"
+      "at": "2026-12-22",
+      "topic": "🍎 Back to School: A Morning Classroom Ritual"
     }
   ],
   "titleHistory": [
@@ -242,13 +242,17 @@
     {
       "t": "How Cato Chose Virtue Over Caesar",
       "at": "2026-12-21T22:35:00Z"
+    },
+    {
+      "t": "Musashi’s 1612 Island Duel",
+      "at": "2026-12-22T22:35:00Z"
     }
   ],
   "lastVideos": [
     {
-      "videoId": "cw8m3IIqHgk",
-      "publishAt": "2026-12-21T22:35:00Z",
-      "title": "How Cato Chose Virtue Over Caesar",
+      "videoId": "0EfY4E8LuXI",
+      "publishAt": "2026-12-22T22:35:00Z",
+      "title": "Musashi’s 1612 Island Duel",
       "comment": "What would you have done in their place? 👇"
     }
   ],
@@ -279,23 +283,6 @@
   },
   "pausedUntil": "2026-12-11",
   "shortsLog": [
-    {
-      "videoId": "dr9yHlWmx7Y",
-      "title": "How Stoics Erase Yesterday's Failure | Discipline & Stoicism",
-      "hook": "",
-      "subNiche": "",
-      "seed": "",
-      "beats": 0,
-      "words": 0,
-      "seconds": 41,
-      "at": "2026-11-16T22:35:07Z",
-      "views": 1,
-      "engagedViews": 0,
-      "avgSec": 0,
-      "avgPct": 0,
-      "subsGained": 0,
-      "stayPct": 0
-    },
     {
       "videoId": "waFByoEWfJM",
       "title": "How Stoics Turn Pain Into Power | Discipline & Stoicism",
@@ -374,12 +361,12 @@
       "words": 0,
       "seconds": 42,
       "at": "2026-11-21T22:35:28Z",
-      "views": 9,
-      "engagedViews": 3,
-      "avgSec": 27,
-      "avgPct": 65.9,
+      "views": 5,
+      "engagedViews": 2,
+      "avgSec": 20,
+      "avgPct": 49.3,
       "subsGained": 0,
-      "stayPct": 33.3
+      "stayPct": 40
     },
     {
       "videoId": "M4jrRkFpquw",
@@ -391,12 +378,12 @@
       "words": 0,
       "seconds": 41,
       "at": "2026-11-23T22:35:17Z",
-      "views": 359,
-      "engagedViews": 166,
+      "views": 161,
+      "engagedViews": 83,
       "avgSec": 29,
-      "avgPct": 71.8,
-      "subsGained": 2,
-      "stayPct": 46.2
+      "avgPct": 73.1,
+      "subsGained": 0,
+      "stayPct": 51.6
     },
     {
       "videoId": "67wM84FW8Rc",
@@ -699,8 +686,8 @@
       "at": "2026-12-15T22:35:10Z",
       "views": 60,
       "engagedViews": 25,
-      "avgSec": 25,
-      "avgPct": 62.8,
+      "avgSec": 24,
+      "avgPct": 61,
       "subsGained": 0,
       "stayPct": 41.7
     },
@@ -731,12 +718,12 @@
       "words": 81,
       "seconds": 26.6,
       "at": "2026-12-17T22:35:00Z",
-      "views": 48,
-      "engagedViews": 19,
-      "avgSec": 11,
-      "avgPct": 43.5,
+      "views": 49,
+      "engagedViews": 20,
+      "avgSec": 12,
+      "avgPct": 45.6,
       "subsGained": 0,
-      "stayPct": 39.6
+      "stayPct": 40.8
     },
     {
       "videoId": "vTfuIkl17Cw",
@@ -748,12 +735,12 @@
       "words": 51,
       "seconds": 18.2,
       "at": "2026-12-18T22:35:00Z",
-      "views": 75,
-      "engagedViews": 20,
-      "avgSec": 12,
-      "avgPct": 64.5,
+      "views": 86,
+      "engagedViews": 24,
+      "avgSec": 13,
+      "avgPct": 71.5,
       "subsGained": 0,
-      "stayPct": 26.7
+      "stayPct": 27.9
     },
     {
       "videoId": "-JBesM2yhhc",
@@ -765,7 +752,13 @@
       "beats": 4,
       "words": 55,
       "seconds": 19.5,
-      "at": "2026-12-19T22:35:00Z"
+      "at": "2026-12-19T22:35:00Z",
+      "views": 19,
+      "engagedViews": 5,
+      "avgSec": 14,
+      "avgPct": 74,
+      "subsGained": 0,
+      "stayPct": 26.3
     },
     {
       "videoId": "cw8m3IIqHgk",
@@ -778,52 +771,38 @@
       "words": 54,
       "seconds": 19.1,
       "at": "2026-12-21T22:35:00Z"
+    },
+    {
+      "videoId": "0EfY4E8LuXI",
+      "title": "Musashi’s 1612 Island Duel",
+      "figure": "Miyamoto Musashi",
+      "hook": "You think a samurai feared a delayed arrival?",
+      "subNiche": "mental toughness & hard things",
+      "seed": "🍎 Back to School: A Morning Classroom Ritual",
+      "beats": 4,
+      "words": 51,
+      "seconds": 18.2,
+      "at": "2026-12-22T22:35:00Z"
     }
   ],
   "retentionSummary": {
     "version": 2,
-    "at": 1797815339129,
-    "analyzedCount": 10,
-    "avgStayPct": 37.9,
-    "avgWatchPct": 63.8,
+    "at": 1797925523078,
+    "analyzedCount": 3,
+    "avgStayPct": 31.7,
+    "avgWatchPct": 63.7,
     "winners": [
       {
-        "videoId": "lKe34GKkOEk",
-        "title": "Failure Fuels Focus",
-        "hook": "",
-        "subNiche": "",
-        "seed": "",
-        "seconds": 40,
-        "views": 60,
-        "stayPct": 36.7,
-        "avgPct": 90.2,
-        "score": 58.1
-      },
-      {
-        "videoId": "goZL0ZruOzo",
-        "title": "Why He Wrote On The Frontlines",
-        "hook": "",
-        "subNiche": "",
-        "seed": "",
-        "seconds": 40,
-        "views": 55,
-        "stayPct": 40,
-        "avgPct": 76,
-        "score": 54.4
-      }
-    ],
-    "weakHooks": [
-      {
-        "videoId": "qJMkxnSwu8A",
-        "title": "Samurai Mindset Hack",
-        "hook": "",
-        "subNiche": "",
-        "seed": "",
-        "seconds": 34,
-        "views": 258,
-        "stayPct": 18.6,
-        "avgPct": 67.7,
-        "score": 38.2
+        "videoId": "-JBesM2yhhc",
+        "title": "How Leonidas Defended Thermopylae",
+        "hook": "Leonidas chose to stay and fight at Thermopylae.",
+        "subNiche": "samurai & warrior ethos",
+        "seed": "A Boss Rides. A Leader Pulls. 💎 #motivation #discipline #animation",
+        "seconds": 19.5,
+        "views": 19,
+        "stayPct": 26.3,
+        "avgPct": 74,
+        "score": 45.4
       },
       {
         "videoId": "vTfuIkl17Cw",
@@ -832,11 +811,13 @@
         "subNiche": "dopamine detox & deep focus",
         "seed": "✒️ Rising After Failure: A Student's Resilience",
         "seconds": 18.2,
-        "views": 75,
-        "stayPct": 26.7,
-        "avgPct": 64.5,
-        "score": 41.8
-      },
+        "views": 86,
+        "stayPct": 27.9,
+        "avgPct": 71.5,
+        "score": 45.3
+      }
+    ],
+    "weakHooks": [
       {
         "videoId": "IFcOO205pCA",
         "title": "How A Defeated General Rose After Total Failure",
@@ -844,29 +825,34 @@
         "subNiche": "mental toughness & hard things",
         "seed": "Failure Is NOT the End! ❤️ | A Father's Powerful Life Lesson",
         "seconds": 26.6,
-        "views": 48,
-        "stayPct": 39.6,
-        "avgPct": 43.5,
-        "score": 41.2
+        "views": 49,
+        "stayPct": 40.8,
+        "avgPct": 45.6,
+        "score": 42.7
       }
     ],
     "weakMiddles": [],
     "weakSeeds": [
-      "✒️ Rising After Failure: A Student's Resilience",
       "Failure Is NOT the End! ❤️ | A Father's Powerful Life Lesson"
     ],
     "subNicheScores": {
       "mental toughness & hard things": {
         "count": 1,
-        "avgScore": 41.2,
-        "avgStayPct": 39.6,
-        "avgWatchPct": 43.5
+        "avgScore": 42.7,
+        "avgStayPct": 40.8,
+        "avgWatchPct": 45.6
       },
       "dopamine detox & deep focus": {
         "count": 1,
-        "avgScore": 41.8,
-        "avgStayPct": 26.7,
-        "avgWatchPct": 64.5
+        "avgScore": 45.3,
+        "avgStayPct": 27.9,
+        "avgWatchPct": 71.5
+      },
+      "samurai & warrior ethos": {
+        "count": 1,
+        "avgScore": 45.4,
+        "avgStayPct": 26.3,
+        "avgWatchPct": 74
       }
     },
     "lengthInsight": "shorter"
