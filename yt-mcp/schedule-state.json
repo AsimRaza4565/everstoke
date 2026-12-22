@@ -869,23 +869,25 @@
     ]
   },
   "ankahi-tareekh": {
-    "deepdiveDate": "2026-12-20",
+    "deepdiveDate": "2026-12-27",
     "usedLongSeeds": [
       "Shah Jahan Ne Lal Qila Kaise Banwaya? Tareekh Ka Sach",
       "How the Ottomans Beat the World's Strongest Navy",
       "Barbarossa Ne Preveza Mein Sab Se Bada Bahri Beda Kaise Haraya?",
       "The 400-Year-Old Temple Built on a Cliff #Shibaozhai #China #EngineeringMarvels #AncientArchitecture",
-      "Ranikot Fort: Dunya ka Sab se Bada Qila Kis Ne Banwaya?"
+      "Ranikot Fort: Dunya ka Sab se Bada Qila Kis Ne Banwaya?",
+      "The Rise and Fall of Ottoman Caliphate | From Osman's Dream to the Single Vote That Ended It All",
+      "Sultan Selim Aur Shah Ismail: 1514 Ki Azeem Jung Aur Wo Aik Faisla"
     ],
     "deepdiveVideo": {
-      "videoId": "IVUVRp0EfvQ",
-      "publishAt": "2026-12-20T15:00:00Z",
-      "title": "Ranikot Fort: Dunya ka Sab se Bada Qila Kis Ne Banwaya?",
-      "comment": "Kya aap ke khayal mein Ranikot kisi purani saltanat ki sarhad thi ya sirf ek panah gah? Apni raye ka izhaar zaroor karein."
+      "videoId": "2bR5brvQgz0",
+      "publishAt": "2026-12-27T15:00:00Z",
+      "title": "Sultan Selim Aur Shah Ismail: 1514 Ki Azeem Jung Aur Wo Aik Faisla",
+      "comment": "Agar Shah Ismail ke paas bhi barood hota, to kya 1514 ki jung ka natija badal sakta tha? Apni raye niche likhen."
     },
     "uploadsToday": {
       "date": "2026-12-22",
-      "count": 1
+      "count": 2
     },
     "lastRunDate": "2026-12-22",
     "healedDate": "2026-12-06",
@@ -975,6 +977,25 @@
         "publishAt": "2026-12-22T15:00:00Z",
         "title": "Agra Fort Se 1666 Ka Farar",
         "comment": "Is kahani ka kaun sa lamha aapko sab se hairat angez laga? Agli kahani kis par ho, comment mein batayein 👇"
+      }
+    ],
+    "docTitleHistory": [
+      "Sultan Selim Aur Shah Ismail: 1514 Ki Azeem Jung Aur Wo Aik Faisla"
+    ],
+    "subjectHistory": [
+      {
+        "t": "Sultan Selim Aur Shah Ismail: 1514 Ki Azeem Jung Aur Wo Aik Faisla",
+        "tags": [
+          "ottoman empire",
+          "safavid dynasty",
+          "sultan selim i",
+          "shah ismail",
+          "battle of chaldiran",
+          "islamic history",
+          "middle east history"
+        ],
+        "kind": "doc",
+        "at": "2026-12-27T15:00:00Z"
       }
     ]
   },
