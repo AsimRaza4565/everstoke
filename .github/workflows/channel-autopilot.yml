@@ -54,7 +54,6 @@ concurrency:
 
 jobs:
   discover:
-    if: false # temporarily paused for 24h cooldown
     runs-on: ubuntu-latest
     outputs:
       channels: ${{ steps.disc.outputs.channels }}
@@ -95,7 +94,7 @@ jobs:
 
   produce:
     needs: discover
-    if: false # temporarily paused for 24h cooldown
+    if: ${{ needs.discover.outputs.channels != '[]' && needs.discover.outputs.channels != '' }}
     strategy:
       matrix:
         slug: ${{ fromJSON(needs.discover.outputs.channels) }}

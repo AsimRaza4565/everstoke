@@ -30,7 +30,6 @@ permissions:
 
 jobs:
   watch:
-    if: false # temporarily paused for 24h cooldown
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
