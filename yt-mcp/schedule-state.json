@@ -1,7 +1,7 @@
 {
   "everstoke": {
     "uploadsToday": {
-      "date": "2026-12-21",
+      "date": "2026-12-23",
       "count": 1
     },
     "lastRunDate": "2026-12-22",
@@ -257,7 +257,7 @@
         "comment": "What would you have done in their place? 👇"
       }
     ],
-    "deepdiveDate": "2026-12-20",
+    "deepdiveDate": "2026-12-23",
     "healedDate": "2026-12-02",
     "healedCount": 1,
     "usedLongSeeds": [
@@ -270,17 +270,18 @@
       "Do the hard things.",
       "The 4 AM Ritual Makes No Difference #RajShamani #Habits",
       "Strong Man 🆚 Weak Man | #marcusaurelius",
-      "Discipline Doesn't Negotiate"
+      "Discipline Doesn't Negotiate",
+      "Doing hard things and surprising ourselves ❤️ | Day 9"
     ],
     "todayTopic": {
-      "at": "2026-12-20",
-      "topic": "Discipline Doesn't Negotiate"
+      "at": "2026-12-23",
+      "topic": "Doing hard things and surprising ourselves ❤️ | Day 9"
     },
     "deepdiveVideo": {
-      "videoId": "HeuZPF6VfSE",
-      "publishAt": "2026-12-20T21:00:00Z",
-      "title": "Epictetus on Why Compromise Destroys Self-Mastery",
-      "comment": "Where in your daily routine do you find yourself bargaining with your own impulses the most: morning wake-ups or evening distractions?"
+      "videoId": "Ij9EpgP34HE",
+      "publishAt": "2026-12-23T21:00:00Z",
+      "title": "Why Seneca Believed Voluntary Hardship Sets You Free",
+      "comment": "Which specific 'hard thing' have you been avoiding this week that you will tackle tomorrow morning?"
     },
     "pausedUntil": "2026-12-11",
     "shortsLog": [
@@ -859,13 +860,28 @@
       "lengthInsight": "shorter"
     },
     "docTitleHistory": [
-      "Epictetus on Why Compromise Destroys Self-Mastery",
+      "Why Seneca Believed Voluntary Hardship Sets You Free",
+      "Why Epictetus Said Compromise Destroys Your Mind",
       "Why Marcus Aurelius Called Weakness a Choice",
       "Why Your 4 AM Ritual Is Killing Your Focus (Stoic Truth)",
       "Why Avoiding Hard Work Is Secretly Destroying You (Stoic Truth) | Discipline & Stoicism",
       "Why Your Phone Is Killing Your Focus (And How to Reclaim It) | Discipline & Stoicism",
       "What Stoics Know About Failure That You Don't",
-      "Why Comfort Is Secretly Destroying You (Stoic Truth)"
+      "Why Comfort Is Secretly Destroying You (Stoic Truth)",
+      "Epictetus on Why Compromise Destroys Self-Mastery"
+    ],
+    "subjectHistory": [
+      {
+        "t": "Why Seneca Believed Voluntary Hardship Sets You Free",
+        "tags": [
+          "seneca",
+          "hard things",
+          "stoic mindset",
+          "overcoming comfort"
+        ],
+        "kind": "doc",
+        "at": "2026-12-23T21:00:00Z"
+      }
     ]
   },
   "ankahi-tareekh": {
