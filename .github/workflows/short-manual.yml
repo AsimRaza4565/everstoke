@@ -7,6 +7,10 @@ on:
         description: "channel slug (ankahi-tareekh, everstoke, or diffday)"
         required: true
         default: "ankahi-tareekh"
+      no_upload:
+        description: "render only, skip YouTube upload (true/false)"
+        required: false
+        default: "false"
 
 permissions:
   contents: write
@@ -110,7 +114,10 @@ jobs:
           GH_REPO: ${{ github.repository }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
-        run: node channel-pipeline.mjs "$SLUG" --no-episode --force
+        run: |
+          EXTRA=""
+          if [ "${{ inputs.no_upload }}" = "true" ]; then EXTRA="--no-upload"; fi
+          node channel-pipeline.mjs "$SLUG" --no-episode --force $EXTRA
 
       - name: ♻️ Merge prior unposted IG reels before saving queue
         if: ${{ hashFiles(format('fb-outbox/{0}/*.json*', inputs.channel)) != '' }}
