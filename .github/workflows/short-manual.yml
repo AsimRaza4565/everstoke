@@ -1,0 +1,151 @@
+name: 🎬 Manual Short Run
+
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: "channel slug (ankahi-tareekh, everstoke, or diffday)"
+        required: true
+        default: "ankahi-tareekh"
+
+permissions:
+  contents: write
+  issues: write
+  actions: read
+
+concurrency:
+  group: channel-production
+  cancel-in-progress: false
+
+jobs:
+  produce-short:
+    name: Produce Short (${{ inputs.channel }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      SLUG: ${{ inputs.channel }}
+    steps:
+      - name: 📥 Checkout
+        uses: actions/checkout@v4
+
+      - name: 🔄 Sync latest state from main
+        run: git pull --rebase --autostash origin main || { git rebase --abort 2>/dev/null || true; }
+
+      - name: 💾 Restore Pixabay 4K clip pool
+        uses: actions/cache@v4
+        with:
+          path: pixabay-pool
+          key: pixabay-pool-v1
+
+      - name: ⚙️ Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: 📦 Install Node Dependencies
+        run: npm install
+
+      - name: 🔊 Setup FFmpeg
+        uses: ./.github/actions/setup-ffmpeg
+
+      - name: 🎨 Setup Render Environment
+        uses: ./.github/actions/setup-render
+
+      - name: 🎯 Cache word-timing model
+        if: ${{ inputs.channel == 'diffday' }}
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: whisper-base-en-v1
+
+      - name: 🎯 Install word timing (faster-whisper)
+        if: ${{ inputs.channel == 'diffday' }}
+        run: |
+          python3 -m pip install --quiet faster-whisper || true
+          echo "YT_ALIGN_PYTHON=$(command -v python3)" >> "$GITHUB_ENV"
+
+      - name: 🎬 Cache Playwright Chromium (Diffday motion visuals)
+        if: ${{ inputs.channel == 'diffday' }}
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ hashFiles('package-lock.json') }}
+
+      - name: 🎬 Install Playwright Chromium (Diffday motion visuals)
+        if: ${{ inputs.channel == 'diffday' }}
+        run: npx playwright-core install chromium --with-deps || npx playwright-core install chromium || true
+
+      - name: 🔑 Resolve this channel's token
+        env:
+          YT_TOKEN_EVERSTOKE: ${{ secrets.YT_TOKEN_EVERSTOKE }}
+          YT_TOKEN_ANKAHI_TAREEKH: ${{ secrets.YT_TOKEN_ANKAHI_TAREEKH }}
+          YT_TOKEN_DIFFDAY: ${{ secrets.YT_TOKEN_DIFFDAY }}
+        run: |
+          ENV_NAME="YT_TOKEN_$(echo "$SLUG" | tr '[:lower:]' '[:upper:]' | tr '-' '_')"
+          DYN_TOKEN="${!ENV_NAME:-}"
+          if [ -z "$DYN_TOKEN" ]; then
+            echo "::error::secret ${ENV_NAME} is missing — connect the channel in Studio first"
+            exit 1
+          fi
+          echo "${ENV_NAME}=${DYN_TOKEN}" >> "$GITHUB_ENV"
+
+      - name: 🚀 Produce & Schedule Short
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_ANKAHI_TAREEKH: ${{ secrets.GEMINI_API_KEY_ANKAHI_TAREEKH }}
+          GEMINI_API_KEY_ANKAHI_TAREEKH_2: ${{ secrets.GEMINI_API_KEY_ANKAHI_TAREEKH_2 }}
+          GEMINI_API_KEY_ANKAHI_VISION: ${{ secrets.GEMINI_API_KEY_ANKAHI_VISION }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          GEMINI_API_KEY_DIFFDAY: ${{ secrets.GEMINI_API_KEY_DIFFDAY }}
+          DAILY_DEV_TOKEN: ${{ secrets.DAILY_DEV_TOKEN }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY }}
+          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: node channel-pipeline.mjs "$SLUG" --no-episode --force
+
+      - name: ♻️ Merge prior unposted IG reels before saving queue
+        if: ${{ hashFiles(format('fb-outbox/{0}/*.json*', inputs.channel)) != '' }}
+        uses: actions/cache/restore@v4
+        with:
+          path: fb-outbox/${{ inputs.channel }}
+          key: ig-outbox-restore-${{ inputs.channel }}-${{ github.run_id }}
+          restore-keys: |
+            ig-outbox-${{ inputs.channel }}-
+            ig-outbox-${{ inputs.channel }}-sweep-
+
+      - name: 🧹 Prune episodes and already-posted IG reels
+        if: ${{ hashFiles(format('fb-outbox/{0}/*', inputs.channel)) != '' }}
+        run: node ig-crosspost.mjs --prune
+
+      - name: 📦 Keep reels for IG slot poster
+        if: ${{ hashFiles(format('fb-outbox/{0}/*.json*', inputs.channel)) != '' }}
+        uses: actions/cache/save@v4
+        with:
+          path: fb-outbox/${{ inputs.channel }}
+          key: ig-outbox-${{ inputs.channel }}-${{ github.run_id }}
+
+      - name: 💾 Commit publishing state
+        run: |
+          git config user.name "everstoke-bot"
+          git config user.email "bot@everstoke.local"
+          git add yt-mcp/state/ yt-mcp/schedule-state.json yt-mcp/studio-channels.json yt-mcp/clip-library-usage.json 2>/dev/null || git add yt-mcp/state/ yt-mcp/schedule-state.json yt-mcp/studio-channels.json || true
+          git diff --cached --quiet || git commit -m "manual short ${SLUG} state [skip ci]"
+          git pull --rebase --autostash -X theirs origin main || { git rebase --abort 2>/dev/null || true; }
+          git push || echo "::warning::state push failed for ${SLUG} — state stays local to this run"
+
+      - name: 📣 Tell Slack this job failed
+        if: ${{ failure() || cancelled() }}
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          JOB_STATUS: ${{ job.status }}
+          GH_TOKEN: ${{ github.token }}
+        run: node slack-notify.mjs run-failed
