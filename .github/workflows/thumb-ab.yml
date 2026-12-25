@@ -15,7 +15,6 @@ permissions:
 jobs:
   swap:
     name: Swap due A/B variants
-    if: false # temporarily paused for 24h cooldown
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
