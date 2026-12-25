@@ -16,8 +16,8 @@
     "comment": "Agar Shah Ismail ke paas bhi barood hota, to kya 1514 ki jung ka natija badal sakta tha? Apni raye niche likhen."
   },
   "uploadsToday": {
-    "date": "2026-12-24",
-    "count": 1
+    "date": "2026-12-25",
+    "count": 4
   },
   "lastRunDate": "2026-12-24",
   "healedDate": "2026-12-06",
@@ -116,13 +116,33 @@
     {
       "t": "Italy Ki Gumshuda Muslim Emirate",
       "at": "2026-12-25T15:00:00Z"
+    },
+    {
+      "t": "Italy Mein 24 Saal Ki Muslim Hukumat",
+      "at": "2026-12-28T15:00:00Z"
+    },
+    {
+      "t": "Duniya Jise Sikandar Ka Taboot Samjhti Rahi",
+      "at": "2026-12-29T15:00:00Z"
+    },
+    {
+      "t": "Dushman Ki Bahaduri Ka Saboot",
+      "at": "2026-12-30T15:00:00Z"
+    },
+    {
+      "t": "16 Saala Larke Ki Azeem Qurbani",
+      "at": "2026-12-31T15:00:00Z"
+    },
+    {
+      "t": "Sultan Suleiman Ka Gumshuda Dil",
+      "at": "2027-01-01T15:00:00Z"
     }
   ],
   "lastVideos": [
     {
       "videoId": "XeEHuOBXf2w",
-      "publishAt": "2026-12-25T15:00:00Z",
-      "title": "Italy Ki Gumshuda Muslim Emirate",
+      "publishAt": "2026-12-28T15:00:00Z",
+      "title": "Italy Mein 24 Saal Ki Muslim Hukumat",
       "comment": "Is kahani ka kaun sa lamha aapko sab se hairat angez laga? Agli kahani kis par ho, comment mein batayein 👇"
     }
   ],
@@ -183,6 +203,70 @@
         "forgotten muslim rulers"
       ],
       "at": "2026-12-25T15:00:00Z"
+    },
+    {
+      "t": "Italy Mein 24 Saal Ki Muslim Hukumat",
+      "subject": "Emirate of Bari 847-871 Amir Sawdan southern Italy Muslim rule",
+      "tags": [
+        "emir sawdan",
+        "emirate of bari",
+        "forgotten muslim rulers",
+        "history in urdu",
+        "history shorts",
+        "italy muslim history",
+        "tareekh",
+        "tareekhi kahaniyan",
+        "urdu documentary",
+        "urdu history"
+      ],
+      "at": "2026-12-28T15:00:00Z"
+    },
+    {
+      "t": "Duniya Jise Sikandar Ka Taboot Samjhti Rahi",
+      "subject": "Alexander Sarcophagus Sidon 1887 Abdalonymus",
+      "tags": [
+        "alexander sarcophagus",
+        "sikandar e azam ka taboot",
+        "1887 sidon discovery",
+        "abdalonymus",
+        "ottoman history",
+        "istanbul archaeology museum",
+        "hindi history",
+        "ankahi tareekh"
+      ],
+      "at": "2026-12-29T15:00:00Z"
+    },
+    {
+      "t": "Dushman Ki Bahaduri Ka Saboot",
+      "subject": "Jalaluddin Khwarazm Shah Genghis Khan Indus 1221",
+      "tags": [
+        "battle of the indus",
+        "genghis khan",
+        "jalaluddin khwarazm shah",
+        "mongol empire"
+      ],
+      "at": "2026-12-30T15:00:00Z"
+    },
+    {
+      "t": "16 Saala Larke Ki Azeem Qurbani",
+      "subject": "Patta Sisodia Chittorgarh Siege 1567 Akbar",
+      "tags": [
+        "akbar the great",
+        "chittorgarh siege",
+        "mughal history",
+        "patta sisodia"
+      ],
+      "at": "2026-12-31T15:00:00Z"
+    },
+    {
+      "t": "Sultan Suleiman Ka Gumshuda Dil",
+      "subject": "Sultan Suleiman Szigetvar 1566 buried heart",
+      "tags": [
+        "ottoman empire",
+        "sultan suleiman",
+        "szigetvar"
+      ],
+      "at": "2027-01-01T15:00:00Z"
     }
   ]
 }
