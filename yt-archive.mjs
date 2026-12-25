@@ -8,22 +8,31 @@ import fs from 'node:fs';
 function ghRepo() { return process.env.GH_REPO || 'AsimRaza4565/everstoke'; }
 function ghToken() { return process.env.GH_TOKEN || process.env.GITHUB_PAT || ''; }
 
+function authHeaders(accept) {
+  const tok = ghToken();
+  return {
+    ...(tok ? { Authorization: `Bearer ${tok}` } : {}),
+    ...(accept ? { Accept: accept } : {}),
+    'User-Agent': 'quarry-archive',
+  };
+}
+
 async function ghApi(pathname) {
   const r = await fetch(`https://api.github.com/repos/${ghRepo()}/${pathname}`, {
-    headers: { Authorization: `Bearer ${ghToken()}`, Accept: 'application/vnd.github+json', 'User-Agent': 'quarry-archive' },
+    headers: authHeaders('application/vnd.github+json'),
   });
   if (!r.ok) throw new Error(`gh api ${pathname}: HTTP ${r.status}`);
   return r.json();
 }
 
-async function findArchiveAsset(videoId) {
+export async function findArchiveAsset(videoId) {
   for (let page = 1; page <= 3; page++) {
     const rels = await ghApi(`releases?per_page=30&page=${page}`);
     if (!Array.isArray(rels) || !rels.length) break;
     for (const rel of rels) {
       if (!String(rel.tag_name || '').startsWith('archive-')) continue;
       const a = (rel.assets || []).find((x) => x.name === `${videoId}.mp4`);
-      if (a) return { url: a.url, tag: rel.tag_name };
+      if (a) return { url: a.url, downloadUrl: a.browser_download_url, tag: rel.tag_name };
     }
   }
   return null;
@@ -34,7 +43,7 @@ export async function downloadFromArchive(videoId, outFile, log = () => {}) {
   const hit = await findArchiveAsset(videoId);
   if (!hit) return false;
   const res = await fetch(hit.url, {
-    headers: { Authorization: `Bearer ${ghToken()}`, Accept: 'application/octet-stream', 'User-Agent': 'quarry-archive' },
+    headers: authHeaders('application/octet-stream'),
     redirect: 'follow',
   });
   if (!res.ok) throw new Error(`archive download HTTP ${res.status}`);

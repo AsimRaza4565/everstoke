@@ -4,10 +4,22 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { selectNextIgSlot, pendingIgInjects, IG_INJECT_MAX_AGE_MS } from '../lib/ig-format.mjs';
+import {
+  selectNextIgSlot,
+  pendingIgInjects,
+  IG_INJECT_MAX_AGE_MS,
+  resolveOutboxVideoId,
+  applyLiveYouTubeMeta,
+  buildIgCaption,
+} from '../lib/ig-format.mjs';
 
 const at = (iso) => Date.parse(iso);
-const entry = (stamp, title, publishAt) => ({ filename: `${stamp}.json`, meta: { title, publishAt, slug: 'everstoke' }, videoExists: true, fileBytes: 5e6 });
+const entry = (stamp, title, publishAt, extra = {}) => ({
+  filename: `${stamp}.json`,
+  meta: { title, publishAt, slug: 'everstoke', ...extra },
+  videoExists: true,
+  fileBytes: 5e6,
+});
 
 test('skipTitles: a reel the owner removed is never chosen, and is reported so the poster marks it done', () => {
   const entries = [entry('100-s0', 'Can You Reset Your Mind?', '2026-12-10T22:35:00Z'), entry('200-s0', 'Why Franklin Woke Up At Five', '2026-12-10T22:35:00Z')];
@@ -38,4 +50,82 @@ test('the committed hand-over list and skip list parse, and the workflow queues 
   const wf = fs.readFileSync('.github/workflows/ig-slot-poster.yml', 'utf8');
   assert.ok(wf.indexOf('node ig-inject.mjs') < wf.indexOf('node ig-crosspost.mjs --one'));
   assert.equal((wf.match(/Restore everstoke reels/g) || []).length, 1, 'one restore step (the duplicate save always failed)');
+  assert.ok(wf.includes('ig-slot-ankahi'), 'workflow routes dedicated Ankahi IG slot');
+  assert.ok(wf.includes('YT_TOKEN_ANKAHI_TAREEKH'), 'workflow exposes YouTube tokens for live sync');
+  assert.ok(wf.includes('YT_TOKEN_EVERSTOKE'), 'workflow exposes Everstoke YouTube token for live sync');
+});
+
+test('resolveOutboxVideoId prefers meta.videoId and falls back to lastVideos / shortLogs match', () => {
+  const state = {
+    lastVideos: [
+      { videoId: 'vid-by-at', publishAt: '2026-12-25T15:00:00Z', title: 'Old Cached Title' },
+      { videoId: 'vid-by-title', publishAt: '2026-12-26T15:00:00Z', title: 'Exact Title Match' },
+    ],
+    shortLogs: [
+      { videoId: 'vid-from-log', at: '2026-12-21T22:35:00Z', title: 'How Cato Chose Virtue Over Caesar' },
+    ],
+  };
+  assert.equal(resolveOutboxVideoId({ videoId: 'direct-id', publishAt: '2026-12-25T15:00:00Z' }, state), 'direct-id');
+  assert.equal(resolveOutboxVideoId({ publishAt: '2026-12-25T15:00:00Z', title: 'Edited' }, state), 'vid-by-at');
+  assert.equal(resolveOutboxVideoId({ publishAt: '2026-12-27T15:00:00Z', title: '  exact title match  ' }, state), 'vid-by-title');
+  assert.equal(resolveOutboxVideoId({ publishAt: '2026-12-21T22:35:00Z', title: 'Renamed Later' }, state), 'vid-from-log');
+  assert.equal(resolveOutboxVideoId({ publishAt: '2026-12-29T15:00:00Z', title: 'Missing' }, state), null);
+});
+
+test('applyLiveYouTubeMeta syncs YT Studio edits, skips deleted videos, and defers postponed Ankahi Shorts', () => {
+  const baseAnkahi = entry('100-s0', 'Old Cache Title', '2026-12-25T15:00:00Z', {
+    slug: 'ankahi-tareekh',
+    videoId: 'yt-1',
+    description: 'Old Desc\n#shorts',
+  });
+
+  // 1) Deleted on YT -> skippedDeleted
+  const deletedEntry = applyLiveYouTubeMeta(baseAnkahi, null, { hasLiveLookup: true, slug: 'ankahi-tareekh' });
+  const delRes = selectNextIgSlot([deletedEntry], new Set(), { nowMs: at('2026-12-25T15:05:00Z') });
+  assert.equal(delRes.chosen, null);
+  assert.equal(delRes.skippedDeleted.length, 1);
+
+  // 2) Postponed in YT Studio (still private, moved or awaiting publish) -> deferred for Ankahi
+  const postponedAnkahi = applyLiveYouTubeMeta(baseAnkahi, {
+    id: 'yt-1',
+    snippet: { title: 'Updated Studio Title', description: 'Updated body', publishedAt: '2026-12-25T01:07:00Z' },
+    status: { privacyStatus: 'private', publishAt: '2026-12-25T15:30:00Z' },
+  }, { hasLiveLookup: true, slug: 'ankahi-tareekh' });
+  const postRes = selectNextIgSlot([postponedAnkahi], new Set(), { nowMs: at('2026-12-25T15:05:00Z') });
+  assert.equal(postRes.chosen, null);
+  assert.equal(postRes.deferred.length, 1);
+  assert.equal(postRes.deferred[0].ytPrivacyStatus, 'private');
+
+  // 3) Private unscheduled draft (no publishAt) -> deferred even for Everstoke
+  const everstokeDraft = applyLiveYouTubeMeta(
+    entry('200-s0', 'Old Stoic Title', '2026-12-25T22:35:00Z', { slug: 'everstoke', videoId: 'yt-e1' }),
+    { id: 'yt-e1', snippet: { title: 'New Stoic Title', description: 'New body', publishedAt: '2026-12-25T01:07:00Z' }, status: { privacyStatus: 'private' } },
+    { hasLiveLookup: true, slug: 'everstoke' },
+  );
+  assert.equal(selectNextIgSlot([everstokeDraft], new Set(), { nowMs: at('2026-12-25T22:20:00Z') }).chosen, null);
+
+  // 4) Everstoke scheduled for 22:35 UTC at 22:20 UTC (15m lead) -> posts with updated YT Studio metadata
+  const everstokeReady = applyLiveYouTubeMeta(
+    entry('201-s0', 'Old Stoic Title', '2026-12-25T22:35:00Z', { slug: 'everstoke', videoId: 'yt-e2' }),
+    { id: 'yt-e2', snippet: { title: 'Edited Stoic Title', description: 'Fresh Studio hook\n\n#shorts' }, status: { privacyStatus: 'private', publishAt: '2026-12-25T22:35:00Z' } },
+    { hasLiveLookup: true, slug: 'everstoke' },
+  );
+  const evRes = selectNextIgSlot([everstokeReady], new Set(), { nowMs: at('2026-12-25T22:20:00Z') });
+  assert.equal(evRes.chosen?.meta.title, 'Edited Stoic Title');
+  const cap = buildIgCaption(evRes.chosen.meta, '#motivation #discipline');
+  assert.ok(cap.startsWith('Edited Stoic Title'));
+  assert.ok(cap.includes('Fresh Studio hook'));
+  assert.ok(!cap.includes('#shorts'));
+
+  // 5) Public Ankahi -> posts with updated YT Studio metadata, and skipTitles still catches old cached title
+  const liveAnkahi = applyLiveYouTubeMeta(baseAnkahi, {
+    id: 'yt-1',
+    snippet: { title: 'Updated Studio Title', description: 'Fresh Urdu story\n#historyshorts' },
+    status: { privacyStatus: 'public', publishAt: '2026-12-25T15:00:10Z' },
+  }, { hasLiveLookup: true, slug: 'ankahi-tareekh' });
+  const pubRes = selectNextIgSlot([liveAnkahi], new Set(), { nowMs: at('2026-12-25T15:05:00Z') });
+  assert.equal(pubRes.chosen?.meta.title, 'Updated Studio Title');
+  const skippedByOldTitle = selectNextIgSlot([liveAnkahi], new Set(), { nowMs: at('2026-12-25T15:05:00Z'), skipTitles: ['Old Cache Title'] });
+  assert.equal(skippedByOldTitle.chosen, null);
+  assert.equal(skippedByOldTitle.skippedTitle.length, 1);
 });

@@ -540,7 +540,9 @@ if (RUN_SHORTS) {
       igVideoFile = `fb-outbox/${slug}/${stamp}.ig.mp4`;
       try { fs.writeFileSync(igVideoFile, out.igBuffer); } catch (e) { igVideoFile = undefined; console.log(`  [IG cut] not saved: ${e.message}`); }
     }
-    fs.writeFileSync(`fb-outbox/${slug}/${stamp}.json`, JSON.stringify({ videoFile: mp4Path, ...(igVideoFile ? { igVideoFile } : {}), publishAt, title: meta.title, description: meta.description, tags: meta.tags, slug }, null, 2));
+    const outboxJsonPath = `fb-outbox/${slug}/${stamp}.json`;
+    const outboxMeta = { videoFile: mp4Path, ...(igVideoFile ? { igVideoFile } : {}), publishAt, title: meta.title, description: meta.description, tags: meta.tags, slug };
+    fs.writeFileSync(outboxJsonPath, JSON.stringify(outboxMeta, null, 2));
     seenThisRun.push(meta.title);
     const res = await yt.videos.insert({
       part: ['snippet', 'status'],
@@ -554,6 +556,7 @@ if (RUN_SHORTS) {
       media: { body: Readable.from(out.buffer) }
     });
     const videoId = res.data.id;
+    try { fs.writeFileSync(outboxJsonPath, JSON.stringify({ ...outboxMeta, videoId }, null, 2)); } catch { }
     // #99 shared-pool ledger: count this successful upload (persisted by the
     // end-of-run state write below, which spreads state[slug])
     state[slug] = state[slug] || {};
@@ -573,6 +576,9 @@ if (RUN_SHORTS) {
     try {
       if (process.env.GH_TOKEN || process.env.GITHUB_PAT) {
         await archiveUpload(videoId, `fb-outbox/${slug}/${stamp}.mp4`, (m) => console.log('  ' + m));
+        if (igVideoFile && fs.existsSync(igVideoFile)) {
+          await archiveUpload(`${videoId}.ig`, igVideoFile, (m) => console.log('  ' + m));
+        }
       }
     } catch (e) { console.log(`  [archive] skipped: ${String(e.message).slice(0, 60)}`); }
     results.push({ videoId, publishAt, title: meta.title, comment: b.firstComment || `Which one hit hardest? 👇` });

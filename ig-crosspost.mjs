@@ -4,11 +4,21 @@
 //        node ig-crosspost.mjs <video.mp4> <slug>    # post one file now
 import fs from 'node:fs';
 import path from 'node:path';
+import { google } from 'googleapis';
 import { hostImagePublicly } from './threads-publisher.mjs';
-import { buildIgCaption, buildIgMediaPayload, isIgReelEligible, selectNextIgSlot } from './lib/ig-format.mjs';
+import {
+  applyLiveYouTubeMeta,
+  buildIgCaption,
+  buildIgMediaPayload,
+  isIgReelEligible,
+  resolveOutboxVideoId,
+  selectNextIgSlot,
+} from './lib/ig-format.mjs';
+import { loadChannelState } from './lib/state.mjs';
+import { findArchiveAsset } from './yt-archive.mjs';
 import { channelName, igFailedText, postSlack, publishedText } from './lib/slack.mjs';
 
-import { loadEnv } from './lib/env.mjs';
+import { loadEnv, envOf } from './lib/env.mjs';
 loadEnv();
 const FB_PAGE_TOKEN = process.env.FB_PAGE_TOKEN || '';
 
@@ -142,25 +152,41 @@ async function postIgReel(slug, videoBuffer, meta, { onError } = {}) {
   const usedIgCut = hasIgCut(meta) || meta?.isIgCut === true;
   let creationId = null;
 
-  console.log('  [ig] hosting video publicly...');
-  const hosted = await hostImagePublicly(videoBuffer, 'video/mp4', 'reel.mp4');
-  if (hosted) {
+  if (meta?.releaseVideoUrl) {
+    console.log(`  [ig] trying direct release asset URL...`);
     const created = await createIgContainer(igId, pageToken, buildIgMediaPayload({
       slug,
       mediaType,
       caption,
-      videoUrl: hosted,
+      videoUrl: meta.releaseVideoUrl,
       usedIgCut,
     }), onError);
     if (created?.id && await waitForIgContainer(pageToken, created.id, onError)) {
       creationId = created.id;
     }
-  } else {
-    console.log('  ✗ IG: public hosting unavailable');
   }
 
-  if (!creationId) {
-    creationId = await createResumableReelContainer(igId, pageToken, videoBuffer, mediaType, caption, { slug, usedIgCut, onError });
+  if (!creationId && videoBuffer) {
+    console.log('  [ig] hosting video publicly...');
+    const hosted = await hostImagePublicly(videoBuffer, 'video/mp4', 'reel.mp4');
+    if (hosted) {
+      const created = await createIgContainer(igId, pageToken, buildIgMediaPayload({
+        slug,
+        mediaType,
+        caption,
+        videoUrl: hosted,
+        usedIgCut,
+      }), onError);
+      if (created?.id && await waitForIgContainer(pageToken, created.id, onError)) {
+        creationId = created.id;
+      }
+    } else {
+      console.log('  ✗ IG: public hosting unavailable');
+    }
+
+    if (!creationId) {
+      creationId = await createResumableReelContainer(igId, pageToken, videoBuffer, mediaType, caption, { slug, usedIgCut, onError });
+    }
   }
   if (!creationId) return null;
 
@@ -189,7 +215,131 @@ function igVideoOf(meta) {
   return hasIgCut(meta) ? meta.igVideoFile : meta.videoFile;
 }
 
+function channelAuth(slug) {
+  const raw = envOf(`YT_TOKEN_${slug.toUpperCase().replace(/-/g, '_')}`)
+    || (fs.existsSync(path.join('yt-mcp', 'channels', slug, 'token.json'))
+      ? fs.readFileSync(path.join('yt-mcp', 'channels', slug, 'token.json'), 'utf8') : '');
+  const t = JSON.parse(raw || '{}');
+  if (!t.refresh_token) throw new Error(`no YT token for ${slug}`);
+  const clientId = envOf('YOUTUBE_CLIENT_ID');
+  const clientSecret = envOf('YOUTUBE_CLIENT_SECRET');
+  if (!clientId || !clientSecret) throw new Error('missing YOUTUBE_CLIENT_ID/SECRET');
+  const a = new google.auth.OAuth2(clientId, clientSecret);
+  a.setCredentials({ refresh_token: t.refresh_token });
+  return a;
+}
+
+// Fetch live YT snippet + status in one batch call per channel (1 quota unit/50 IDs).
+// Returns null if YouTube auth/API is unavailable so callers can fail gracefully.
+async function fetchYouTubeMap(slug, videoIds) {
+  const ids = [...new Set((videoIds || []).filter(Boolean))];
+  if (!ids.length) return {};
+  try {
+    const yt = google.youtube({ version: 'v3', auth: channelAuth(slug) });
+    const byId = Object.fromEntries(ids.map((id) => [id, null]));
+    for (let i = 0; i < ids.length; i += 50) {
+      const r = await yt.videos.list({ part: ['snippet', 'status'], id: ids.slice(i, i + 50) });
+      for (const item of r.data.items || []) byId[item.id] = item;
+    }
+    return byId;
+  } catch (e) {
+    console.log(`[ig] ${slug}: live YouTube check unavailable (${String(e?.message || e).slice(0, 100)}) — using cached metadata`);
+    return null;
+  }
+}
+
+function parseFlagValue(argv, flag) {
+  const idx = argv.indexOf(flag);
+  if (idx !== -1 && argv[idx + 1] && !argv[idx + 1].startsWith('--')) return argv[idx + 1].trim();
+  const eq = argv.find((a) => a.startsWith(`${flag}=`));
+  return eq ? eq.slice(flag.length + 1).trim() : '';
+}
+
+function markOutboxSkipped(dir, st, item, dirPath, reason) {
+  console.log(`[ig] ${dir}: ${reason} (${item.videoId || item.filename})`);
+  st[dir] = st[dir] || { posted: [] };
+  if (!st[dir].posted.includes(item.stampKey)) st[dir].posted.push(item.stampKey);
+  if (st[dir].posted.length > 12) st[dir].posted = st[dir].posted.slice(-12);
+  saveSlotState(st);
+  if (dirPath && item.filename) {
+    try { fs.renameSync(path.join(dirPath, item.filename), path.join(dirPath, item.filename) + '.done'); } catch { }
+  }
+}
+
+async function findRecentIgMatch(slug, title) {
+  const want = String(title || '').trim();
+  if (!want) return null;
+  try {
+    const { token: dedupToken, igId: dedupIg } = await getPageToken(PAGE_MAP[slug] || '');
+    if (!dedupToken || !dedupIg) return null;
+    const mRes = await fetch(`https://graph.facebook.com/v21.0/${dedupIg}/media?fields=id,caption&limit=15&access_token=${encodeURIComponent(dedupToken)}`);
+    const mJson = await mRes.json();
+    return (mJson.data || []).find((x) => String(x.caption || '').includes(want)) || null;
+  } catch {
+    return null;
+  }
+}
+
 // ---------- main ----------
+const ytVideoArg = parseFlagValue(process.argv, '--yt');
+if (ytVideoArg) {
+  const nonFlags = process.argv.slice(2).filter((a, i, arr) => !a.startsWith('--') && arr[i - 1] !== '--yt' && arr[i - 1] !== '--channel');
+  const slug = parseFlagValue(process.argv, '--channel') || nonFlags.find((a) => PAGE_MAP[a]) || nonFlags[0] || '';
+  if (!slug || !PAGE_MAP[slug]) {
+    console.log(`[ig] usage: node ig-crosspost.mjs --yt <videoId> <slug>`);
+    process.exit(1);
+  }
+  const ytById = await fetchYouTubeMap(slug, [ytVideoArg]);
+  const ytVideo = ytById?.[ytVideoArg];
+  if (!ytVideo) {
+    console.log(`[ig] ${slug}: YouTube video ${ytVideoArg} not found (or YT lookup unavailable)`);
+    process.exit(1);
+  }
+  const privacy = ytVideo.status?.privacyStatus;
+  if (privacy !== 'public' && !process.argv.includes('--force')) {
+    console.log(`[ig] ${slug}: ${ytVideoArg} is ${privacy} on YouTube (pass --force to post anyway)`);
+    process.exit(0);
+  }
+  const dup = !process.argv.includes('--force') ? await findRecentIgMatch(slug, ytVideo.snippet?.title) : null;
+  if (dup) {
+    console.log(`= [ig] ${slug}: already published (media ${dup.id}) — skipped`);
+    process.exit(0);
+  }
+  const igAsset = await findArchiveAsset(`${ytVideoArg}.ig`).catch(() => null);
+  const ytAsset = igAsset ? null : await findArchiveAsset(ytVideoArg).catch(() => null);
+  const asset = igAsset || ytAsset;
+  if (!asset?.downloadUrl) {
+    console.log(`[ig] ${slug}: no release archive asset found for ${ytVideoArg}`);
+    process.exit(1);
+  }
+  const meta = {
+    slug,
+    videoId: ytVideoArg,
+    title: ytVideo.snippet?.title || '',
+    description: ytVideo.snippet?.description || '',
+    tags: ytVideo.snippet?.tags || [],
+    publishAt: ytVideo.status?.publishAt || ytVideo.snippet?.publishedAt || null,
+    isIgCut: Boolean(igAsset),
+    releaseVideoUrl: asset.downloadUrl,
+  };
+  let videoBuffer = null;
+  const id = await postIgReel(slug, videoBuffer, meta, {
+    onError: async (m) => console.log(`  [ig --yt] note: ${m}`),
+  });
+  if (!id && asset.url) {
+    const tok = process.env.GH_TOKEN || process.env.GITHUB_PAT || '';
+    const dl = await fetch(asset.url, {
+      headers: { ...(tok ? { Authorization: `Bearer ${tok}` } : {}), Accept: 'application/octet-stream', 'User-Agent': 'quarry-archive' },
+      redirect: 'follow',
+    });
+    if (dl.ok) {
+      videoBuffer = Buffer.from(await dl.arrayBuffer());
+      await postIgReel(slug, videoBuffer, { ...meta, releaseVideoUrl: undefined });
+    }
+  }
+  process.exit(0);
+}
+
 const oneFile = process.argv[2];
 if (oneFile && !oneFile.startsWith('--')) {
   const slug = process.argv[3];
@@ -252,33 +402,63 @@ if (process.argv.includes('--prune')) {
 if (process.argv.includes('--one')) {
   const st = loadSlotState();
   const forceSlot = process.argv.includes('--force');
-  for (const dir of fs.existsSync('fb-outbox') ? fs.readdirSync('fb-outbox') : []) {
+  const onlyChannel = parseFlagValue(process.argv, '--channel') || String(process.env.IG_CHANNEL || '').trim();
+  const allDirs = fs.existsSync('fb-outbox')
+    ? fs.readdirSync('fb-outbox').filter((dir) => fs.statSync(path.join('fb-outbox', dir)).isDirectory())
+    : [];
+  const targetDirs = onlyChannel ? allDirs.filter((d) => d === onlyChannel) : allDirs;
+  if (onlyChannel && !targetDirs.length) {
+    console.log(`[ig] ${onlyChannel}: outbox empty — nothing pending for this slot`);
+  }
+  for (const dir of targetDirs) {
     const d = path.join('fb-outbox', dir);
-    if (!fs.statSync(d).isDirectory()) continue;
     const posted = new Set(st[dir]?.posted || []);
-    const entries = fs.readdirSync(d)
+    const channelState = loadChannelState(dir);
+    let entries = fs.readdirSync(d)
       .filter(f => (f.endsWith('.json') || f.endsWith('.fb-done')) && !f.endsWith('.done'))
       .map(f => {
         const mf = path.join(d, f);
         const m = JSON.parse(fs.readFileSync(mf, 'utf8'));
-        const vp = path.resolve(igVideoOf(m));
+        const resolvedId = resolveOutboxVideoId(m, channelState);
+        const metaWithId = resolvedId && !m.videoId ? { ...m, videoId: resolvedId } : m;
+        const vp = path.resolve(igVideoOf(metaWithId));
         const videoExists = fs.existsSync(vp);
         const fileBytes = videoExists ? fs.statSync(vp).size : 0;
-        return { filename: f, metaFile: mf, meta: m, videoPath: vp, videoExists, fileBytes };
+        return { filename: f, metaFile: mf, meta: metaWithId, videoPath: vp, videoExists, fileBytes };
       });
 
-    const { chosen, skippedIneligible, missingVideo, deferred, skippedTitle } = selectNextIgSlot(entries, posted, { force: forceSlot, skipTitles: st[dir]?.skipTitles || [] });
-    // 12-10: a reel the owner removed (its YouTube video was deleted) is marked done, never posted
+    const unpostedIds = entries
+      .filter((e) => !posted.has(e.filename.replace(/\.json.*$/, '')))
+      .map((e) => e.meta?.videoId)
+      .filter(Boolean);
+    const ytById = await fetchYouTubeMap(dir, unpostedIds);
+    if (ytById) {
+      entries = entries.map((e) => {
+        const vid = e.meta?.videoId;
+        const hasLookup = Boolean(vid && Object.prototype.hasOwnProperty.call(ytById, vid));
+        return applyLiveYouTubeMeta(e, hasLookup ? ytById[vid] : null, { hasLiveLookup: hasLookup, slug: dir });
+      });
+    }
+
+    const { chosen, skippedIneligible, missingVideo, deferred, skippedTitle, skippedDeleted } = selectNextIgSlot(entries, posted, {
+      force: forceSlot,
+      skipTitles: st[dir]?.skipTitles || [],
+    });
+    // 12-10: a reel the owner removed (or deleted on YouTube) is marked done, never posted
     for (const item of skippedTitle || []) {
-      console.log(`[ig] ${dir}: skipped by owner (${item.filename})`);
-      st[dir] = st[dir] || { posted: [] };
-      if (!st[dir].posted.includes(item.stampKey)) st[dir].posted.push(item.stampKey);
-      if (st[dir].posted.length > 12) st[dir].posted = st[dir].posted.slice(-12);
-      saveSlotState(st);
+      markOutboxSkipped(dir, st, item, d, 'skipped by owner');
+    }
+    for (const item of skippedDeleted || []) {
+      markOutboxSkipped(dir, st, item, d, 'skipped — deleted on YouTube');
     }
     for (const f of skippedIneligible) console.log(`[ig] ${dir}: skipped non-reel/oversized (${f})`);
     for (const f of missingVideo) console.log(`[ig] ${dir}: missing video for ${f} — skipped`);
-    for (const item of deferred) console.log(`[ig] ${dir}: deferred early reel (${item.filename}, scheduled ${item.publishAt})`);
+    for (const item of deferred) {
+      const why = item.ytPrivacyStatus && item.ytPrivacyStatus !== 'public'
+        ? `YT status ${item.ytPrivacyStatus}, scheduled ${item.publishAt || 'unscheduled'}`
+        : `scheduled ${item.publishAt}`;
+      console.log(`[ig] ${dir}: deferred reel (${item.filename}, ${why})`);
+    }
 
     if (!chosen) { console.log(`[ig] ${dir}: nothing pending for this slot`); continue; }
     const { metaFile, stampKey, meta, videoPath } = chosen;
@@ -286,25 +466,13 @@ if (process.argv.includes('--one')) {
     let id = null;
     // #62 idempotency: a lost media_publish response or a crash between post
     // and mark must not double-publish — recent IG media captions are checked
-    // first (the caption carries the same meta text every run).
-    try {
-      const { token: dedupToken, igId: dedupIg } = await getPageToken(PAGE_MAP[meta.slug] || '');
-      if (dedupToken && dedupIg) {
-        const mRes = await fetch(`https://graph.facebook.com/v21.0/${dedupIg}/media?fields=caption&limit=15&access_token=${encodeURIComponent(dedupToken)}`);
-        const mJson = await mRes.json();
-        const want = meta.title || '';
-        const hit = (mJson.data || []).find((x) => want && String(x.caption || '').includes(want));
-        if (hit) {
-          console.log(`  = [ig] already published (media ${hit.id}) — marking done`);
-          st[dir] = st[dir] || { posted: [] };
-          st[dir].posted.push(stampKey);
-          if (st[dir].posted.length > 12) st[dir].posted = st[dir].posted.slice(-12);
-          saveSlotState(st);
-          try { fs.renameSync(metaFile, metaFile + '.done'); } catch (e) { console.log(`  ⚠ [ig] mark rename failed: ${e.message} — state marks it posted`); }
-          continue;
-        }
-      }
-    } catch { }
+    // first (matching live title or pre-edit cached title).
+    const hit = (await findRecentIgMatch(meta.slug, meta.title))
+      || (meta.originalTitle && meta.originalTitle !== meta.title ? await findRecentIgMatch(meta.slug, meta.originalTitle) : null);
+    if (hit) {
+      markOutboxSkipped(dir, st, { stampKey, filename: path.basename(metaFile), videoId: hit.id }, path.dirname(metaFile), `already published (media ${hit.id})`);
+      continue;
+    }
     let lastErr = '';
     for (let a = 1; a <= 2 && !id; a++) {
       try { id = await postIgReel(meta.slug, fs.readFileSync(videoPath), meta, { onError: (m) => { lastErr = m; } }); }
