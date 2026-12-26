@@ -1,11 +1,10 @@
 {
   "uploadsToday": {
-    "date": "2026-12-23",
+    "date": "2026-12-25",
     "count": 1
   },
-  "lastRunDate": "2026-12-22",
+  "lastRunDate": "2026-12-26",
   "usedTrendSeeds": [
-    "The Freedom of Doing What You Hate — A Zen Monk Explains",
     "The 2-Minute Habit Killing Your Study Focus ⚠️ #shorts #studytips #students",
     "The Strength to Stand Again: Rise Stronger After Failure",
     "Day 29 Road to recovery 💪🏻 #accident #gymbreak #minivlog #fitness #motivation #health #inspiration",
@@ -44,7 +43,8 @@
     "✒️ Rising After Failure: A Student's Resilience",
     "A Boss Rides. A Leader Pulls. 💎 #motivation #discipline #animation",
     "He Lost Everything, Yet Never Stopped Smiling 👑 | Marcus Aurelius #shorts #stoicism #mindset",
-    "🍎 Back to School: A Morning Classroom Ritual"
+    "🍎 Back to School: A Morning Classroom Ritual",
+    "🌅 Keep Rising: Finding Hope After Failure"
   ],
   "cooldownSeeds": [
     "#Stoicism#StoicQuotes #SelfRespect#Mentaliy #Philosophy#InnerPeace #Discipline#Wisdom #StoicMindset",
@@ -62,8 +62,8 @@
   ],
   "todayTopics": [
     {
-      "at": "2026-12-22",
-      "topic": "🍎 Back to School: A Morning Classroom Ritual"
+      "at": "2026-12-26",
+      "topic": "🌅 Keep Rising: Finding Hope After Failure"
     }
   ],
   "titleHistory": [
@@ -246,13 +246,17 @@
     {
       "t": "Musashi’s 1612 Island Duel",
       "at": "2026-12-22T22:35:00Z"
+    },
+    {
+      "t": "How Abraham Lincoln Rose After Total Failure",
+      "at": "2026-12-26T22:35:00Z"
     }
   ],
   "lastVideos": [
     {
-      "videoId": "0EfY4E8LuXI",
-      "publishAt": "2026-12-22T22:35:00Z",
-      "title": "Musashi’s 1612 Island Duel",
+      "videoId": "exXI1AMCv5c",
+      "publishAt": "2026-12-26T22:35:00Z",
+      "title": "How Abraham Lincoln Rose After Total Failure",
       "comment": "What would you have done in their place? 👇"
     }
   ],
@@ -285,23 +289,6 @@
   "pausedUntil": "2026-12-11",
   "shortsLog": [
     {
-      "videoId": "waFByoEWfJM",
-      "title": "How Stoics Turn Pain Into Power | Discipline & Stoicism",
-      "hook": "",
-      "subNiche": "",
-      "seed": "",
-      "beats": 0,
-      "words": 0,
-      "seconds": 38,
-      "at": "2026-11-17T22:35:40Z",
-      "views": 3,
-      "engagedViews": 1,
-      "avgSec": 6,
-      "avgPct": 16.6,
-      "subsGained": 0,
-      "stayPct": 33.3
-    },
-    {
       "videoId": "q2UZoblLO4o",
       "title": "Dopamine Detox For Instant Focus | Discipline & Stoicism",
       "hook": "",
@@ -328,12 +315,12 @@
       "words": 0,
       "seconds": 40,
       "at": "2026-11-19T22:35:06Z",
-      "views": 5,
-      "engagedViews": 2,
-      "avgSec": 23,
-      "avgPct": 59,
+      "views": 2,
+      "engagedViews": 1,
+      "avgSec": 2,
+      "avgPct": 5.3,
       "subsGained": 0,
-      "stayPct": 40
+      "stayPct": 50
     },
     {
       "videoId": "1lrA_k4ryP8",
@@ -363,11 +350,11 @@
       "seconds": 42,
       "at": "2026-11-21T22:35:28Z",
       "views": 5,
-      "engagedViews": 2,
-      "avgSec": 20,
-      "avgPct": 49.3,
+      "engagedViews": 1,
+      "avgSec": 41,
+      "avgPct": 98.5,
       "subsGained": 0,
-      "stayPct": 40
+      "stayPct": 20
     },
     {
       "videoId": "M4jrRkFpquw",
@@ -379,10 +366,10 @@
       "words": 0,
       "seconds": 41,
       "at": "2026-11-23T22:35:17Z",
-      "views": 161,
-      "engagedViews": 83,
-      "avgSec": 29,
-      "avgPct": 73.1,
+      "views": 0,
+      "engagedViews": 0,
+      "avgSec": 0,
+      "avgPct": 0,
       "subsGained": 0,
       "stayPct": 51.6
     },
@@ -396,12 +383,12 @@
       "words": 0,
       "seconds": 38,
       "at": "2026-11-24T22:35:35Z",
-      "views": 232,
-      "engagedViews": 72,
-      "avgSec": 27,
-      "avgPct": 72,
+      "views": 1,
+      "engagedViews": 1,
+      "avgSec": 5,
+      "avgPct": 15,
       "subsGained": 0,
-      "stayPct": 31
+      "stayPct": 100
     },
     {
       "videoId": "OClwq3_rIRc",
@@ -413,12 +400,12 @@
       "words": 0,
       "seconds": 38,
       "at": "2026-11-25T22:35:34Z",
-      "views": 31,
-      "engagedViews": 15,
-      "avgSec": 45,
-      "avgPct": 119.1,
+      "views": 5,
+      "engagedViews": 1,
+      "avgSec": 256,
+      "avgPct": 673.9,
       "subsGained": 0,
-      "stayPct": 48.4
+      "stayPct": 20
     },
     {
       "videoId": "vIZxrdvDFY8",
@@ -430,12 +417,12 @@
       "words": 0,
       "seconds": 38,
       "at": "2026-11-26T22:35:28Z",
-      "views": 42,
-      "engagedViews": 14,
-      "avgSec": 16,
-      "avgPct": 42.2,
+      "views": 6,
+      "engagedViews": 3,
+      "avgSec": 29,
+      "avgPct": 77.1,
       "subsGained": 0,
-      "stayPct": 33.3
+      "stayPct": 50
     },
     {
       "videoId": "8PtbZQzQ0do",
@@ -447,12 +434,12 @@
       "words": 0,
       "seconds": 38,
       "at": "2026-11-27T22:35:22Z",
-      "views": 163,
-      "engagedViews": 66,
-      "avgSec": 27,
-      "avgPct": 73,
+      "views": 42,
+      "engagedViews": 18,
+      "avgSec": 25,
+      "avgPct": 66.5,
       "subsGained": 0,
-      "stayPct": 40.5
+      "stayPct": 42.9
     },
     {
       "videoId": "HqlekR9DkB8",
@@ -651,12 +638,12 @@
       "words": 0,
       "seconds": 38,
       "at": "2026-12-12T22:35:05Z",
-      "views": 485,
-      "engagedViews": 205,
+      "views": 487,
+      "engagedViews": 207,
       "avgSec": 22,
-      "avgPct": 58.7,
+      "avgPct": 58.4,
       "subsGained": 2,
-      "stayPct": 42.3
+      "stayPct": 42.5
     },
     {
       "videoId": "H3lwSOjcEw8",
@@ -719,12 +706,12 @@
       "words": 81,
       "seconds": 26.6,
       "at": "2026-12-17T22:35:00Z",
-      "views": 49,
+      "views": 50,
       "engagedViews": 20,
       "avgSec": 12,
       "avgPct": 45.6,
       "subsGained": 0,
-      "stayPct": 40.8
+      "stayPct": 40
     },
     {
       "videoId": "vTfuIkl17Cw",
@@ -736,12 +723,12 @@
       "words": 51,
       "seconds": 18.2,
       "at": "2026-12-18T22:35:00Z",
-      "views": 86,
-      "engagedViews": 24,
-      "avgSec": 13,
-      "avgPct": 71.5,
+      "views": 82,
+      "engagedViews": 23,
+      "avgSec": 12,
+      "avgPct": 67.4,
       "subsGained": 0,
-      "stayPct": 27.9
+      "stayPct": 28
     },
     {
       "videoId": "-JBesM2yhhc",
@@ -754,12 +741,12 @@
       "words": 55,
       "seconds": 19.5,
       "at": "2026-12-19T22:35:00Z",
-      "views": 19,
-      "engagedViews": 5,
-      "avgSec": 14,
-      "avgPct": 74,
+      "views": 27,
+      "engagedViews": 7,
+      "avgSec": 13,
+      "avgPct": 66.5,
       "subsGained": 0,
-      "stayPct": 26.3
+      "stayPct": 25.9
     },
     {
       "videoId": "cw8m3IIqHgk",
@@ -784,27 +771,27 @@
       "words": 51,
       "seconds": 18.2,
       "at": "2026-12-22T22:35:00Z"
+    },
+    {
+      "videoId": "exXI1AMCv5c",
+      "title": "How Abraham Lincoln Rose After Total Failure",
+      "figure": "Abraham Lincoln",
+      "hook": "Your life feels like a bus heading for a cliff.",
+      "subNiche": "rise after failure stories",
+      "seed": "🌅 Keep Rising: Finding Hope After Failure",
+      "beats": 5,
+      "words": 62,
+      "seconds": 20,
+      "at": "2026-12-26T22:35:00Z"
     }
   ],
   "retentionSummary": {
     "version": 2,
-    "at": 1797925523078,
+    "at": 1798247317046,
     "analyzedCount": 3,
-    "avgStayPct": 31.7,
-    "avgWatchPct": 63.7,
+    "avgStayPct": 31.3,
+    "avgWatchPct": 59.8,
     "winners": [
-      {
-        "videoId": "-JBesM2yhhc",
-        "title": "How Leonidas Defended Thermopylae",
-        "hook": "Leonidas chose to stay and fight at Thermopylae.",
-        "subNiche": "samurai & warrior ethos",
-        "seed": "A Boss Rides. A Leader Pulls. 💎 #motivation #discipline #animation",
-        "seconds": 19.5,
-        "views": 19,
-        "stayPct": 26.3,
-        "avgPct": 74,
-        "score": 45.4
-      },
       {
         "videoId": "vTfuIkl17Cw",
         "title": "Why Was Seneca Exiled To A Remote Island?",
@@ -812,13 +799,11 @@
         "subNiche": "dopamine detox & deep focus",
         "seed": "✒️ Rising After Failure: A Student's Resilience",
         "seconds": 18.2,
-        "views": 86,
-        "stayPct": 27.9,
-        "avgPct": 71.5,
-        "score": 45.3
-      }
-    ],
-    "weakHooks": [
+        "views": 82,
+        "stayPct": 28,
+        "avgPct": 67.4,
+        "score": 43.8
+      },
       {
         "videoId": "IFcOO205pCA",
         "title": "How A Defeated General Rose After Total Failure",
@@ -826,34 +811,48 @@
         "subNiche": "mental toughness & hard things",
         "seed": "Failure Is NOT the End! ❤️ | A Father's Powerful Life Lesson",
         "seconds": 26.6,
-        "views": 49,
-        "stayPct": 40.8,
+        "views": 50,
+        "stayPct": 40,
         "avgPct": 45.6,
-        "score": 42.7
+        "score": 42.2
+      }
+    ],
+    "weakHooks": [
+      {
+        "videoId": "-JBesM2yhhc",
+        "title": "How Leonidas Defended Thermopylae",
+        "hook": "Leonidas chose to stay and fight at Thermopylae.",
+        "subNiche": "samurai & warrior ethos",
+        "seed": "A Boss Rides. A Leader Pulls. 💎 #motivation #discipline #animation",
+        "seconds": 19.5,
+        "views": 27,
+        "stayPct": 25.9,
+        "avgPct": 66.5,
+        "score": 42.1
       }
     ],
     "weakMiddles": [],
     "weakSeeds": [
-      "Failure Is NOT the End! ❤️ | A Father's Powerful Life Lesson"
+      "A Boss Rides. A Leader Pulls. 💎 #motivation #discipline #animation"
     ],
     "subNicheScores": {
       "mental toughness & hard things": {
         "count": 1,
-        "avgScore": 42.7,
-        "avgStayPct": 40.8,
+        "avgScore": 42.2,
+        "avgStayPct": 40,
         "avgWatchPct": 45.6
       },
       "dopamine detox & deep focus": {
         "count": 1,
-        "avgScore": 45.3,
-        "avgStayPct": 27.9,
-        "avgWatchPct": 71.5
+        "avgScore": 43.8,
+        "avgStayPct": 28,
+        "avgWatchPct": 67.4
       },
       "samurai & warrior ethos": {
         "count": 1,
-        "avgScore": 45.4,
-        "avgStayPct": 26.3,
-        "avgWatchPct": 74
+        "avgScore": 42.1,
+        "avgStayPct": 25.9,
+        "avgWatchPct": 66.5
       }
     },
     "lengthInsight": "shorter"
@@ -880,6 +879,11 @@
       ],
       "kind": "doc",
       "at": "2026-12-23T21:00:00Z"
+    },
+    {
+      "t": "How Abraham Lincoln Rose After Total Failure",
+      "subject": "Abraham Lincoln",
+      "at": "2026-12-26T22:35:00Z"
     }
   ]
 }
