@@ -85,14 +85,20 @@ async function channelAnalytics(slug, auth) {
     }
   } catch (e) { console.error('[split] failed:', String(e.message).slice(0, 120)); }
 
-  // audience: gender / age / top countries
-  const dim = async (dimension) => {
+  // audience: gender / age (viewerPercentage) + top countries (views)
+  const demo = async (dimension) => {
     try {
-      const rows = await report(auth, { ...base, metrics: 'views', dimensions: dimension, sort: '-views', maxResults: '10' });
+      const rows = await report(auth, { ...base, metrics: 'viewerPercentage', dimensions: dimension });
+      return rows.map((r) => ({ key: String(r[0]), pct: Number(r[1] || 0) }));
+    } catch { return []; }
+  };
+  const topCountries = async () => {
+    try {
+      const rows = await report(auth, { ...base, metrics: 'views', dimensions: 'country', sort: '-views', maxResults: '10' });
       return rows.map((r) => ({ key: String(r[0]), views: Number(r[1] || 0) }));
     } catch { return []; }
   };
-  const [gender, age, countries] = await Promise.all([dim('gender'), dim('ageGroup'), dim('country')]);
+  const [gender, age, countries] = await Promise.all([demo('gender'), demo('ageGroup'), topCountries()]);
 
   return { slug, range: 28, totals: { views, watchHours: Math.round((watchMinutes / 60) * 10) / 10, subsGained }, avgWatched: Math.round(avgWatched * 10) / 10, daily, split: { shortsViews, longViews }, audience: { gender, age, countries } };
 }
@@ -148,12 +154,27 @@ export async function GET(req) {
   }
   all.daily = [...byDate.entries()].map(([date, views]) => ({ date, views })).sort((a, b) => a.date.localeCompare(b.date));
   // aggregate audience across channels
-  const agg = (list) => {
+  const aggCountries = () => {
     const m = new Map();
-    for (const c of Object.values(channels)) for (const a of c.audience[list] || []) m.set(a.key, (m.get(a.key) || 0) + a.views);
+    for (const c of Object.values(channels)) for (const a of c.audience.countries || []) m.set(a.key, (m.get(a.key) || 0) + a.views);
     return [...m.entries()].map(([key, views]) => ({ key, views })).sort((a, b) => b.views - a.views).slice(0, 10);
   };
-  all.audience = { gender: agg('gender'), age: agg('age'), countries: agg('countries') };
+  const aggPct = (list) => {
+    const m = new Map();
+    let totalWeight = 0;
+    for (const c of Object.values(channels)) {
+      const rows = c.audience[list] || [];
+      if (!rows.length) continue;
+      const w = Math.max(c.totals?.views || 0, 1);
+      totalWeight += w;
+      for (const a of rows) m.set(a.key, (m.get(a.key) || 0) + a.pct * w);
+    }
+    if (!totalWeight) return [];
+    return [...m.entries()]
+      .map(([key, sum]) => ({ key, pct: Math.round((sum / totalWeight) * 10) / 10 }))
+      .sort((a, b) => b.pct - a.pct);
+  };
+  all.audience = { gender: aggPct('gender'), age: aggPct('age'), countries: aggCountries() };
   all.totals.watchHours = Math.round(all.totals.watchHours * 10) / 10;
   // per-channel slim map so one request can feed per-channel charts (Overview)
   const slim = {};

@@ -3,7 +3,7 @@ name: 📸 IG Reels — Slot Poster
 # IG has no scheduling API, so reels are posted HERE at fixed audience slots
 # instead of the instant a channel pipeline finishes. Each channel has its own
 # slot so Ankahi (8:05 PM PKT / 15:05 UTC) never spills over into Everstoke's
-# 3:20 AM PKT / 22:20 UTC slot, and live YT status/metadata is checked first.
+# 3:40 AM PKT / 22:40 UTC slot, and live YT status/metadata is checked first.
 # Reels are produced by the channel workflows overnight and handed over via
 # the actions cache (ig-outbox-<slug>-*).
 

@@ -1,28 +1,44 @@
-import { brands, state, trend, fbPages, ytChannels, allLogs, MODE, bustCache } from '../../../lib/data.mjs';
+import { brands, state, trend, ytChannels, allLogs, MODE, bustCache } from '../../../lib/data.mjs';
+import { readRepoJSON } from '@/lib/channels-registry';
 import { getUser } from '@/lib/route-auth';
 import { slugsForUser } from '@/lib/access';
 
 export const dynamic = 'force-dynamic';
 
-const FB_MAP = {}; // everstoke adoption: no FB pages configured (lane paused)
+const IG_HANDLES = {
+  everstoke: '@everstoke_a5h',
+  'ankahi-tareekh': '@ankahi_tareekh_a5h',
+};
 
 export async function GET(req) {
   const fresh = new URL(req.url).searchParams.get('fresh') === '1';
   if (fresh) bustCache();
-  const [fb, yt, st, logs] = await Promise.all([fbPages(), ytChannels(), state(), allLogs()]);
+  const [yt, st, logs, igState] = await Promise.all([
+    ytChannels(),
+    state(),
+    allLogs(),
+    readRepoJSON('yt-mcp/ig-state.json').catch(() => ({})),
+  ]);
   const b = brands();
   const todayStr = new Date().toISOString().slice(0, 10);
+  const isIgPausedFor = (slug) => Boolean(
+    IG_HANDLES[slug] && (
+      igState?._allPaused === true ||
+      igState?.[slug]?.paused === true ||
+      ((igState?.[slug]?.pausedUntil || '') >= todayStr)
+    )
+  );
   const channels = Object.entries(b).map(([slug, k]) => {
     const ytRow = yt.find(c => c.slug === slug) || null;
-    const fbRow = fb.find(f => f.id === FB_MAP[slug]) || null;
-    const ig = fbRow?.ig || null;
     const s = st[slug] || {};
     return {
       slug, ...k,
       active: k.active,
-        yt: ytRow ? (ytRow.error ? { error: ytRow.error } : { title: ytRow.ytTitle, handle: ytRow.ytCustomUrl, subs: ytRow.subs, views: ytRow.views, videos: ytRow.videos, error: null }) : null,
-      fb: fbRow ? { name: fbRow.name, username: fbRow.username, followers: fbRow.followers } : null,
-      ig: ig ? { username: ig.username, followers: ig.followers, posts: ig.posts } : null,
+      yt: ytRow ? (ytRow.error ? { error: ytRow.error } : { title: ytRow.ytTitle, handle: ytRow.ytCustomUrl, subs: ytRow.subs, views: ytRow.views, videos: ytRow.videos, error: null }) : null,
+      ig: null,
+      igEnabled: Boolean(IG_HANDLES[slug]),
+      igHandle: IG_HANDLES[slug] || null,
+      igPaused: isIgPausedFor(slug),
       lastRun: s.lastRunDate || null, imageDate: s.imageDate || null,
       deepdiveDate: s.deepdiveDate || null, todayVideos: (s.lastVideos || []).length,
       todayTopics: Array.isArray(s.todayTopics) ? s.todayTopics.map(t => t.topic) : null,
@@ -51,7 +67,10 @@ export async function GET(req) {
         slots: e.slots || [],
         voice: e.voice || '',
         yt: ytRow ? { title: ytRow.ytTitle, handle: ytRow.ytCustomUrl, subs: ytRow.subs, views: ytRow.views, videos: ytRow.videos, error: ytRow.error || null } : (ytRow === null ? { error: 're-connect once in Studio to show live stats' } : null),
-        fb: null, ig: null,
+        ig: null,
+        igEnabled: Boolean(IG_HANDLES[e.slug]),
+        igHandle: IG_HANDLES[e.slug] || null,
+        igPaused: isIgPausedFor(e.slug),
         lastRun: s.lastRunDate || null, imageDate: null,
         deepdiveDate: s.deepdiveDate || null, todayVideos: (s.lastVideos || []).length,
         todayTopics: Array.isArray(s.todayTopics) ? s.todayTopics.map((t) => t.topic) : null,
@@ -75,7 +94,6 @@ export async function GET(req) {
     ytSubs: visible.reduce((a, c) => a + (c.yt?.subs || 0), 0),
     ytViews: visible.reduce((a, c) => a + (c.yt?.views || 0), 0),
     ytVideos: visible.reduce((a, c) => a + (c.yt?.videos || 0), 0),
-    fbFollowers: visible.reduce((a, c) => a + (c.fb?.followers || 0), 0),
     igFollowers: visible.reduce((a, c) => a + (c.ig?.followers || 0), 0),
   };
   const trends = {};

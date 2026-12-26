@@ -1,13 +1,11 @@
 'use client';
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
-import { Tv, Music2, RefreshCw, Mic, Music, Clock, Archive, Plus, PenLine, Pause, Play, CalendarDays, Layers, KeyRound, Route } from 'lucide-react';
-import { YoutubeIcon, FacebookIcon, InstagramIcon } from '@/components/BrandIcons';
+import { Tv, Music2, RefreshCw, Mic, Music, Clock, Archive, Pause, Play, CalendarDays, KeyRound, Route } from 'lucide-react';
+import { YoutubeIcon, InstagramIcon } from '@/components/BrandIcons';
 import { Card, CardHead, Chip, PageHeader, BrandMark, PageSkeleton, EmptyState } from '@/components/ui';
 import { Button } from '@/components/untitledui/base/buttons/button';
 import { ButtonUtility } from '@/components/untitledui/base/buttons/button-utility';
 import SchedulePanel from '@/components/SchedulePanel';
-import TemplateAssignPanel from '@/components/TemplateAssignPanel';
 import ChannelKeysPanel from '@/components/ChannelKeysPanel';
 import ProviderRoutingPanel from '@/components/ProviderRoutingPanel';
 import { BRAND_META, MUSIC_MOODS } from '@/lib/site-data';
@@ -32,7 +30,6 @@ function PlatformRow({ icon: Icon, color, label, handle, followers, extra }) {
 export default function Channels() {
   const [data, setData] = useState(null);
   const [schedOpen, setSchedOpen] = useState(null);
-  const [tplOpen, setTplOpen] = useState(null);   // #102 — template registry panel per channel
   const [keysOpen, setKeysOpen] = useState(null); // #103 — inline API keys panel per channel
   const [routeOpen, setRouteOpen] = useState(null); // #104 — per-capability provider routing panel per channel
   const [parkedKeys, setParkedKeys] = useState(null); // #103 — parked brand keys (full-width panel below grid)
@@ -41,6 +38,15 @@ export default function Channels() {
   // 10-08 FLOW CONTROL — per-channel autopilot ON/OFF
   const toggleFlow = async (slug, currentlyPaused) => {
     await fetch('/api/channels/flow', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ slug, on: Boolean(currentlyPaused) }),
+    });
+    load();
+  };
+
+  const toggleIgFlow = async (slug, currentlyPaused) => {
+    await fetch('/api/channels/ig-flow', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ slug, on: Boolean(currentlyPaused) }),
@@ -57,8 +63,7 @@ export default function Channels() {
 
   return (
     <div>
-      <PageHeader icon={Tv} title="Channels" sub={`${active.length} live channels + ${parked.length} parked brands · every platform account in one place`}>
-        <Link href="/channels/add"><Button color="primary" iconLeading={<Plus size={16} />}>New channel</Button></Link>
+      <PageHeader icon={Tv} title="Channels">
         <Button color="secondary" onClick={load} iconLeading={<RefreshCw size={16} />}>Refresh</Button>
       </PageHeader>
 
@@ -71,7 +76,7 @@ export default function Channels() {
               {/* head */}
               <div className="flex items-start justify-between gap-3 mb-4">
                 <div className="flex items-center gap-3.5">
-                  <BrandMark short={meta?.short || '•'} accent={c.accent} size={44} />
+                  <BrandMark short={meta?.short || c.short || c.label?.slice(0, 2).toUpperCase() || '•'} accent={c.accent} size={44} />
                   <div>
                     <div className="flex items-center gap-2">
                       <h2 className="font-display text-[17px] font-bold tracking-tight text-ink text-balance">{c.label}</h2>
@@ -93,13 +98,6 @@ export default function Channels() {
                       <ButtonUtility
                         size="sm"
                         color="tertiary"
-                        tooltip="Template registry — assigned template, pinned version, assign/unassign"
-                        icon={Layers}
-                        onClick={() => setTplOpen(tplOpen === c.slug ? null : c.slug)}
-                      />
-                      <ButtonUtility
-                        size="sm"
-                        color="tertiary"
                         tooltip="API keys — per-channel provider keys (paste, Save & test, remove)"
                         icon={KeyRound}
                         onClick={() => setKeysOpen(keysOpen === c.slug ? null : c.slug)}
@@ -111,9 +109,6 @@ export default function Channels() {
                         icon={Route}
                         onClick={() => setRouteOpen(routeOpen === c.slug ? null : c.slug)}
                       />
-                      <Link href={`/channels/add?edit=${c.slug}`} title="Edit this channel (niche, sub-niches, template, schedule)">
-                        <ButtonUtility size="sm" color="tertiary" icon={PenLine} />
-                      </Link>
                     </div>
                     <p className="text-[12px] text-muted mt-0.5">{c.niche}</p>
                   </div>
@@ -133,13 +128,26 @@ export default function Channels() {
                 ) : c.yt?.error ? (
                   <PlatformRow icon={YoutubeIcon} color="#ff4444" label="YouTube" handle={c.yt.error} followers="—" />
                 ) : null}
-                {c.fb ? (
-                  <PlatformRow icon={FacebookIcon} color="#3b82f6" label="Facebook" handle={`@${c.fb.username || c.fb.name}`} followers={fmt(c.fb.followers)} />
+                {c.igEnabled ? (
+                  <div className="flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-surface-2 transition-colors">
+                    <span className="flex items-center justify-center w-7 h-7 rounded-md shrink-0" style={{ background: 'color-mix(in srgb, #ec4899 12%, transparent)', color: '#ec4899' }}>
+                      <InstagramIcon size={14} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[12px] font-semibold text-ink truncate">Instagram</span>
+                      <span className="block text-[11px] text-faint font-mono truncate">{c.igHandle}</span>
+                    </span>
+                    {c.igPaused ? <Chip tone="warn">IG PAUSED</Chip> : <Chip tone="ok" dot>IG ACTIVE</Chip>}
+                    <ButtonUtility
+                      size="sm"
+                      color="tertiary"
+                      tooltip={c.igPaused ? 'Resume Instagram Reels for this channel' : 'Pause Instagram Reels for this channel (YouTube still publishes)'}
+                      icon={c.igPaused ? Play : Pause}
+                      onClick={() => toggleIgFlow(c.slug, c.igPaused)}
+                    />
+                  </div>
                 ) : null}
-                {c.ig ? (
-                  <PlatformRow icon={InstagramIcon} color="#ec4899" label="Instagram" handle={`@${c.ig.username}`} followers={fmt(c.ig.followers)} extra={`${c.ig.posts} posts`} />
-                ) : null}
-                {!c.yt && !c.fb && !c.ig ? <p className="text-[12px] text-faint px-3 py-3">No accounts linked yet.</p> : null}
+                {!c.yt && !c.igEnabled ? <p className="text-[12px] text-faint px-3 py-3">No accounts linked yet.</p> : null}
               </div>
 
               {/* brand config */}
@@ -170,7 +178,6 @@ export default function Channels() {
               </div>
 
               {schedOpen === c.slug ? <SchedulePanel slug={c.slug} accent={c.accent} /> : null}
-              {tplOpen === c.slug ? <TemplateAssignPanel slug={c.slug} /> : null}
               {keysOpen === c.slug ? <ChannelKeysPanel slug={c.slug} /> : null}
               {routeOpen === c.slug ? <ProviderRoutingPanel slug={c.slug} /> : null}
             </Card>

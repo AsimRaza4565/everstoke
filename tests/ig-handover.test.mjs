@@ -11,6 +11,7 @@ import {
   resolveOutboxVideoId,
   applyLiveYouTubeMeta,
   buildIgCaption,
+  isIgPaused,
 } from '../lib/ig-format.mjs';
 
 const at = (iso) => Date.parse(iso);
@@ -104,13 +105,20 @@ test('applyLiveYouTubeMeta syncs YT Studio edits, skips deleted videos, and defe
   );
   assert.equal(selectNextIgSlot([everstokeDraft], new Set(), { nowMs: at('2026-12-25T22:20:00Z') }).chosen, null);
 
-  // 4) Everstoke scheduled for 22:35 UTC at 22:20 UTC (15m lead) -> posts with updated YT Studio metadata
-  const everstokeReady = applyLiveYouTubeMeta(
+  // 4) Everstoke scheduled for 22:35 UTC: defers while private at 22:20 UTC, posts once public at 22:40 UTC
+  const everstokePrivate = applyLiveYouTubeMeta(
     entry('201-s0', 'Old Stoic Title', '2026-12-25T22:35:00Z', { slug: 'everstoke', videoId: 'yt-e2' }),
     { id: 'yt-e2', snippet: { title: 'Edited Stoic Title', description: 'Fresh Studio hook\n\n#shorts' }, status: { privacyStatus: 'private', publishAt: '2026-12-25T22:35:00Z' } },
     { hasLiveLookup: true, slug: 'everstoke' },
   );
-  const evRes = selectNextIgSlot([everstokeReady], new Set(), { nowMs: at('2026-12-25T22:20:00Z') });
+  assert.equal(selectNextIgSlot([everstokePrivate], new Set(), { nowMs: at('2026-12-25T22:20:00Z') }).chosen, null);
+
+  const everstokeReady = applyLiveYouTubeMeta(
+    entry('201-s0', 'Old Stoic Title', '2026-12-25T22:35:00Z', { slug: 'everstoke', videoId: 'yt-e2' }),
+    { id: 'yt-e2', snippet: { title: 'Edited Stoic Title', description: 'Fresh Studio hook\n\n#shorts' }, status: { privacyStatus: 'public', publishAt: '2026-12-25T22:35:05Z' } },
+    { hasLiveLookup: true, slug: 'everstoke' },
+  );
+  const evRes = selectNextIgSlot([everstokeReady], new Set(), { nowMs: at('2026-12-25T22:40:00Z') });
   assert.equal(evRes.chosen?.meta.title, 'Edited Stoic Title');
   const cap = buildIgCaption(evRes.chosen.meta, '#motivation #discipline');
   assert.ok(cap.startsWith('Edited Stoic Title'));
@@ -128,4 +136,14 @@ test('applyLiveYouTubeMeta syncs YT Studio edits, skips deleted videos, and defe
   const skippedByOldTitle = selectNextIgSlot([liveAnkahi], new Set(), { nowMs: at('2026-12-25T15:05:00Z'), skipTitles: ['Old Cache Title'] });
   assert.equal(skippedByOldTitle.chosen, null);
   assert.equal(skippedByOldTitle.skippedTitle.length, 1);
+});
+
+test('isIgPaused checks per-channel paused, pausedUntil, and global _allPaused', () => {
+  assert.equal(isIgPaused(null, 'everstoke', '2026-12-26'), false);
+  assert.equal(isIgPaused({ everstoke: { posted: [] } }, 'everstoke', '2026-12-26'), false);
+  assert.equal(isIgPaused({ everstoke: { paused: true } }, 'everstoke', '2026-12-26'), true);
+  assert.equal(isIgPaused({ everstoke: { paused: true } }, 'ankahi-tareekh', '2026-12-26'), false);
+  assert.equal(isIgPaused({ _allPaused: true }, 'ankahi-tareekh', '2026-12-26'), true);
+  assert.equal(isIgPaused({ everstoke: { pausedUntil: '2026-12-26' } }, 'everstoke', '2026-12-26'), true);
+  assert.equal(isIgPaused({ everstoke: { pausedUntil: '2026-12-25' } }, 'everstoke', '2026-12-26'), false);
 });

@@ -8,8 +8,6 @@ const nextConfig = {
   // serverless bundle when this deploys to Vercel.
   outputFileTracingIncludes: {
     '/api/overview': ['./lib/brands.json'],
-    '/api/action': ['./lib/brands.json'],
-    '/api/thumbs/preview': ['./lib/fonts/**'],
   },
   async redirects() {
     // #103 — /keys retired; key operations live inline on /channels now.

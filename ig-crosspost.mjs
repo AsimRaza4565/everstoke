@@ -10,6 +10,7 @@ import {
   applyLiveYouTubeMeta,
   buildIgCaption,
   buildIgMediaPayload,
+  isIgPaused,
   isIgReelEligible,
   resolveOutboxVideoId,
   selectNextIgSlot,
@@ -411,6 +412,10 @@ if (process.argv.includes('--one')) {
     console.log(`[ig] ${onlyChannel}: outbox empty — nothing pending for this slot`);
   }
   for (const dir of targetDirs) {
+    if (isIgPaused(st, dir)) {
+      console.log(`[ig] ${dir}: Instagram paused — skipped this slot`);
+      continue;
+    }
     const d = path.join('fb-outbox', dir);
     const posted = new Set(st[dir]?.posted || []);
     const channelState = loadChannelState(dir);
@@ -506,8 +511,13 @@ for (const dir of fs.existsSync('fb-outbox') ? fs.readdirSync('fb-outbox') : [])
 }
 if (!jobs.length) { console.log('[ig] outbox empty — nothing to cross-post'); process.exit(0); }
 
+const fallbackState = loadSlotState();
 for (const metaFile of jobs) {
   const meta = JSON.parse(fs.readFileSync(metaFile, 'utf8'));
+  if (isIgPaused(fallbackState, meta.slug)) {
+    console.log(`[ig] ${meta.slug}: Instagram paused — skipped ${path.basename(metaFile)}`);
+    continue;
+  }
   const videoPath = path.resolve(igVideoOf(meta));
   if (!fs.existsSync(videoPath)) continue;
   const fileBytes = fs.statSync(videoPath).size;

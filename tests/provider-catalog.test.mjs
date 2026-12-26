@@ -142,12 +142,6 @@ function readSrc(p) {
   return fs.readFileSync(p, 'utf8');
 }
 
-test('assign route imports capabilityProviders from the catalog, no local table', () => {
-  const src = readSrc('studio/app/api/templates/assign/route.js');
-  assert.ok(src.includes('provider-catalog'), 'route must import from provider-catalog');
-  assert.equal(src.includes('const CAPABILITY_PROVIDERS'), false, 'route must not declare a local CAPABILITY_PROVIDERS');
-});
-
 test('template preflight imports capabilityProviders from the catalog, no local table', () => {
   const src = readSrc('lib/template-preflight.mjs');
   assert.ok(src.includes('provider-catalog'), 'preflight must import from provider-catalog');
