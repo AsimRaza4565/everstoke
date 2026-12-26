@@ -92,7 +92,7 @@
       "handle": "@ankahi-tareekh",
       "cron": "07 1 * * *",
       "active": true,
-      "autopilot": true,
+      "autopilot": false,
       "tokenSecretSaved": true,
       "niche": "Untold history stories in Urdu: empires, battles and forgotten rulers",
       "voice": "hi-in-tutor-1",

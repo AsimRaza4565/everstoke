@@ -31,6 +31,7 @@ permissions:
 jobs:
   post:
     name: Post one queued reel per channel
+    if: ${{ !(github.event_name == 'repository_dispatch' && github.event.action == 'ig-slot-ankahi') }} # ankahi-tareekh temporarily stopped
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:

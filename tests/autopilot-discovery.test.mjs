@@ -28,6 +28,7 @@ test('filterChannels: preserves scheduled cron offsets for legacy channels', () 
   // it up the moment tokenSecretSaved flips true (staged rollout switch).
   const flipped = JSON.parse(JSON.stringify(reg));
   flipped.channels.find(c => c.slug === 'everstoke').tokenSecretSaved = true;
+  flipped.channels.find(c => c.slug === 'ankahi-tareekh').autopilot = true;
   // 12-06: every active channel shares the 01:07 window, everstoke first
   const es = filterChannels(flipped.channels, { scheduleCron: '07 1 * * *' });
   // 12-08: diffday switched on (resumed 12-12) — produced last, after the two existing channels
