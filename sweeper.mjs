@@ -33,7 +33,7 @@ let REG = {};
 try {
   const reg = JSON.parse(fs.readFileSync(path.join('yt-mcp', 'studio-channels.json'), 'utf8'));
   for (const c of reg.channels || []) {
-    if (c.active !== false && c.autopilot !== false && !CHANNEL_SLUGS.includes(c.slug)) {
+    if (c.active !== false && !CHANNEL_SLUGS.includes(c.slug)) {
       CHANNEL_SLUGS.push(c.slug);
       REG[c.slug] = c;
     }
