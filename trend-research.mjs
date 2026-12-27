@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import { google } from 'googleapis';
 import { SHARED_OFF_NICHE_WORDS } from './lib/niche-guard.mjs';
+import { wrapYouTubeClient } from './lib/usage-ledger.mjs';
 
 const STOP = new Set(['the', 'a', 'an', 'and', 'or', 'of', 'to', 'in', 'for', 'your', 'you', 'this', 'that', 'with', 'how', 'why', 'what', 'is', 'are', 'on', 'my', 'it', 'be', 'not', 'do', 'dont', 'if', 'they', 'their', 'from', 'at', 'as', 'was', 'will', 'no', 'ever', 'best', 'top', 'vs', 'new', '2024', '2025', '2026']);
 
@@ -46,7 +47,7 @@ export async function researchTrend(slug, auth, seeds, cacheDays = 1, opts = {})
     if (Date.now() - c.at < cacheDays * 86400000) return c;
   } catch { }
 
-  const yt = google.youtube({ version: 'v3', auth });
+  const yt = wrapYouTubeClient(google.youtube({ version: 'v3', auth }), slug);
   const after = new Date(Date.now() - 14 * 86400000).toISOString();
 
   // 10-16 PRODUCT SCALE: Rotate starting sub-niche by day of year so each day's

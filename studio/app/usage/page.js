@@ -1,195 +1,313 @@
 'use client';
-// Cost dashboard (issue #104 Phase 2 BYOK vault v2, Task 7 — spec D6, AC-P2-5).
-// Reads /api/usage (owner+staff GET) and renders rollups per channel /
-// provider / capability over a selectable window (7/30/90 days), plus the
-// last 50 usage events. Client component + URLSearchParams per house
-// pattern (window choice is URL state so a refresh keeps the view).
 import { useEffect, useState } from 'react';
-import { Coins, Gauge, Bot, CheckCircle2, XCircle, ReceiptText, CircleAlert } from 'lucide-react';
-import { Card, CardHead, Chip, PageHeader, PageSkeleton, StatCard, Segmented } from '@/components/ui';
-import DataTable from '@/components/DataTable';
+import {
+  Gauge,
+  KeyRound,
+  RefreshCw,
+  Clock,
+  CircleAlert,
+  Info,
+} from 'lucide-react';
+import {
+  YoutubeIcon,
+  GeminiIcon,
+  GroqIcon,
+  PixabayIcon,
+  CloudflareIcon,
+  DailyDevIcon,
+  MistralIcon,
+} from '@/components/BrandIcons';
+import { Button } from '@/components/untitledui/base/buttons/button';
+import { Card, Chip, PageHeader, PageSkeleton, Progress, BrandMark } from '@/components/ui';
+import { formatPkDateTime } from '@/lib/utils';
 
-const WINDOWS = [
-  { value: '7', label: '7 days' },
-  { value: '30', label: '30 days' },
-  { value: '90', label: '90 days' },
-];
 const fmt = (n) => Number(n || 0).toLocaleString('en-US');
-const none = (k) => (k == null || k === '' ? '(none)' : k);
-const when = (iso) => (iso ? String(iso).replace('T', ' ').slice(0, 16) : '');
 
-// One rollup table's shape is identical across the three dimensions.
-const rollupColumns = [
-  { key: 'key', label: 'Name', rowHeader: true, render: (r) => (
-    <span className="text-[12px] font-semibold text-fg-primary font-mono truncate">{none(r.key)}</span>
-  ) },
-  { key: 'calls', label: 'Calls', render: (r) => (
-    <span className="tnum text-[12px] text-fg-primary">
-      {fmt(r.calls)}{' '}
-      <span className="text-fg-quaternary">
-        (<span style={{ color: 'var(--ok)' }}>{fmt(r.ok_calls)}</span>
-        {' / '}
-        <span style={{ color: 'var(--error)' }}>{fmt(r.fail_calls)}</span>)
-      </span>
-    </span>
-  ) },
-  { key: 'tokens', label: 'Tokens', render: (r) => <span className="tnum font-semibold text-[12px] text-fg-primary">{fmt(r.tokens)}</span> },
-  { key: 'split', label: 'Measured / estimated', render: (r) => (
-    <span className="tnum text-[11.5px] text-fg-secondary">
-      {fmt(r.measured_tokens)} / {fmt(r.estimated_tokens)}
-      {' '}
-      <span className="text-fg-quaternary">({fmt(r.measured_calls)} / {fmt(r.estimated_calls)} calls)</span>
-    </span>
-  ) },
-];
+function formatResetCountdown(minutes) {
+  const m = Math.max(0, Number(minutes || 0));
+  const h = Math.floor(m / 60);
+  const rem = m % 60;
+  return h > 0 ? `${h}h ${rem}m` : `${rem}m`;
+}
 
-function RollupCard({ title, sub, icon, rows, sort }) {
-  const sorted = [...(rows || [])].sort((a, b) => (sort === 'calls' ? b.calls - a.calls : b.tokens - a.tokens));
+function statusMeta(status) {
+  if (status === 'quota') return { tone: 'bad', label: 'QUOTA HIT' };
+  if (status === 'warn') return { tone: 'warn', label: 'ISSUE' };
+  if (status === 'ok') return { tone: 'ok', label: 'OK' };
+  return { tone: 'plain', label: 'IDLE' };
+}
+
+const PROVIDER_BADGES = {
+  gemini: { Icon: GeminiIcon, color: '#60A5FA' },
+  groq: { Icon: GroqIcon, color: '#F55036' },
+  pixabay: { Icon: PixabayIcon, color: '#00AB6B' },
+  cloudflare: { Icon: CloudflareIcon, color: '#F38020' },
+  dailydev: { Icon: DailyDevIcon, color: '#CE3DF3' },
+  mistral: { Icon: MistralIcon, color: '#FA520F' },
+};
+
+function ProviderIconBox({ provider }) {
+  const entry = PROVIDER_BADGES[provider] || { Icon: KeyRound, color: 'var(--accent)' };
+  const { Icon, color } = entry;
   return (
-    <Card>
-      <CardHead title={title} sub={sub} icon={icon} />
-      <div className="px-3 pb-3">
-        <DataTable
-          label={title}
-          rows={sorted.map((r, i) => ({ ...r, id: `${none(r.key)}-${i}` }))}
-          columns={rollupColumns}
-          pageSize={8}
-        />
+    <span
+      className="flex items-center justify-center w-8 h-8 rounded-lg shrink-0"
+      style={{ background: `color-mix(in srgb, ${color} 14%, transparent)`, color }}
+    >
+      <Icon size={15} />
+    </span>
+  );
+}
+
+function ChannelLogos({ slugs = [], channelMap = {} }) {
+  const list = (slugs || []).map((s) => channelMap[s]).filter(Boolean);
+  if (!list.length) return null;
+  return (
+    <div className="flex items-center gap-1 shrink-0">
+      {list.map((ch) => (
+        ch.avatar ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            key={ch.slug}
+            src={ch.avatar}
+            alt={ch.label}
+            title={ch.label}
+            className="w-7 h-7 rounded-full object-cover border border-line shrink-0"
+          />
+        ) : (
+          <span key={ch.slug} title={ch.label} className="inline-flex">
+            <BrandMark short={ch.short} accent={ch.accent} size={20} />
+          </span>
+        )
+      ))}
+    </div>
+  );
+}
+
+function QuotaMeter({ k }) {
+  const last = k.lastUsed;
+  const hasLiveHeader = last && last.rateLimitRemaining != null && last.rateLimitLimit != null && last.rateLimitLimit > 0;
+  if (hasLiveHeader) {
+    const used = Math.max(0, last.rateLimitLimit - last.rateLimitRemaining);
+    const pct = Math.min(100, Math.round((used / last.rateLimitLimit) * 100));
+    const color = pct >= 90 ? 'var(--bad)' : pct >= 70 ? 'var(--warn)' : 'var(--ok)';
+    return (
+      <div>
+        <div className="flex items-center justify-between text-[12px] mb-2 tnum">
+          <span className="text-muted">Quota used</span>
+          <span className="font-semibold text-ink">
+            {fmt(used)} / {fmt(last.rateLimitLimit)}
+          </span>
+        </div>
+        <Progress pct={pct} color={color} />
+        <p className="text-[11.5px] text-faint mt-2.5 tnum">
+          Calls today: {fmt(k.callsToday)}{k.resetText ? ` · ${k.resetText}` : ''}
+        </p>
       </div>
+    );
+  }
+
+  if (k.ttsDailyLimit) {
+    const pct = Math.min(100, Math.round((k.ttsCallsToday / k.ttsDailyLimit) * 100));
+    const color = pct >= 90 ? 'var(--bad)' : pct >= 70 ? 'var(--warn)' : 'var(--accent)';
+    return (
+      <div>
+        <div className="flex items-center justify-between text-[12px] mb-2 tnum">
+          <span className="text-muted">Voice quota today</span>
+          <span className="font-semibold text-ink">
+            {fmt(k.ttsCallsToday)} / {fmt(k.ttsDailyLimit)}
+          </span>
+        </div>
+        <Progress pct={pct} color={color} />
+        <p className="text-[11.5px] text-faint mt-2.5 tnum">
+          Calls today: {fmt(k.callsToday)}{k.resetText ? ` · ${k.resetText}` : ''}
+        </p>
+      </div>
+    );
+  }
+
+  if (k.window30Limit) {
+    const pct = Math.min(100, Math.round((k.calls30d / k.window30Limit) * 100));
+    const color = pct >= 90 ? 'var(--bad)' : pct >= 75 ? 'var(--warn)' : 'var(--ok)';
+    return (
+      <div>
+        <div className="flex items-center justify-between text-[12px] mb-2 tnum">
+          <span className="text-muted">30-day quota used</span>
+          <span className="font-semibold text-ink">
+            {fmt(k.calls30d)} / {fmt(k.window30Limit)}
+          </span>
+        </div>
+        <Progress pct={pct} color={color} />
+        <p className="text-[11.5px] text-faint mt-2.5 tnum">
+          Calls today: {fmt(k.callsToday)}{k.resetText ? ` · ${k.resetText}` : ''}
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <div className="flex items-center justify-between text-[12px] py-1 tnum">
+        <span className="text-muted">Calls today</span>
+        <span className="font-semibold text-ink">{fmt(k.callsToday)}</span>
+      </div>
+      {k.resetText ? (
+        <p className="text-[11.5px] text-faint mt-2 tnum">{k.resetText}</p>
+      ) : null}
+    </div>
+  );
+}
+
+function YouTubeQuotaCard({ title, yt, slugs = [], channelMap = {} }) {
+  if (!yt) return null;
+  const pct = Math.min(100, Math.round((yt.usedUnits / yt.dailyLimit) * 100));
+  const color = yt.quotaHit || pct >= 90 ? 'var(--bad)' : pct >= 70 ? 'var(--warn)' : 'var(--ok)';
+  const tone = yt.quotaHit ? 'bad' : pct >= 80 ? 'warn' : 'ok';
+  const label = yt.quotaHit ? 'QUOTA HIT' : pct >= 80 ? 'HIGH' : 'OK';
+  return (
+    <Card className="p-4 sm:p-5">
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2.5 mb-4">
+        <div className="flex items-center gap-3 min-w-0 flex-1 basis-[210px]">
+          <span
+            className="flex items-center justify-center w-9 h-9 rounded-lg shrink-0"
+            style={{ background: 'color-mix(in srgb, #ff4444 14%, transparent)', color: '#ff4444' }}
+          >
+            <YoutubeIcon size={17} />
+          </span>
+          <div className="min-w-0">
+            <h2 className="font-display text-[15px] font-bold text-ink leading-snug">{title}</h2>
+            <p className="text-[11.5px] text-muted mt-1.5 flex items-center gap-1.5 tnum">
+              <Clock size={11} className="shrink-0" /> Resets {yt.resetPkt} (in {formatResetCountdown(yt.minutesUntilReset)})
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2.5 shrink-0 ml-auto">
+          <ChannelLogos slugs={slugs} channelMap={channelMap} />
+          <Chip tone={tone} dot>{label}</Chip>
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between gap-2 text-[12px] mb-1.5 tnum">
+        <span className="text-muted">Quota used today</span>
+        <span className="font-semibold text-ink">
+          {fmt(yt.usedUnits)} / {fmt(yt.dailyLimit)} units
+        </span>
+      </div>
+      <Progress pct={pct} color={color} />
     </Card>
   );
 }
 
 export default function UsageDashboard() {
-  // window + sort live in the URL (?days=7|30|90) per house URLSearchParams pattern
-  const [days, setDays] = useState(null);
-  const [sort, setSort] = useState('tokens');
   const [data, setData] = useState(null);
+  const [refreshing, setRefreshing] = useState(false);
   const [err, setErr] = useState('');
 
-  useEffect(() => {
-    const q = new URLSearchParams(window.location.search);
-    const d = WINDOWS.some((w) => w.value === q.get('days')) ? q.get('days') : '30';
-    setDays(d);
-    if (q.get('days') !== d) {
-      q.set('days', d);
-      window.history.replaceState(null, '', `${window.location.pathname}?${q.toString()}`);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!days) return undefined;
-    setData(null);
+  const load = (manual = false) => {
+    if (manual) setRefreshing(true);
     setErr('');
-    fetch('/api/usage?days=' + days)
+    return fetch('/api/usage', { cache: 'no-store' })
       .then(async (r) => {
         const d = await r.json();
         if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
         setData(d);
       })
-      .catch((e) => setErr(String(e.message || e).slice(0, 160)));
-  }, [days]);
-
-  const setWindow = (d) => {
-    setDays(d);
-    const q = new URLSearchParams(window.location.search);
-    q.set('days', d);
-    window.history.replaceState(null, '', `${window.location.pathname}?${q.toString()}`);
+      .catch((e) => setErr(String(e.message || e).slice(0, 180)))
+      .finally(() => setRefreshing(false));
   };
 
-  if (!days) return <PageSkeleton />;
+  useEffect(() => {
+    load(false);
+  }, []);
 
-  const totals = data?.totals || {};
-  const loaded = Boolean(data);
-  const isEmpty = loaded && !err && (totals.events || 0) === 0;
+  if (!data && !err) return <PageSkeleton variant="usage" />;
+
+  const yt = data?.youtube;
+  const ytTiny = data?.youtubeTinyWhys;
+  const sharedSlugs = ['everstoke', 'ankahi-tareekh', 'diffday'];
 
   return (
     <div>
-      <PageHeader icon={Coins} title="Usage & cost" sub={`AI usage ledger · last ${days} days · tokens, calls and measured-vs-estimated split`} />
-
-      <div className="mb-5 flex items-center gap-3 flex-wrap">
-        <Segmented options={WINDOWS} value={days} onChange={setWindow} />
-        <Segmented
-          options={[{ value: 'tokens', label: 'Sort: tokens' }, { value: 'calls', label: 'Sort: calls' }]}
-          value={sort}
-          onChange={setSort}
-        />
-      </div>
+      <PageHeader icon={Gauge} title="Quota & Keys">
+        <div className="flex flex-row sm:flex-col items-center sm:items-end justify-between sm:justify-start gap-2 w-full sm:w-auto">
+          <Button
+            color="secondary"
+            onClick={() => load(true)}
+            isDisabled={refreshing}
+            iconLeading={<RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} />}
+          >
+            {refreshing ? 'Refreshing…' : 'Refresh'}
+          </Button>
+          {data?.generatedAt ? (
+            <span className="text-[11px] text-faint tnum">
+              Last updated: {formatPkDateTime(data.generatedAt)}
+            </span>
+          ) : null}
+        </div>
+      </PageHeader>
 
       {err ? (
         <Card className="mb-5">
-          <div className="px-5 py-6 flex items-center gap-3">
-            <CircleAlert size={18} style={{ color: 'var(--error)' }} className="shrink-0" />
+          <div className="px-5 py-5 flex items-center gap-3">
+            <CircleAlert size={18} style={{ color: 'var(--bad)' }} className="shrink-0" />
             <div>
-              <p className="text-[13px] font-semibold text-ink">Usage ledger unavailable</p>
+              <p className="text-[13px] font-semibold text-ink">Quota dashboard unavailable</p>
               <p className="text-[12px] text-muted mt-0.5 font-mono break-all">{err}</p>
             </div>
           </div>
         </Card>
       ) : null}
 
-      {isEmpty ? (
-        <Card>
-          <div className="flex flex-col items-center justify-center py-16 text-center px-6">
-            <span className="flex items-center justify-center w-12 h-12 rounded-2xl mb-4" style={{ background: 'color-mix(in srgb, var(--accent) 12%, transparent)', color: 'var(--accent)' }}>
-              <ReceiptText size={22} />
-            </span>
-            <p className="text-[14px] font-semibold text-ink">No usage recorded yet — events appear after the first routed AI call</p>
-            <p className="text-[12px] text-muted mt-1.5 max-w-md leading-relaxed">
-              Every routed call (script-gen, tts, captions, search) writes one row to the usage ledger with its provider, model, tokens and measured-vs-estimated flag. Generate a documentary or a Short and this dashboard fills in.
-            </p>
+      {data?.dbError ? (
+        <Card className="mb-5">
+          <div className="px-5 py-4 flex items-center gap-3">
+            <Info size={16} style={{ color: 'var(--warn)' }} className="shrink-0" />
+            <p className="text-[12px] text-muted font-mono">{data.dbError}</p>
           </div>
         </Card>
       ) : null}
 
-      {!loaded && !err ? <PageSkeleton /> : null}
+      {yt || ytTiny ? (
+        <div className={ytTiny ? 'grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6' : 'mb-6'}>
+          <YouTubeQuotaCard title="YouTube Daily Quota" yt={yt} slugs={sharedSlugs} channelMap={data.channels} />
+          <YouTubeQuotaCard title="YouTube Daily Quota — Tiny Whys" yt={ytTiny} slugs={['tiny-whys']} channelMap={data.channels} />
+        </div>
+      ) : null}
 
-      {loaded && !err && !isEmpty ? (
-        <>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-5">
-            <StatCard icon={Coins} label={`Tokens · ${days} days`} value={totals.tokens} fmt={fmt} color="var(--accent)" iconBg="color-mix(in srgb, var(--accent) 12%, transparent)" />
-            <StatCard icon={Gauge} label="AI calls" value={totals.events} fmt={fmt} color="var(--info)" iconBg="color-mix(in srgb, var(--info) 12%, transparent)" />
-            <StatCard icon={CheckCircle2} label="OK calls" value={totals.ok_calls} fmt={fmt} color="var(--ok)" iconBg="color-mix(in srgb, var(--ok) 12%, transparent)" />
-            <StatCard icon={XCircle} label="Failed calls" value={totals.fail_calls} fmt={fmt} color="var(--error)" iconBg="color-mix(in srgb, var(--error) 12%, transparent)" />
-          </div>
-
-          <div className="mb-5">
-            <RollupCard title="By channel" sub={`Token spend per channel · last ${days} days`} icon={Gauge} rows={data.byChannel} sort={sort} />
-          </div>
-          <div className="mb-5">
-            <RollupCard title="By provider" sub={`Token spend per provider · last ${days} days`} icon={Bot} rows={data.byProvider} sort={sort} />
-          </div>
-          <div className="mb-5">
-            <RollupCard title="By capability" sub={`Token spend per capability (script-gen / tts / …) · last ${days} days`} icon={Coins} rows={data.byCapability} sort={sort} />
+      {data?.keys?.length ? (
+        <div className="mb-6">
+          <div className="flex items-center gap-2 mb-3">
+            <KeyRound size={15} className="text-muted" />
+            <h2 className="section-title">API Keys</h2>
           </div>
 
-          <Card>
-            <CardHead title="Recent events" sub="Last 50 ledger rows · newest first" icon={ReceiptText} />
-            <div className="px-3 pb-3">
-              <DataTable
-                label="Recent usage events"
-                rows={(data.recent || []).map((r) => ({ ...r, id: r.id }))}
-                pageSize={10}
-                columns={[
-                  { key: 'created_at', label: 'When', rowHeader: true, render: (r) => <span className="tnum text-[11.5px] text-fg-quaternary">{when(r.created_at)}</span> },
-                  { key: 'provider', label: 'Provider', render: (r) => <span className="text-[12px] font-semibold text-fg-primary font-mono">{none(r.provider)}</span> },
-                  { key: 'model', label: 'Model', render: (r) => <span className="text-[11.5px] text-fg-secondary font-mono">{none(r.model)}</span> },
-                  { key: 'capability', label: 'Capability', render: (r) => <Chip>{none(r.capability)}</Chip> },
-                  { key: 'channel_id', label: 'Channel', render: (r) => <span className="text-[11.5px] text-fg-secondary font-mono">{none(r.channel_id)}</span> },
-                  { key: 'tokens', label: 'Tokens', render: (r) => (
-                    <span className="tnum text-[12px] font-semibold text-fg-primary">
-                      {fmt(r.tokens)} <span className="text-[10px] font-normal text-fg-quaternary">{r.usage_source}</span>
-                    </span>
-                  ) },
-                  { key: 'ok', label: 'Status', render: (r) => (
-                    <Chip tone={r.ok ? 'ok' : 'bad'}>{r.ok ? 'ok' : `fail${r.error_class ? ` · ${r.error_class}` : ''}`}</Chip>
-                  ) },
-                  { key: 'job_id', label: 'Job', render: (r) => <span className="tnum text-[11px] text-fg-quaternary font-mono">{none(r.job_id)}</span> },
-                ]}
-              />
-            </div>
-          </Card>
-        </>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {data.keys.map((k) => {
+              const st = statusMeta(k.status);
+              return (
+                <Card key={k.keyName} hover className="p-4 sm:p-5">
+                  <div className="flex flex-wrap items-start sm:items-center justify-between gap-x-2 gap-y-2.5 mb-4">
+                    <div className="flex items-center gap-2.5 min-w-0 flex-1 basis-[200px]">
+                      <ProviderIconBox provider={k.provider} />
+                      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 min-w-0">
+                        <h3 className="font-display text-[14px] font-bold text-ink leading-snug break-words">{k.label}</h3>
+                        {k.masked ? (
+                          <span className="text-[10.5px] font-mono text-faint shrink-0">{k.masked}</span>
+                        ) : null}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0 ml-auto">
+                      <ChannelLogos slugs={k.channels} channelMap={data.channels} />
+                      <Chip tone={st.tone} dot={st.tone !== 'plain'}>{st.label}</Chip>
+                    </div>
+                  </div>
+
+                  <QuotaMeter k={k} />
+                </Card>
+              );
+            })}
+          </div>
+        </div>
       ) : null}
     </div>
   );

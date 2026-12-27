@@ -20,6 +20,7 @@ import { findArchiveAsset } from './yt-archive.mjs';
 import { channelName, igFailedText, postSlack, publishedText } from './lib/slack.mjs';
 
 import { loadEnv, envOf } from './lib/env.mjs';
+import { wrapYouTubeClient } from './lib/usage-ledger.mjs';
 loadEnv();
 const FB_PAGE_TOKEN = process.env.FB_PAGE_TOKEN || '';
 
@@ -236,7 +237,7 @@ async function fetchYouTubeMap(slug, videoIds) {
   const ids = [...new Set((videoIds || []).filter(Boolean))];
   if (!ids.length) return {};
   try {
-    const yt = google.youtube({ version: 'v3', auth: channelAuth(slug) });
+    const yt = wrapYouTubeClient(google.youtube({ version: 'v3', auth: channelAuth(slug) }), slug);
     const byId = Object.fromEntries(ids.map((id) => [id, null]));
     for (let i = 0; i < ids.length; i += 50) {
       const r = await yt.videos.list({ part: ['snippet', 'status'], id: ids.slice(i, i + 50) });

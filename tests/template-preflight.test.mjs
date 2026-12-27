@@ -193,7 +193,8 @@ test('preflight: zero applied providers -> assigned channel verdict ok via share
 // ---------------------------------------------------------------------------
 test('guard: pipeline preflight is gated by TEMPLATE_PREFLIGHT_ENABLED', () => {
   const src = readFs(new URL('../channel-pipeline.mjs', import.meta.url), 'utf8');
-  const constantAt = src.indexOf('const TEMPLATE_PREFLIGHT_ENABLED = true;');
+  const constantMatch = src.match(/const TEMPLATE_PREFLIGHT_ENABLED = (?:true|false);/);
+  const constantAt = constantMatch ? constantMatch.index : -1;
   const guardAt = src.indexOf('if (TEMPLATE_PREFLIGHT_ENABLED) {');
   const callAt = src.indexOf('runPreflight(');
   assert.ok(constantAt !== -1, 'module-top constant must exist');

@@ -23,6 +23,8 @@ loadEnv();
 // 12-06: a channel's own Gemini key (GEMINI_API_KEY_<SLUG>) replaces the shared
 // one before the engine loads; the pipeline already did this for CI runs
 (await import('./lib/channel-keys.mjs')).applyChannelGeminiKey(process.argv[2]);
+if (process.argv[2] && !process.env.YT_CHANNEL_SLUG) process.env.YT_CHANNEL_SLUG = process.argv[2];
+import { wrapYouTubeClient } from './lib/usage-ledger.mjs';
 
 
 
@@ -158,7 +160,7 @@ const themes = [];
 const page = { id: 'yt-' + slug, ytSlug: slug, name: b.label, niche: b.niche, ytBrand: b };
 
 if (RUN_SHORTS) {
-  const yt = google.youtube({ version: 'v3', auth: channelAuth(slug) });
+  const yt = wrapYouTubeClient(google.youtube({ version: 'v3', auth: channelAuth(slug) }), slug);
   // 12-22 DOUBLE-SCHEDULE GUARD: when a queued workflow run checked out stale
   // git state or a previous state push failed, state.lastRunDate still reads
   // yesterday. Check YouTube directly before spending any LLM/TTS/render quota

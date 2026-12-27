@@ -9,6 +9,7 @@ import { google } from 'googleapis';
 import { loadChannelState } from './lib/state.mjs';
 import { sendAlert } from './lib/ntfy-alert.mjs';
 import { loadEnv } from './lib/env.mjs';
+import { wrapYouTubeClient } from './lib/usage-ledger.mjs';
 
 loadEnv();
 
@@ -48,7 +49,7 @@ try {
   const t = JSON.parse(raw);
   const auth = new google.auth.OAuth2(process.env.YOUTUBE_CLIENT_ID, process.env.YOUTUBE_CLIENT_SECRET);
   auth.setCredentials({ refresh_token: t.refresh_token });
-  const yt = google.youtube({ version: 'v3', auth });
+  const yt = wrapYouTubeClient(google.youtube({ version: 'v3', auth }), slug);
   for (const v of claimed) {
     const r = await yt.videos.list({ part: 'id', id: v.videoId });
     if (!(r.data.items || []).length) missing.push(v.videoId);

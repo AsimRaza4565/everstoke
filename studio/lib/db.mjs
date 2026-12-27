@@ -6,7 +6,7 @@
 import postgres from 'postgres';
 import { ENV } from './data.mjs';
 
-const url = process.env.DATABASE_URL || ENV.DATABASE_URL || '';
+const url = String(process.env.DATABASE_URL || ENV.DATABASE_URL || '').trim().replace(/^(['"])(.*)\1$/, '$2');
 
 const isPostgres = typeof url === 'string' && (url.startsWith('postgres://') || url.startsWith('postgresql://'));
 

@@ -6,16 +6,23 @@
 // Set FORCE_GITHUB=1 to test cloud mode locally.
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-// Next dev runs with cwd = studio/. ROOT = the repo root (studio/..).
-const ROOT = path.resolve(process.cwd(), '..');
-const LIB = path.resolve(process.cwd(), 'lib');
+// Next dev/Vercel runs with cwd = studio/; CLI/test scripts may run from repo root.
+const __dir = path.dirname(fileURLToPath(import.meta.url));
+const STUDIO_DIR = [
+  process.cwd(),
+  path.resolve(process.cwd(), 'studio'),
+  path.resolve(__dir, '..'),
+].find((d) => !fs.existsSync(path.join(d, 'yt-mcp')) && fs.existsSync(path.join(d, 'lib', 'brands.json'))) || process.cwd();
+const ROOT = path.resolve(STUDIO_DIR, '..');
+const LIB = path.join(STUDIO_DIR, 'lib');
 
 // process.env first (Vercel injects there), .env file overlaid (local dev keeps old behavior).
 const envFromFile = (() => {
   try {
     return Object.fromEntries(
-      [...fs.readFileSync(path.resolve(ROOT, '.env'), 'utf8').matchAll(/^([A-Z_0-9]+)=(.*)$/gm)].map((m) => [m[1], m[2].trim()])
+      [...fs.readFileSync(path.resolve(ROOT, '.env'), 'utf8').matchAll(/^([A-Z_0-9]+)=(.*)$/gm)].map((m) => [m[1], m[2].trim().replace(/^(['"])(.*)\1$/, '$2')])
     );
   } catch {
     return {};
@@ -119,14 +126,56 @@ export async function fbPages() {
   });
 }
 
-async function ytAccessToken(refreshToken) {
+function parseEnvFile(filePath) {
+  try {
+    return Object.fromEntries(
+      [...fs.readFileSync(filePath, 'utf8').matchAll(/^([A-Z_0-9]+)=(.*)$/gm)]
+        .map((m) => [m[1], m[2].trim().replace(/^(['"])(.*)\1$/, '$2')])
+    );
+  } catch {
+    return {};
+  }
+}
+
+export function tinyWhysOAuthConfig() {
+  const localEnv = !CLOUD ? parseEnvFile(path.resolve(ROOT, '../tiny-whys/.env')) : {};
+  let refreshToken = '';
+  const rawTok = String(ENV.YT_TOKEN_TINY_WHYS || ENV.TINY_WHYS_YOUTUBE_REFRESH_TOKEN || '').trim();
+  if (rawTok) {
+    try { refreshToken = JSON.parse(rawTok).refresh_token || rawTok; } catch { refreshToken = rawTok; }
+  }
+  if (!refreshToken && localEnv.YOUTUBE_REFRESH_TOKEN) refreshToken = localEnv.YOUTUBE_REFRESH_TOKEN;
+  if (!refreshToken && !CLOUD) {
+    try {
+      const tok = JSON.parse(fs.readFileSync(path.resolve(ROOT, '../tiny-whys/youtube_token.json'), 'utf8'));
+      refreshToken = String(tok?.refresh_token || '').trim();
+    } catch { }
+  }
+  const clientId = String(ENV.TINY_WHYS_YOUTUBE_CLIENT_ID || localEnv.YOUTUBE_CLIENT_ID || ENV.YOUTUBE_CLIENT_ID || '').trim();
+  const clientSecret = String(ENV.TINY_WHYS_YOUTUBE_CLIENT_SECRET || localEnv.YOUTUBE_CLIENT_SECRET || ENV.YOUTUBE_CLIENT_SECRET || '').trim();
+  return { clientId, clientSecret, refreshToken };
+}
+
+export async function ytAccessToken(refreshToken, clientId = ENV.YOUTUBE_CLIENT_ID, clientSecret = ENV.YOUTUBE_CLIENT_SECRET) {
   const res = await fetch('https://oauth2.googleapis.com/token', {
     method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ client_id: ENV.YOUTUBE_CLIENT_ID, client_secret: ENV.YOUTUBE_CLIENT_SECRET, refresh_token: refreshToken, grant_type: 'refresh_token' })
+    body: new URLSearchParams({ client_id: clientId, client_secret: clientSecret, refresh_token: refreshToken, grant_type: 'refresh_token' })
   });
   const d = await res.json();
   if (!d.access_token) throw new Error('no yt token');
   return d.access_token;
+}
+
+export async function ytAccessTokenFor(slug) {
+  if (slug === 'tiny-whys') {
+    const cfg = tinyWhysOAuthConfig();
+    if (!cfg.refreshToken || !cfg.clientId || !cfg.clientSecret) throw new Error('no tiny-whys yt token');
+    return ytAccessToken(cfg.refreshToken, cfg.clientId, cfg.clientSecret);
+  }
+  const raw = await ytTokenRaw(slug);
+  if (!raw) throw new Error(`no token for ${slug}`);
+  const t = JSON.parse(raw);
+  return ytAccessToken(t.refresh_token);
 }
 
 // 10-08 CHANNEL FACTORY: one token source for any slug — Vercel env (legacy 4)
@@ -153,6 +202,37 @@ export async function ytTokenRaw(slug) {
 // Legacy live channels (none since 12-05 — the owner's channels come from the registry).
 const LIVE_SLUGS = [];
 
+async function fetchYtMine(refreshToken, fallback = {}, clientId, clientSecret) {
+  const at = await ytAccessToken(refreshToken, clientId, clientSecret);
+  const res = await fetch('https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&mine=true', {
+    headers: { Authorization: `Bearer ${at}` },
+  });
+  const d = await res.json();
+  const c = d.items?.[0];
+  return {
+    ytTitle: c?.snippet?.title || fallback.title || '?',
+    ytCustomUrl: c?.snippet?.customUrl || fallback.handle || '',
+    avatar: c?.snippet?.thumbnails?.medium?.url || c?.snippet?.thumbnails?.default?.url || '',
+    subs: Number(c?.statistics?.subscriberCount ?? fallback.subs ?? 0),
+    views: Number(c?.statistics?.viewCount || 0),
+    videos: Number(c?.statistics?.videoCount || 0),
+  };
+}
+
+async function appendTinyWhysChannel(out) {
+  const cfg = tinyWhysOAuthConfig();
+  if (!cfg.refreshToken || !cfg.clientId || !cfg.clientSecret) return;
+  try {
+    out.push({
+      slug: 'tiny-whys',
+      external: true,
+      ...(await fetchYtMine(cfg.refreshToken, { title: 'Tiny Whys' }, cfg.clientId, cfg.clientSecret)),
+    });
+  } catch (err) {
+    out.push({ slug: 'tiny-whys', external: true, error: err.message.slice(0, 60) });
+  }
+}
+
 export async function ytChannels() {
   return cached('yt', 5 * 60000, async () => {
     const out = [];
@@ -163,13 +243,10 @@ export async function ytChannels() {
         if (!fs.existsSync(tf)) continue;
         try {
           const t = JSON.parse(fs.readFileSync(tf, 'utf8'));
-          const at = await ytAccessToken(t.refresh_token);
-          const res = await fetch('https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&mine=true', { headers: { Authorization: `Bearer ${at}` } });
-          const d = await res.json();
-          const c = d.items?.[0];
-          out.push({ slug, ytTitle: c?.snippet?.title || '?', ytCustomUrl: c?.snippet?.customUrl || '', subs: Number(c?.statistics?.subscriberCount || 0), views: Number(c?.statistics?.viewCount || 0), videos: Number(c?.statistics?.videoCount || 0) });
+          out.push({ slug, ...(await fetchYtMine(t.refresh_token)) });
         } catch (e) { out.push({ slug, error: e.message.slice(0, 60) }); }
       }
+      await appendTinyWhysChannel(out);
       return out;
     }
     for (const slug of LIVE_SLUGS) {
@@ -179,30 +256,32 @@ export async function ytChannels() {
         const raw = await ytTokenRaw(slug);
         if (!raw) throw new Error('no token on the server');
         const t = typeof raw === 'string' ? JSON.parse(raw) : raw;
-        const at = await ytAccessToken(t.refresh_token);
-        const res = await fetch('https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&mine=true', { headers: { Authorization: `Bearer ${at}` } });
-        const d = await res.json();
-        const c = d.items?.[0];
-        out.push({ slug, ytTitle: c?.snippet?.title || '?', ytCustomUrl: c?.snippet?.customUrl || '', subs: Number(c?.statistics?.subscriberCount || 0), views: Number(c?.statistics?.viewCount || 0), videos: Number(c?.statistics?.videoCount || 0) });
+        out.push({ slug, ...(await fetchYtMine(t.refresh_token)) });
       } catch (e) { out.push({ slug, error: e.message.slice(0, 60) }); }
     }
-    // 10-08 CHANNEL FACTORY: wizard channels appended (token = encrypted registry copy)
+    // 10-08 CHANNEL FACTORY: wizard channels appended (token = encrypted registry copy or env YT_TOKEN_*)
     try {
       const { registryChannels, decryptJSON } = await import('./channels-registry.js');
       for (const e of await registryChannels()) {
         if (LIVE_SLUGS.includes(e.slug)) continue;
         try {
-          if (!e.tokenEnc) throw new Error('no encrypted token — re-connect once in Studio to upgrade');
-          const t = decryptJSON(e.tokenEnc);
-          if (!t?.refresh_token) throw new Error('token undecryptable on this server');
-          const at = await ytAccessToken(t.refresh_token);
-          const res = await fetch('https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&mine=true', { headers: { Authorization: `Bearer ${at}` } });
-          const d = await res.json();
-          const c = d.items?.[0];
-          out.push({ slug: e.slug, registry: true, ytTitle: c?.snippet?.title || e.label, ytCustomUrl: c?.snippet?.customUrl || e.handle || '', subs: Number(c?.statistics?.subscriberCount || e.subs || 0), views: Number(c?.statistics?.viewCount || 0), videos: Number(c?.statistics?.videoCount || 0) });
+          let t = e.tokenEnc ? decryptJSON(e.tokenEnc) : null;
+          if (!t?.refresh_token) {
+            const raw = await ytTokenRaw(e.slug);
+            if (raw) {
+              try { t = JSON.parse(raw); } catch { t = { refresh_token: raw }; }
+            }
+          }
+          if (!t?.refresh_token) throw new Error('no token available on server');
+          out.push({
+            slug: e.slug,
+            registry: true,
+            ...(await fetchYtMine(t.refresh_token, { title: e.label, handle: e.handle, subs: e.subs })),
+          });
         } catch (err) { out.push({ slug: e.slug, registry: true, error: err.message.slice(0, 60) }); }
       }
     } catch { }
+    await appendTinyWhysChannel(out);
     return out;
   });
 }

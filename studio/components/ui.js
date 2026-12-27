@@ -7,22 +7,22 @@ import { Sparkline } from '@/components/charts';
 
 export function PageHeader({ icon: Icon, title, sub, children }) {
   return (
-    <div className="flex flex-wrap items-start justify-between gap-4 mb-7">
-      <div className="flex items-center gap-3.5">
+    <div className="flex flex-wrap items-start justify-between gap-4 mb-6 sm:mb-7">
+      <div className="flex items-center gap-3.5 min-w-0">
         {Icon ? (
           <div
-            className="flex items-center justify-center w-11 h-11 rounded-xl shrink-0"
+            className="flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-xl shrink-0"
             style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
           >
-            <Icon size={21} strokeWidth={2.2} />
+            <Icon size={20} strokeWidth={2.2} />
           </div>
         ) : null}
-        <div>
-          <h1 className="font-display text-[26px] font-bold leading-tight tracking-tight text-ink text-balance">{title}</h1>
+        <div className="min-w-0">
+          <h1 className="font-display text-[22px] sm:text-[26px] font-bold leading-tight tracking-tight text-ink text-balance">{title}</h1>
           {sub ? <p className="text-[13px] text-muted mt-0.5 text-pretty">{sub}</p> : null}
         </div>
       </div>
-      {children ? <div className="flex items-center gap-2 flex-wrap">{children}</div> : null}
+      {children ? <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">{children}</div> : null}
     </div>
   );
 }
@@ -31,7 +31,7 @@ export function PageHeader({ icon: Icon, title, sub, children }) {
 
 export function Card({ className, children, hover = false, ...rest }) {
   return (
-    <div className={cn('card', hover && 'card-hover', className)} {...rest}>
+    <div className={cn('card min-w-0', hover && 'card-hover', className)} {...rest}>
       {children}
     </div>
   );
@@ -145,25 +145,66 @@ export function Skeleton({ className }) {
   return <div className={cn('skeleton', className)} />;
 }
 
-export function PageSkeleton() {
-  return (
-    <div className="space-y-5">
-      <div className="flex items-center gap-3.5">
-        <Skeleton className="w-11 h-11 rounded-2xl" />
-        <div className="space-y-2">
-          <Skeleton className="h-6 w-56" />
-          <Skeleton className="h-3.5 w-80" />
+export function PageSkeleton({ variant = 'overview' }) {
+  if (variant === 'analytics') {
+    return (
+      <div>
+        <div className="flex items-center gap-3.5 mb-6 sm:mb-7">
+          <Skeleton className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl shrink-0" />
+          <div className="space-y-2 min-w-0">
+            <Skeleton className="h-6 w-36 max-w-full" />
+            <Skeleton className="h-3.5 w-48 max-w-full" />
+          </div>
+        </div>
+        <div className="mb-5 flex items-center gap-3 flex-wrap">
+          <Skeleton className="h-[calc(2.75rem+2px)] w-full sm:w-80 rounded-xl" />
+          <Skeleton className="h-[calc(2.75rem+2px)] w-full sm:w-28 rounded-xl" />
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-5">
+          {[...Array(3)].map((_, i) => (
+            <Skeleton key={i} className="h-[220px] rounded-[5px]" />
+          ))}
         </div>
       </div>
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-        {[...Array(5)].map((_, i) => (
-          <Skeleton key={i} className="h-[104px] rounded-2xl" />
-        ))}
+    );
+  }
+
+  if (variant === 'usage') {
+    return (
+      <div>
+        <div className="flex flex-wrap items-start justify-between gap-4 mb-6 sm:mb-7">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <Skeleton className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl shrink-0" />
+            <Skeleton className="h-6 w-40 max-w-full" />
+          </div>
+          <div className="flex flex-row sm:flex-col items-center sm:items-end justify-between sm:justify-start gap-2 w-full sm:w-auto">
+            <Skeleton className="h-9 w-24 rounded-lg" />
+            <Skeleton className="h-3 w-36" />
+          </div>
+        </div>
+        <Skeleton className="h-[132px] w-full rounded-[5px] mb-6" />
+        <Skeleton className="h-4 w-24 mb-3" />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {[...Array(6)].map((_, i) => (
+            <Skeleton key={i} className="h-[120px] rounded-[5px]" />
+          ))}
+        </div>
       </div>
-      <Skeleton className="h-72 rounded-2xl" />
-      <div className="grid md:grid-cols-2 gap-4">
-        <Skeleton className="h-64 rounded-2xl" />
-        <Skeleton className="h-64 rounded-2xl" />
+    );
+  }
+
+  return (
+    <div>
+      <Skeleton className="h-8 w-44 max-w-full mb-7 rounded-lg" />
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-7">
+        <Skeleton className="h-[104px] rounded-[5px]" />
+        <Skeleton className="h-[104px] rounded-[5px]" />
+      </div>
+      <Skeleton className="h-4 w-24 mb-3" />
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+        {[...Array(4)].map((_, i) => (
+          <Skeleton key={i} className="h-[188px] rounded-[5px]" />
+        ))}
       </div>
     </div>
   );
@@ -174,7 +215,7 @@ export function PageSkeleton() {
 export function Segmented({ options, value, onChange, className }) {
   return (
     <div
-      className={cn('inline-flex items-center gap-0.5 p-1 rounded-xl border border-line bg-surface', className)}
+      className={cn('inline-flex flex-wrap max-w-full items-center gap-1 p-1 rounded-xl border border-line bg-surface', className)}
       role="tablist"
     >
       {options.map((o) => (
@@ -184,11 +225,17 @@ export function Segmented({ options, value, onChange, className }) {
           aria-selected={value === o.value}
           onClick={() => onChange(o.value)}
           className={cn(
-            'px-3 h-7 rounded-lg text-xs font-semibold cursor-pointer transition-[color,background-color,transform] duration-100 ease-out active:scale-[0.96]',
-            value === o.value ? 'text-ink' : 'text-faint hover:text-muted'
+            'inline-flex items-center gap-2 px-3 sm:px-4 h-9 rounded-lg text-[13px] sm:text-[13.5px] font-semibold whitespace-nowrap cursor-pointer transition-[color,background-color,transform] duration-100 ease-out active:scale-[0.96]',
+            value === o.value ? 'text-ink' : 'text-muted hover:text-ink'
           )}
           style={value === o.value ? { background: 'var(--surface-2)', boxShadow: 'inset 0 0 0 1px var(--line-strong)' } : undefined}
         >
+          {o.avatar ? (
+            // eslint-disable-next-line @next/next/next/no-img-element
+            <img src={o.avatar} alt="" className="w-5 h-5 rounded-full object-cover shrink-0 border border-line" />
+          ) : o.accent ? (
+            <span className="w-2 h-2 rounded-full shrink-0" style={{ background: o.accent }} />
+          ) : null}
           {o.label}
         </button>
       ))}

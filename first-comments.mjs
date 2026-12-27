@@ -11,6 +11,7 @@ import { google } from 'googleapis';
 import { loadEnv, envOf } from './lib/env.mjs';
 import { loadAllStates } from './lib/state.mjs';
 import { dueComments, hasOwnComment } from './lib/first-comments.mjs';
+import { wrapYouTubeClient } from './lib/usage-ledger.mjs';
 
 loadEnv();
 const DRY = process.argv.includes('--dry-run');
@@ -34,7 +35,7 @@ for (const [slug, st] of Object.entries(loadAllStates())) {
   if (!due.length) continue;
   let yt;
   try {
-    yt = google.youtube({ version: 'v3', auth: channelAuth(slug) });
+    yt = wrapYouTubeClient(google.youtube({ version: 'v3', auth: channelAuth(slug) }), slug);
   } catch (e) {
     log(`⏸ [${slug}] ${e.message} — skipped`);
     continue;

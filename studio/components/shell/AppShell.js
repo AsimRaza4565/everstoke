@@ -129,7 +129,7 @@ export default function AppShell({ children }) {
   );
 
   return (
-    <div className="min-h-screen flex bg-bg-primary">
+    <div className="min-h-screen flex bg-bg-primary overflow-x-clip">
       {/* desktop sidebar */}
       <aside
         className="hidden lg:flex flex-col sticky top-0 h-screen shrink-0 z-30 qs-side transition-[width] duration-200 ease-out"
@@ -175,7 +175,7 @@ export default function AppShell({ children }) {
           </div>
         </header>
 
-        <main className="relative w-full px-4 md:px-6 py-5 md:py-7 max-w-[1240px] mx-auto">
+        <main className="relative w-full min-w-0 px-4 md:px-6 py-5 md:py-7 max-w-[1240px] mx-auto">
           <div key={pathname} className="fade-up">
             {children}
           </div>

@@ -31,6 +31,7 @@ import { resolveBinary } from './lib/ffmpeg.mjs';
 import { applyChannelKeys } from './lib/channel-keys.mjs';
 import { loadEnv } from './lib/env.mjs';
 import { notifyScheduled } from './lib/slack.mjs';
+import { wrapYouTubeClient } from './lib/usage-ledger.mjs';
 loadEnv();
 const FF = resolveBinary('ffmpeg');
 const FP = resolveBinary('ffprobe');
@@ -48,6 +49,7 @@ if (b.language === 'ur') { console.error(`[long] ${slug} is an Urdu channel — 
 // #102 BYOK: this channel's own provider keys (encrypted yt-mcp/channel-keys.json)
 // replace the shared keys so the doc chain burns per-channel quota, not one shared pool.
 applyChannelKeys(slug);
+if (slug && !process.env.YT_CHANNEL_SLUG) process.env.YT_CHANNEL_SLUG = slug;
 
 // 09-20: per-channel state files are the source of truth (lib/state.mjs)
 const loadState = () => loadAllStates();
@@ -279,7 +281,7 @@ try {
   const tokLong = JSON.parse(process.env[`YT_TOKEN_${slug.toUpperCase().replace(/-/g, '_')}`] || fs.readFileSync(path.resolve(HERE, `yt-mcp/channels/${slug}/token.json`), 'utf8'));
   oauthLong = new google.auth.OAuth2(process.env.YOUTUBE_CLIENT_ID, process.env.YOUTUBE_CLIENT_SECRET);
   oauthLong.setCredentials({ refresh_token: tokLong.refresh_token });
-  ytLong = google.youtube({ version: 'v3', auth: oauthLong });
+  ytLong = wrapYouTubeClient(google.youtube({ version: 'v3', auth: oauthLong }), slug);
 } catch { }
 try {
   if (!oauthLong) throw new Error('no channel OAuth token');
@@ -530,7 +532,7 @@ const envName = `YT_TOKEN_${slug.toUpperCase().replace(/-/g, '_')}`;
 const tokRaw = process.env[envName] || fs.readFileSync(path.resolve(HERE, `yt-mcp/channels/${slug}/token.json`), 'utf8');
 const tok = JSON.parse(tokRaw);
 auth.setCredentials({ refresh_token: tok.refresh_token });
-const yt = google.youtube({ version: 'v3', auth });
+const yt = wrapYouTubeClient(google.youtube({ version: 'v3', auth }), slug);
 
 const [hh, mm] = b.longSlot.split(':').map(Number);
 const now = new Date();

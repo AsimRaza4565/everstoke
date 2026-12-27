@@ -87,6 +87,7 @@ jobs:
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
         run: |
           SCRIPT=$(node -e "import('./lib/brand-resolve.mjs').then(async ({ resolveBrand }) => { const b = await resolveBrand(process.env.SLUG); if (!b) process.exit(1); console.log(b.language === 'ur' ? 'yt-deepdive-ur.mjs' : 'yt-deepdive.mjs'); })")

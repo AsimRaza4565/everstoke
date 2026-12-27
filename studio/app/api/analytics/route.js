@@ -2,9 +2,7 @@
 // needs the yt-analytics.readonly scope (re-auth completed 10-03).
 // Plain-fetch requests (the googleapis client 500s on some report combos).
 // Cached 1 hour — analytics data updates daily anyway.
-import fs from 'node:fs';
-import path from 'node:path';
-import { ENV, ytTokenRaw } from '../../../lib/data.mjs';
+import { ytAccessTokenFor } from '../../../lib/data.mjs';
 import { getUser } from '@/lib/route-auth';
 import { slugsForUser } from '@/lib/access';
 
@@ -14,23 +12,7 @@ const SLUGS = []; // registry channels are added below
 const cache = { at: 0, data: null };
 
 async function accessToken(slug) {
-  // 10-08: env (legacy) → local file → encrypted registry token (wizard channels)
-  const raw = await ytTokenRaw(slug);
-  if (!raw) throw new Error(`no token for ${slug}`);
-  const t = JSON.parse(raw);
-  const r = await fetch('https://oauth2.googleapis.com/token', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      client_id: ENV.YOUTUBE_CLIENT_ID,
-      client_secret: ENV.YOUTUBE_CLIENT_SECRET,
-      refresh_token: t.refresh_token,
-      grant_type: 'refresh_token',
-    }),
-  });
-  const d = await r.json();
-  if (!d.access_token) throw new Error('no access token');
-  return d.access_token;
+  return ytAccessTokenFor(slug);
 }
 
 async function report(at, params) {
@@ -113,6 +95,7 @@ export async function GET(req) {
     const { registryChannels } = await import('../../../lib/channels-registry.js');
     for (const e of await registryChannels()) if (!SLUGS.includes(e.slug)) allSlugs.push(e.slug);
   } catch { }
+  if (!allSlugs.includes('tiny-whys')) allSlugs.push('tiny-whys');
   // 10-08 P2 CLIENT ROLE: clients only ever get their own channels' numbers.
   // Resolve the requester's scope BEFORE touching the cache — the cache is
   // keyed on that scope so it can never leak data across users/roles

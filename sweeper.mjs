@@ -15,6 +15,7 @@ import { LEGACY_SLUGS } from './lib/registry.mjs';
 import { resolveBrand } from './lib/brand-resolve.mjs';
 import { isShortDay } from './lib/doc-days.mjs';
 import { loadEnv, envOf } from './lib/env.mjs';
+import { wrapYouTubeClient } from './lib/usage-ledger.mjs';
 
 loadEnv();
 
@@ -95,7 +96,8 @@ for (const slug of CHANNEL_SLUGS) {
     }
   } catch { }
   try {
-    const y = google.youtube({ version: 'v3', auth: channelAuth(slug) });
+    process.env.YT_CHANNEL_SLUG = slug;
+    const y = wrapYouTubeClient(google.youtube({ version: 'v3', auth: channelAuth(slug) }), slug);
     const ch = await y.channels.list({ part: 'snippet,contentDetails', mine: true });
     const c = ch.data.items?.[0];
     if (!c) throw new Error('channel not reachable');
@@ -176,6 +178,8 @@ for (const slug of CHANNEL_SLUGS) {
     if (process.env[channelGeminiEnvName(slug)]) dropChannelKeys(['gemini']);
     warnings.push(`${slug}: ${String(e.message).slice(0, 100)}`);
     log(`✗ [${slug}] sweep failed: ${String(e.message).slice(0, 100)}`);
+  } finally {
+    delete process.env.YT_CHANNEL_SLUG;
   }
 }
 
@@ -198,7 +202,7 @@ if (process.env.PLATFORMS_PAUSED !== '0') {
 // check must not poke the disabled compilation workflow every day).
 let hasLong = false, longCheckOk = false;
 try {
-  const y = google.youtube({ version: 'v3', auth: oauth(envOf('YOUTUBE_REFRESH_TOKEN')) });
+  const y = wrapYouTubeClient(google.youtube({ version: 'v3', auth: oauth(envOf('YOUTUBE_REFRESH_TOKEN')) }), 'shared');
   const ch = await y.channels.list({ part: 'contentDetails', mine: true });
   const pl = ch.data.items?.[0]?.contentDetails?.relatedPlaylists?.uploads;
   const up = await y.playlistItems.list({ part: 'contentDetails', playlistId: pl, maxResults: 15 });

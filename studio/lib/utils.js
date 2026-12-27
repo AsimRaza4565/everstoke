@@ -19,12 +19,23 @@ export function fmtFull(n) {
   return n.toLocaleString('en-US');
 }
 
-// "2026-09-28T21:15:00Z" -> "Sep 28, 21:15"
+// "2026-09-28T21:15:00Z" -> "Sep 29, 2:15 AM" (Pakistani time)
+export function formatPkDateTime(isoOrDate) {
+  if (!isoOrDate) return '—';
+  const d = isoOrDate instanceof Date ? isoOrDate : new Date(isoOrDate);
+  if (Number.isNaN(d.getTime())) return String(isoOrDate).slice(0, 16).replace('T', ' ');
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Karachi',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  }).format(d);
+}
+
 export function when(iso) {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return String(iso).slice(0, 16).replace('T', ' ');
-  return d.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+  return formatPkDateTime(iso);
 }
 
 export function timeAgo(iso) {

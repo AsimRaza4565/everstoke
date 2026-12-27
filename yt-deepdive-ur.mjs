@@ -27,6 +27,7 @@ import { loadEnv } from './lib/env.mjs';
 import { notifyScheduled } from './lib/slack.mjs';
 loadEnv();
 import { applyChannelKeys } from './lib/channel-keys.mjs';
+import { wrapYouTubeClient } from './lib/usage-ledger.mjs';
 import {
   recentUploadTitles,
   recentDocTitles,
@@ -54,6 +55,7 @@ const PREVIEW = process.argv.includes('--preview');
 const REUSE = process.argv.includes('--reuse-voice') || PREVIEW;
 // the channel's own Gemini key (GEMINI_API_KEY_<SLUG>) before any engine module loads
 applyChannelKeys(slug);
+if (slug && !process.env.YT_CHANNEL_SLUG) process.env.YT_CHANNEL_SLUG = slug;
 
 const { resolveBrand } = await import('./lib/brand-resolve.mjs');
 const { loadAllStates, saveChannelState } = await import('./lib/state.mjs');
@@ -187,7 +189,7 @@ if (REUSE) {
   seed = null;
   let themeLine = 'Choose the single most compelling, in-demand, well-documented story in the niche for this week\'s episode.';
   try {
-    const ytRead = google.youtube({ version: 'v3', auth: channelAuth() });
+    const ytRead = wrapYouTubeClient(google.youtube({ version: 'v3', auth: channelAuth() }), slug);
     const [liveDocTitles, liveUploads, liveTags] = await Promise.all([
       recentDocTitles(ytRead, { fallback: [] }),
       recentUploadTitles(ytRead, { fallback: [] }),
@@ -480,7 +482,7 @@ if (NO_UPLOAD) {
 }
 
 // ---------- upload, scheduled ----------
-const yt = google.youtube({ version: 'v3', auth: channelAuth() });
+const yt = wrapYouTubeClient(google.youtube({ version: 'v3', auth: channelAuth() }), slug);
 const preUploadTitles = mergeHistoryTitles(
   await recentUploadTitles(yt, { fallback: [] }),
   [...(state[slug]?.docTitleHistory || []), ...(state[slug]?.titleHistory || []), ...(state[slug]?.subjectHistory || [])],

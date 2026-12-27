@@ -48,6 +48,7 @@ jobs:
           YT_TOKEN_EVERSTOKE: ${{ secrets.YT_TOKEN_EVERSTOKE }}
           YT_TOKEN_ANKAHI_TAREEKH: ${{ secrets.YT_TOKEN_ANKAHI_TAREEKH }}
           YT_TOKEN_DIFFDAY: ${{ secrets.YT_TOKEN_DIFFDAY }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: node first-comments.mjs ${{ inputs.dry_run && '--dry-run' || '' }}
 
       - name: 📣 Tell Slack this job failed

@@ -21,6 +21,7 @@ import { resolveBinary } from './lib/ffmpeg.mjs';
 import { VISION_MODELS } from './lib/clip-vision.mjs';
 import { loadLibrary, saveLibrary, isRefillCandidate, libraryVisionPrompt, parseBatchVerdicts } from './lib/clip-library.mjs';
 import { isTimelessHit } from './youtube-clips.mjs';
+import { recordKeyUsage, resolveGeminiKeyName, extractRateLimitHeaders, classifyQuotaError } from './lib/usage-ledger.mjs';
 
 loadEnv();
 const args = process.argv.slice(2);
@@ -43,6 +44,11 @@ async function search(q, page) {
   const url = `https://pixabay.com/api/videos/?key=${PIXABAY}&q=${encodeURIComponent(q)}&per_page=40&page=${page}&safesearch=true&order=popular`;
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(20000) });
+    await recordKeyUsage({
+      key_name: 'PIXABAY_API_KEY', provider: 'pixabay', channel_id: ONLY || 'ankahi-tareekh',
+      action: 'refill-search', model: 'pixabay-video', ok: res.ok, http_status: res.status,
+      error_class: res.ok ? null : classifyQuotaError(res.status), ...extractRateLimitHeaders(res),
+    });
     return res.ok ? (await res.json()).hits || [] : [];
   } catch { return []; }
 }
@@ -78,11 +84,27 @@ async function askBatch(grids, GEMINI) {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(90000),
           body: JSON.stringify({ contents: [{ parts }], generationConfig: { temperature: 0, responseMimeType: 'application/json' } }),
         });
-        if (!res.ok) { errors.push(`${m}: HTTP ${res.status}`); continue; }
+        const rl = extractRateLimitHeaders(res);
+        const keyName = resolveGeminiKeyName(GEMINI);
+        if (!res.ok) {
+          await recordKeyUsage({
+            key_name: keyName, provider: 'gemini', channel_id: ONLY || 'ankahi-tareekh',
+            action: 'refill-vision', model: m, ok: false, http_status: res.status,
+            error_class: classifyQuotaError(res.status), ...rl,
+          });
+          errors.push(`${m}: HTTP ${res.status}`); continue;
+        }
         const data = await res.json();
+        const tokens = Number(data?.usageMetadata?.totalTokenCount) || 0;
         const text = (data?.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');
         const verdicts = parseBatchVerdicts(text, grids.length);
-        if (verdicts.some(Boolean)) return { checked: true, verdicts, model: m };
+        const ok = verdicts.some(Boolean);
+        await recordKeyUsage({
+          key_name: keyName, provider: 'gemini', channel_id: ONLY || 'ankahi-tareekh',
+          action: 'refill-vision', model: m, tokens, ok, http_status: res.status,
+          error_class: ok ? null : 'parse_error', ...rl,
+        });
+        if (ok) return { checked: true, verdicts, model: m };
         errors.push(`${m}: unusable reply`);
       } catch (e) { errors.push(`${m}: ${String(e?.message || e).slice(0, 60)}`); }
     }

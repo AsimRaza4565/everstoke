@@ -14,6 +14,7 @@ import { loadChannelState } from './lib/state.mjs';
 import { resolveBrand } from './lib/brand-resolve.mjs';
 import { dueVideos, videoEvents, missingSlots, pruneNotified } from './lib/publish-watch.mjs';
 import { postSlack, publishedText, missedText, noVideoText } from './lib/slack.mjs';
+import { wrapYouTubeClient } from './lib/usage-ledger.mjs';
 
 loadEnv();
 const DRY = process.argv.includes('--dry-run');
@@ -61,7 +62,7 @@ for (const c of channels) {
   const due = dueVideos(st, now).filter((v) => !notified[`published:${v.videoId}`]);
   if (due.length) {
     try {
-      const yt = google.youtube({ version: 'v3', auth: channelAuth(slug) });
+      const yt = wrapYouTubeClient(google.youtube({ version: 'v3', auth: channelAuth(slug) }), slug);
       const res = await yt.videos.list({ part: ['status'], id: due.map((v) => v.videoId), maxResults: 50 });
       const statuses = Object.fromEntries((res.data.items || []).map((it) => [it.id, it.status?.privacyStatus]));
       for (const ev of videoEvents(due, statuses, notified)) {

@@ -10,8 +10,11 @@ const nextConfig = {
     '/api/overview': ['./lib/brands.json'],
   },
   async redirects() {
-    // #103 — /keys retired; key operations live inline on /channels now.
-    return [{ source: '/keys', destination: '/channels', permanent: true }];
+    // /keys and /channels consolidated into Overview (/).
+    return [
+      { source: '/keys', destination: '/', permanent: true },
+      { source: '/channels', destination: '/', permanent: true },
+    ];
   },
 };
 

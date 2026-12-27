@@ -1,9 +1,35 @@
 import { brands, state, trend, ytChannels, allLogs, MODE, bustCache } from '../../../lib/data.mjs';
 import { readRepoJSON } from '@/lib/channels-registry';
+import { db, dbReady } from '@/lib/db.mjs';
 import { getUser } from '@/lib/route-auth';
 import { slugsForUser } from '@/lib/access';
 
 export const dynamic = 'force-dynamic';
+
+const CHANNEL_ORDER = ['everstoke', 'ankahi-tareekh', 'diffday', 'tiny-whys'];
+const channelRank = (slug) => {
+  const i = CHANNEL_ORDER.indexOf(slug);
+  return i === -1 ? CHANNEL_ORDER.length : i;
+};
+
+const ENSURE_EXT_CONTROLS_SQL = `CREATE TABLE IF NOT EXISTS external_channel_controls (
+  slug TEXT PRIMARY KEY,
+  paused BOOLEAN NOT NULL DEFAULT false,
+  paused_until TEXT,
+  updated_by TEXT,
+  updated_at timestamptz NOT NULL DEFAULT now()
+)`;
+
+async function externalControlsMap() {
+  if (!dbReady || !db) return {};
+  try {
+    await db.unsafe(ENSURE_EXT_CONTROLS_SQL);
+    const rows = await db`SELECT slug, paused, paused_until FROM external_channel_controls`;
+    return Object.fromEntries(rows.map((r) => [r.slug, r]));
+  } catch {
+    return {};
+  }
+}
 
 const IG_HANDLES = {
   everstoke: '@everstoke_a5h',
@@ -13,11 +39,12 @@ const IG_HANDLES = {
 export async function GET(req) {
   const fresh = new URL(req.url).searchParams.get('fresh') === '1';
   if (fresh) bustCache();
-  const [yt, st, logs, igState] = await Promise.all([
+  const [yt, st, logs, igState, extControls] = await Promise.all([
     ytChannels(),
     state(),
     allLogs(),
     readRepoJSON('yt-mcp/ig-state.json').catch(() => ({})),
+    externalControlsMap(),
   ]);
   const b = brands();
   const todayStr = new Date().toISOString().slice(0, 10);
@@ -34,7 +61,7 @@ export async function GET(req) {
     return {
       slug, ...k,
       active: k.active,
-      yt: ytRow ? (ytRow.error ? { error: ytRow.error } : { title: ytRow.ytTitle, handle: ytRow.ytCustomUrl, subs: ytRow.subs, views: ytRow.views, videos: ytRow.videos, error: null }) : null,
+      yt: ytRow ? (ytRow.error ? { error: ytRow.error } : { title: ytRow.ytTitle, handle: ytRow.ytCustomUrl, avatar: ytRow.avatar || '', subs: ytRow.subs, views: ytRow.views, videos: ytRow.videos, error: null }) : null,
       ig: null,
       igEnabled: Boolean(IG_HANDLES[slug]),
       igHandle: IG_HANDLES[slug] || null,
@@ -65,8 +92,9 @@ export async function GET(req) {
         active: true,
         fromRegistry: true,
         slots: e.slots || [],
+        longSlot: e.kit?.longSlot || '',
         voice: e.voice || '',
-        yt: ytRow ? { title: ytRow.ytTitle, handle: ytRow.ytCustomUrl, subs: ytRow.subs, views: ytRow.views, videos: ytRow.videos, error: ytRow.error || null } : (ytRow === null ? { error: 're-connect once in Studio to show live stats' } : null),
+        yt: ytRow ? { title: ytRow.ytTitle, handle: ytRow.ytCustomUrl, avatar: ytRow.avatar || '', subs: ytRow.subs, views: ytRow.views, videos: ytRow.videos, error: ytRow.error || null } : (ytRow === null ? { error: 're-connect once in Studio to show live stats' } : null),
         ig: null,
         igEnabled: Boolean(IG_HANDLES[e.slug]),
         igHandle: IG_HANDLES[e.slug] || null,
@@ -79,15 +107,46 @@ export async function GET(req) {
       });
     }
   } catch { }
+  // External separate-repo channel: Tiny Whys (AsimRaza4565/tiny-whys)
+  {
+    const twYt = yt.find((c) => c.slug === 'tiny-whys') || null;
+    const twCtrl = extControls['tiny-whys'] || {};
+    const twPaused = Boolean(twCtrl.paused || ((twCtrl.paused_until || '') >= todayStr));
+    channels.push({
+      slug: 'tiny-whys',
+      short: 'TW',
+      label: 'Tiny Whys',
+      niche: 'Everyday science mysteries (Shorts)',
+      accent: '#F59E0B',
+      active: true,
+      external: true,
+      slots: ['17:00'],
+      longSlot: '',
+      voice: '',
+      yt: twYt ? (twYt.error ? { error: twYt.error } : { title: twYt.ytTitle, handle: twYt.ytCustomUrl, avatar: twYt.avatar || '', subs: twYt.subs, views: twYt.views, videos: twYt.videos, error: null }) : { error: 'set TINY_WHYS_YOUTUBE_* env vars' },
+      ig: null,
+      igEnabled: false,
+      igHandle: null,
+      igPaused: false,
+      lastRun: null,
+      imageDate: null,
+      deepdiveDate: null,
+      todayVideos: 0,
+      todayTopics: null,
+      episodeTopic: null,
+      flowPaused: twPaused,
+    });
+  }
+
   // PRODUCTION FILTER: only show channels that are actively producing
-  // (have YouTube data + recent run). Dormant/parked channels are hidden
-  // from the default view — they clutter the dashboard and look unfinished.
-  const producing = channels.filter((c) => c.yt && !c.yt.error && (c.yt.subs > 0 || c.yt.views > 0));
+  // (have YouTube data + recent run) or external connected repos.
+  const producing = channels.filter((c) => c.external || (c.yt && !c.yt.error && (c.yt.subs > 0 || c.yt.views > 0)));
 
   // 10-08 P2 CLIENT ROLE: clients see only their own channels
   const user = await getUser(req).catch(() => null);
   const owned = user ? await slugsForUser(user).catch(() => null) : null;
-  const visible = owned ? producing.filter((c) => owned.includes(c.slug)) : producing;
+  const visible = (owned ? producing.filter((c) => owned.includes(c.slug)) : producing)
+    .sort((a, b) => channelRank(a.slug) - channelRank(b.slug) || a.slug.localeCompare(b.slug));
   const visibleLogs = owned ? logs.filter((l) => owned.includes(l.slug)) : logs;
 
   const totals = {

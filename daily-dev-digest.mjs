@@ -4,6 +4,7 @@
 // Token: Settings > API at daily.dev (starts with dda_). Free plan = 200 req/month,
 // this job uses 2/day. API docs: https://docs.daily.dev
 import fs from 'fs';
+import { recordKeyUsage, extractRateLimitHeaders, classifyQuotaError } from './lib/usage-ledger.mjs';
 
 const API = 'https://api.daily.dev/public/v1';
 
@@ -13,6 +14,11 @@ async function fetchFeed(pathname) {
   const token = (process.env.DAILY_DEV_TOKEN || '').trim();
   if (!token) throw new Error('no DAILY_DEV_TOKEN');
   const res = await fetch(API + pathname, { headers: { Authorization: 'Bearer ' + token } });
+  await recordKeyUsage({
+    key_name: 'DAILY_DEV_TOKEN', provider: 'dailydev', channel_id: 'diffday', action: 'digest',
+    model: 'public-v1', ok: res.ok, http_status: res.status,
+    error_class: res.ok ? null : classifyQuotaError(res.status), ...extractRateLimitHeaders(res),
+  });
   if (!res.ok) throw new Error(pathname + ' HTTP ' + res.status);
   const json = await res.json();
   const raw = Array.isArray(json.data) ? json.data : ((json.data && json.data.edges) ? json.data.edges.map(e => e.node || e) : []);

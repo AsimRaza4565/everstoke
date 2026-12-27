@@ -9,6 +9,7 @@ const POOL_DIR = 'pixabay-pool';
 const USED_FILE = `${POOL_DIR}/yt-used.json`;
 import { loadEnv, envOf } from './lib/env.mjs';
 import { hasHistoryTag, safeHistoryQuery, visionCheckImages, clipFrames, previewImage, loadRejected, saveRejected, loadApproved, saveApproved } from './lib/clip-vision.mjs';
+import { recordKeyUsage, resolveGeminiKeyName, extractRateLimitHeaders, classifyQuotaError } from './lib/usage-ledger.mjs';
 loadEnv();
 const KEY = envOf('PIXABAY_API_KEY');
 const GROQ_API_KEY = envOf('GROQ_API_KEY');
@@ -129,16 +130,24 @@ export async function askQueryModel(prompt, isValid = hasUsableQuery) {
           response_format: { type: 'json_object' }
         })
       });
-      if (res.ok) {
-        const obj = parseQueryJson((await res.json()).choices?.[0]?.message?.content);
-        if (isValid(obj)) return obj;
-      }
+      const rl = extractRateLimitHeaders(res);
+      const data = res.ok ? await res.json().catch(() => null) : null;
+      const obj = data ? parseQueryJson(data.choices?.[0]?.message?.content) : null;
+      const usable = Boolean(res.ok && isValid(obj));
+      await recordKeyUsage({
+        key_name: 'GROQ_API_KEY', provider: 'groq', channel_id: process.env.YT_CHANNEL_SLUG || null,
+        action: 'query', model: 'openai/gpt-oss-120b', tokens: Number(data?.usage?.total_tokens) || 0,
+        ok: usable, http_status: res.status,
+        error_class: res.ok ? (usable ? null : 'parse_error') : classifyQuotaError(res.status), ...rl,
+      });
+      if (usable) return obj;
     } catch { }
   }
 
   // 2. Try Gemini
   const geminiKey = envOf('GEMINI_API_KEY');
   if (geminiKey) {
+    const keyName = resolveGeminiKeyName(geminiKey);
     for (const m of ['gemini-3-flash-preview', 'gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.5-flash']) {
       try {
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${geminiKey}`;
@@ -151,10 +160,17 @@ export async function askQueryModel(prompt, isValid = hasUsableQuery) {
             generationConfig: { temperature: 0.4, responseMimeType: 'application/json' }
           })
         });
-        if (res.ok) {
-          const obj = parseQueryJson((await res.json()).candidates?.[0]?.content?.parts?.[0]?.text);
-          if (isValid(obj)) return obj;
-        }
+        const rl = extractRateLimitHeaders(res);
+        const data = res.ok ? await res.json().catch(() => null) : null;
+        const obj = data ? parseQueryJson(data.candidates?.[0]?.content?.parts?.[0]?.text) : null;
+        const usable = Boolean(res.ok && isValid(obj));
+        await recordKeyUsage({
+          key_name: keyName, provider: 'gemini', channel_id: process.env.YT_CHANNEL_SLUG || null,
+          action: 'query', model: m, tokens: Number(data?.usageMetadata?.totalTokenCount) || 0,
+          ok: usable, http_status: res.status,
+          error_class: res.ok ? (usable ? null : 'parse_error') : classifyQuotaError(res.status), ...rl,
+        });
+        if (usable) return obj;
       } catch { }
     }
   }
@@ -353,6 +369,11 @@ export async function pickSeenClip(cands, q, minDur, used, rejected, {
 export async function getLibraryClip(entry, minDur = 12, { fetchImpl = fetch, download = downloadAndReturnClip } = {}) {
   if (!KEY) throw new Error('PIXABAY_API_KEY missing');
   const res = await fetchImpl(`https://pixabay.com/api/videos/?key=${KEY}&id=${encodeURIComponent(entry.id)}`, { signal: AbortSignal.timeout(20000) });
+  await recordKeyUsage({
+    key_name: 'PIXABAY_API_KEY', provider: 'pixabay', channel_id: process.env.YT_CHANNEL_SLUG || null,
+    action: 'library-lookup', model: 'pixabay-video', ok: res.ok, http_status: res.status,
+    error_class: res.ok ? null : classifyQuotaError(res.status), ...extractRateLimitHeaders(res),
+  }, { skip: fetchImpl !== fetch });
   if (!res.ok) return null;
   const hit = (await res.json())?.hits?.[0];
   const videoUrl = hit?.videos?.large?.url || hit?.videos?.medium?.url;
@@ -424,6 +445,11 @@ export async function getTopicClip(page, postData, minDur = 12, excludeIds = [],
   for (const q of queries) {
     try {
       const res = await fetch(`https://pixabay.com/api/videos/?key=${KEY}&q=${encodeURIComponent(q)}&per_page=50&video_type=film`);
+      await recordKeyUsage({
+        key_name: 'PIXABAY_API_KEY', provider: 'pixabay', channel_id: page?.ytSlug || process.env.YT_CHANNEL_SLUG || null,
+        action: 'search', model: 'pixabay-video', ok: res.ok, http_status: res.status,
+        error_class: res.ok ? null : classifyQuotaError(res.status), ...extractRateLimitHeaders(res),
+      });
       const hits = (await res.json()).hits || [];
       if (!hits.length) continue;
       const cleanHits = hits.filter(isClean);

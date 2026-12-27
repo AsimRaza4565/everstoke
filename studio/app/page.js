@@ -1,31 +1,46 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { RefreshCw, Pause, Play } from 'lucide-react';
+import { RefreshCw, Pause, Play, Tv, Clock } from 'lucide-react';
 import { YoutubeIcon, InstagramIcon } from '@/components/BrandIcons';
 import { Button } from '@/components/untitledui/base/buttons/button';
-import { Card, Chip, PageSkeleton, EmptyState } from '@/components/ui';
+import { Card, Chip, BrandMark, PageSkeleton, EmptyState } from '@/components/ui';
+import { BRAND_META } from '@/lib/site-data';
+
+function toPkTime(hhmm) {
+  const m = String(hhmm || '').match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) return hhmm;
+  const total = ((Number(m[1]) * 60 + Number(m[2]) + 300) % 1440 + 1440) % 1440;
+  const h24 = Math.floor(total / 60);
+  const min = String(total % 60).padStart(2, '0');
+  const ampm = h24 >= 12 ? 'PM' : 'AM';
+  const h12 = h24 % 12 || 12;
+  return `${h12}:${min} ${ampm}`;
+}
+
+function formatPkSlots(slots = [], longSlot = '') {
+  const shorts = (slots || []).map(toPkTime).filter(Boolean);
+  const doc = longSlot ? toPkTime(longSlot) : '';
+  const parts = [];
+  if (shorts.length) parts.push(shorts.join(', '));
+  if (doc && (!shorts.includes(doc) || shorts.length > 1)) parts.push(`Docs ${doc}`);
+  else if (doc && shorts.includes(doc)) parts[0] = `${shorts[0]} (Shorts & Docs)`;
+  return parts.join(' · ') || '—';
+}
 
 export default function Overview() {
   const [data, setData] = useState(null);
   const [err, setErr] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
-  const [refreshedAt, setRefreshedAt] = useState(null);
-  const [ytBusy, setYtBusy] = useState(false);
-  const [igBusy, setIgBusy] = useState(false);
+  const [busyKey, setBusyKey] = useState('');
   const [actionErr, setActionErr] = useState('');
 
-  const load = (fresh = false) => {
-    if (fresh) setRefreshing(true);
-    return fetch('/api/overview' + (fresh ? '?fresh=1' : ''))
+  const load = (fresh = false) =>
+    fetch('/api/overview' + (fresh ? '?fresh=1' : ''))
       .then((r) => r.json())
       .then((ov) => {
         setData(ov);
         setErr(false);
-        if (fresh) setRefreshedAt(new Date());
       })
-      .catch(() => setErr(true))
-      .finally(() => setRefreshing(false));
-  };
+      .catch(() => setErr(true));
 
   useEffect(() => {
     load();
@@ -41,7 +56,7 @@ export default function Overview() {
         sub="The /api/overview endpoint did not answer. Check that the studio server is running, then retry."
       />
     );
-  if (!data) return <PageSkeleton />;
+  if (!data) return <PageSkeleton variant="overview" />;
 
   const active = (data.channels || []).filter((c) => c.active);
   const ytAllPaused = active.length > 0 && active.every((c) => c.flowPaused);
@@ -52,7 +67,7 @@ export default function Overview() {
   const igActiveCount = igChannels.filter((c) => !c.igPaused).length;
 
   const toggleAllYt = async (on) => {
-    setYtBusy(true);
+    setBusyKey('yt:all');
     setActionErr('');
     let fails = 0;
     for (const c of active) {
@@ -69,11 +84,11 @@ export default function Overview() {
     }
     if (fails) setActionErr(`Failed to update ${fails} YouTube channel(s).`);
     await load(true);
-    setYtBusy(false);
+    setBusyKey('');
   };
 
   const toggleAllIg = async (on) => {
-    setIgBusy(true);
+    setBusyKey('ig:all');
     setActionErr('');
     try {
       const r = await fetch('/api/channels/ig-flow', {
@@ -87,51 +102,69 @@ export default function Overview() {
       setActionErr('Network error updating Instagram state.');
     }
     await load(true);
-    setIgBusy(false);
+    setBusyKey('');
   };
 
-  const hour = new Date().getHours();
-  const greet = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  const toggleChannelYt = async (slug, currentlyPaused) => {
+    setBusyKey(`yt:${slug}`);
+    setActionErr('');
+    try {
+      const r = await fetch('/api/channels/flow', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ slug, on: Boolean(currentlyPaused) }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) setActionErr(d.error || 'Failed to update YouTube state.');
+      await load(true);
+    } catch {
+      setActionErr('Network error updating YouTube state.');
+    } finally {
+      setBusyKey('');
+    }
+  };
+
+  const toggleChannelIg = async (slug, currentlyPaused) => {
+    setBusyKey(`ig:${slug}`);
+    setActionErr('');
+    try {
+      const r = await fetch('/api/channels/ig-flow', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ slug, on: Boolean(currentlyPaused) }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) setActionErr(d.error || 'Failed to update Instagram state.');
+      await load(true);
+    } catch {
+      setActionErr('Network error updating Instagram state.');
+    } finally {
+      setBusyKey('');
+    }
+  };
 
   return (
     <div>
-      <div className="flex flex-wrap items-start justify-between gap-4 mb-7">
-        <div>
-          <h1 className="font-display text-display-md font-semibold tracking-tight text-fg-primary leading-tight text-balance">
-            {greet}, Asim
-          </h1>
-        </div>
-        <div className="flex items-center gap-2">
-          {refreshedAt && !refreshing ? (
-            <span className="text-[10.5px] text-faint tnum">
-              updated {refreshedAt.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
-            </span>
-          ) : null}
-          <Button
-            color="secondary"
-            onClick={() => load(true)}
-            isDisabled={refreshing}
-            iconLeading={<RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} />}
-          >
-            {refreshing ? 'Refreshing…' : 'Refresh'}
-          </Button>
-        </div>
+      <div className="mb-7">
+        <h1 className="font-display text-display-md font-semibold tracking-tight text-fg-primary leading-tight text-balance">
+          Welcome, Asim
+        </h1>
       </div>
 
       {actionErr ? (
         <p className="text-[12px] mb-4" style={{ color: 'var(--bad)' }}>{actionErr}</p>
       ) : null}
 
-      <div className="grid md:grid-cols-2 gap-4">
-        <Card className="p-5 flex items-center gap-4 flex-wrap" style={ytAllPaused ? { borderColor: '#f59e0b66' } : undefined}>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-7">
+        <Card className="p-4 sm:p-5 flex items-center gap-x-3.5 gap-y-3 flex-wrap" style={ytAllPaused ? { borderColor: '#f59e0b66' } : undefined}>
           <span
             className="flex items-center justify-center w-10 h-10 rounded-xl shrink-0"
             style={{ background: 'color-mix(in srgb, #ff4444 12%, transparent)', color: '#ff4444' }}
           >
             <YoutubeIcon size={18} />
           </span>
-          <div className="flex-1 min-w-[200px]">
-            <div className="flex items-center gap-2">
+          <div className="flex-1 min-w-0 basis-[180px]">
+            <div className="flex flex-wrap items-center gap-2">
               <h2 className="font-display text-[14px] font-bold text-ink">YouTube Autopilot</h2>
               <Chip tone={ytAllPaused ? 'warn' : ytActiveCount === active.length ? 'ok' : 'info'} dot={!ytAllPaused}>
                 {ytAllPaused ? 'ALL PAUSED' : `${ytActiveCount}/${active.length} ACTIVE`}
@@ -146,22 +179,23 @@ export default function Overview() {
           <Button
             color={ytAllPaused ? 'primary' : 'secondary'}
             onClick={() => toggleAllYt(ytAllPaused)}
-            isDisabled={ytBusy || !active.length}
+            isDisabled={busyKey !== '' || !active.length}
             iconLeading={ytAllPaused ? <Play size={14} /> : <Pause size={14} />}
+            className="w-full sm:w-auto"
           >
-            {ytBusy ? 'Working…' : ytAllPaused ? 'Resume all YT' : 'Pause all YT'}
+            {busyKey === 'yt:all' ? 'Working…' : ytAllPaused ? 'Resume all YT' : 'Pause all YT'}
           </Button>
         </Card>
 
-        <Card className="p-5 flex items-center gap-4 flex-wrap" style={igAllPaused ? { borderColor: '#f59e0b66' } : undefined}>
+        <Card className="p-4 sm:p-5 flex items-center gap-x-3.5 gap-y-3 flex-wrap" style={igAllPaused ? { borderColor: '#f59e0b66' } : undefined}>
           <span
             className="flex items-center justify-center w-10 h-10 rounded-xl shrink-0"
             style={{ background: 'color-mix(in srgb, #ec4899 12%, transparent)', color: '#ec4899' }}
           >
             <InstagramIcon size={18} />
           </span>
-          <div className="flex-1 min-w-[200px]">
-            <div className="flex items-center gap-2">
+          <div className="flex-1 min-w-0 basis-[180px]">
+            <div className="flex flex-wrap items-center gap-2">
               <h2 className="font-display text-[14px] font-bold text-ink">Instagram Reels</h2>
               <Chip tone={igAllPaused ? 'warn' : igActiveCount === igChannels.length ? 'ok' : 'info'} dot={!igAllPaused}>
                 {igAllPaused ? 'ALL PAUSED' : `${igActiveCount}/${igChannels.length} ACTIVE`}
@@ -176,12 +210,96 @@ export default function Overview() {
           <Button
             color={igAllPaused ? 'primary' : 'secondary'}
             onClick={() => toggleAllIg(igAllPaused)}
-            isDisabled={igBusy || !igChannels.length}
+            isDisabled={busyKey !== '' || !igChannels.length}
             iconLeading={igAllPaused ? <Play size={14} /> : <Pause size={14} />}
+            className="w-full sm:w-auto"
           >
-            {igBusy ? 'Working…' : igAllPaused ? 'Resume all IG' : 'Pause all IG'}
+            {busyKey === 'ig:all' ? 'Working…' : igAllPaused ? 'Resume all IG' : 'Pause all IG'}
           </Button>
         </Card>
+      </div>
+
+      <div>
+        <div className="flex items-center gap-2 mb-3">
+          <Tv size={15} className="text-muted" />
+          <h2 className="section-title">Channels</h2>
+        </div>
+
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+          {active.map((c) => {
+            const meta = BRAND_META[c.slug];
+            const slotText = formatPkSlots(c.slots, c.longSlot);
+            return (
+              <Card key={c.slug} hover className="p-4 sm:p-5">
+                <div className="flex items-start justify-between gap-3 mb-4">
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    {c.yt?.avatar ? (
+                      // eslint-disable-next-line @next/next/next/no-img-element
+                      <img src={c.yt.avatar} alt={c.label} className="w-11 h-11 rounded-lg object-cover shrink-0 border border-line" />
+                    ) : (
+                      <BrandMark short={meta?.short || c.short || c.label?.slice(0, 2).toUpperCase() || '•'} accent={c.accent} size={44} />
+                    )}
+                    <div className="min-w-0">
+                      <h3 className="font-display text-[17px] font-bold tracking-tight text-ink text-balance break-words">{c.label}</h3>
+                      <p className="text-[11px] text-faint font-mono mt-0.5 flex items-start gap-1.5 tnum">
+                        <Clock size={11} className="shrink-0 mt-0.5" /> <span>Slots: {slotText}</span>
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="inset-tile p-1">
+                  {c.yt ? (
+                    <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-3 px-2.5 sm:px-3 py-2.5 rounded-lg hover:bg-surface-2 transition-colors">
+                      <span className="flex items-center justify-center w-7 h-7 rounded-md shrink-0" style={{ background: 'color-mix(in srgb, #ff4444 12%, transparent)', color: '#ff4444' }}>
+                        <YoutubeIcon size={14} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[12px] font-semibold text-ink truncate">YouTube</span>
+                        {c.yt.error ? <span className="block text-[11px] text-faint font-mono truncate">{c.yt.error}</span> : null}
+                      </span>
+                      <div className="flex items-center gap-2 shrink-0 ml-auto">
+                        {c.flowPaused ? <Chip tone="warn">PAUSED</Chip> : <Chip tone="ok" dot>ACTIVE</Chip>}
+                        <Button
+                          size="sm"
+                          color={c.flowPaused ? 'primary' : 'secondary'}
+                          onClick={() => toggleChannelYt(c.slug, c.flowPaused)}
+                          isDisabled={busyKey !== ''}
+                          iconLeading={c.flowPaused ? <Play size={12} /> : <Pause size={12} />}
+                        >
+                          {c.flowPaused ? 'Resume' : 'Pause'}
+                        </Button>
+                      </div>
+                    </div>
+                  ) : null}
+                  {c.igEnabled ? (
+                    <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-3 px-2.5 sm:px-3 py-2.5 rounded-lg hover:bg-surface-2 transition-colors">
+                      <span className="flex items-center justify-center w-7 h-7 rounded-md shrink-0" style={{ background: 'color-mix(in srgb, #ec4899 12%, transparent)', color: '#ec4899' }}>
+                        <InstagramIcon size={14} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[12px] font-semibold text-ink truncate">Instagram</span>
+                      </span>
+                      <div className="flex items-center gap-2 shrink-0 ml-auto">
+                        {c.igPaused ? <Chip tone="warn">PAUSED</Chip> : <Chip tone="ok" dot>ACTIVE</Chip>}
+                        <Button
+                          size="sm"
+                          color={c.igPaused ? 'primary' : 'secondary'}
+                          onClick={() => toggleChannelIg(c.slug, c.igPaused)}
+                          isDisabled={busyKey !== ''}
+                          iconLeading={c.igPaused ? <Play size={12} /> : <Pause size={12} />}
+                        >
+                          {c.igPaused ? 'Resume' : 'Pause'}
+                        </Button>
+                      </div>
+                    </div>
+                  ) : null}
+                  {!c.yt && !c.igEnabled ? <p className="text-[12px] text-faint px-3 py-3">No accounts linked yet.</p> : null}
+                </div>
+              </Card>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

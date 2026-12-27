@@ -50,6 +50,7 @@ jobs:
           # 12-06: Ankahi Tareekh's own Gemini key (lib/channel-keys.mjs applyChannelGeminiKey)
           GEMINI_API_KEY_ANKAHI_TAREEKH: ${{ secrets.GEMINI_API_KEY_ANKAHI_TAREEKH }}
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: node clip-library-refill.mjs --max-calls=${{ inputs.max_calls || '8' }} ${{ inputs.dry_run && '--dry-run' || '' }}
 
       - name: 💾 Commit library

@@ -5,6 +5,7 @@ export const BRAND_META = {
   'everstoke': { short: 'ES', accent: '#FF6B1A' },
   'ankahi-tareekh': { short: 'AT', accent: '#C9A227' },
   'diffday': { short: 'DD', accent: '#22D3EE' },
+  'tiny-whys': { short: 'TW', accent: '#F59E0B' },
   'escrow-estate': { short: 'EE', accent: '#D98E4A' },
   'policy-brief': { short: 'PB', accent: '#58A6C9' },
   'old-money-code': { short: 'OM', accent: '#D9C7A7' },

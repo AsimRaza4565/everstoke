@@ -34,32 +34,40 @@ const formatCountry = (code) => {
 
 export default function Analytics() {
   const [data, setData] = useState(null);
-  const [sel, setSel] = useState('all');
+  const [sel, setSel] = useState('');
   const [real, setReal] = useState(null);
   const [realErr, setRealErr] = useState(false);
 
   useEffect(() => {
-    fetch('/api/overview').then((r) => r.json()).then(setData).catch(() => setData({ channels: [] }));
+    fetch('/api/overview')
+      .then((r) => r.json())
+      .then((ov) => {
+        setData(ov);
+        const first = (ov?.channels || []).find((c) => c.active)?.slug || '';
+        setSel((prev) => prev || first);
+      })
+      .catch(() => setData({ channels: [] }));
   }, []);
 
-  const load = (fresh = false) => {
+  const load = (slug = sel, fresh = false) => {
+    if (!slug) return;
     setReal(null);
     setRealErr(false);
     const q = fresh ? '&fresh=1' : '';
-    fetch('/api/analytics?slug=' + encodeURIComponent(sel) + q)
+    fetch('/api/analytics?slug=' + encodeURIComponent(slug) + q)
       .then((r) => r.json())
       .then((d) => (d && !d.error ? setReal(d) : setRealErr(true)))
       .catch(() => setRealErr(true));
   };
 
   useEffect(() => {
-    load();
+    if (sel) load(sel);
   }, [sel]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!data) return <PageSkeleton />;
+  if (!data) return <PageSkeleton variant="analytics" />;
 
   const active = (data.channels || []).filter((c) => c.active);
-  const selChannel = sel === 'all' ? null : active.find((c) => c.slug === sel);
+  const selChannel = active.find((c) => c.slug === sel) || active[0] || null;
   const splitTotal = (real?.split?.shortsViews || 0) + (real?.split?.longViews || 0);
   const shortPct = splitTotal ? Math.round((real.split.shortsViews / splitTotal) * 100) : 0;
   const genders = [...(real?.audience?.gender || [])].sort((a, b) => (b.pct || 0) - (a.pct || 0));
@@ -71,19 +79,29 @@ export default function Analytics() {
       <PageHeader
         icon={TrendingUp}
         title="Analytics"
-        sub={sel === 'all' ? 'All channels · last 28 days' : `${selChannel?.label || sel} · last 28 days`}
+        sub={selChannel ? `${selChannel.label || selChannel.slug} · last 28 days` : 'Last 28 days'}
       />
 
       <div className="mb-5 flex items-center gap-3 flex-wrap">
-        <Segmented
-          options={[
-            { value: 'all', label: 'All channels' },
-            ...active.map((c) => ({ value: c.slug, label: c.label || c.slug })),
-          ]}
-          value={sel}
-          onChange={setSel}
-        />
-        <Button color="secondary" onClick={() => load(true)} iconLeading={<RefreshCw size={16} />}>
+        {active.length ? (
+          <Segmented
+            options={active.map((c) => ({
+              value: c.slug,
+              label: c.label || c.slug,
+              avatar: c.yt?.avatar || '',
+              accent: c.accent,
+            }))}
+            value={sel}
+            onChange={setSel}
+          />
+        ) : null}
+        <Button
+          color="secondary"
+          onClick={() => load(sel, true)}
+          isDisabled={!sel}
+          iconLeading={<RefreshCw size={16} />}
+          className="h-[calc(2.75rem+2px)] px-4 rounded-xl text-[13.5px] w-full sm:w-auto"
+        >
           Refresh
         </Button>
       </div>
@@ -121,27 +139,33 @@ export default function Analytics() {
         </Card>
 
         <Card>
-          <CardHead title="Top countries" sub="Where the 28-day views came from" icon={Globe} />
+          <CardHead title="Top countries" sub="Share of 28-day views" icon={Globe} />
           <div className="px-5 pb-5 space-y-2">
             {realErr ? (
               <p className="text-[12px] text-faint py-6 text-center">Unavailable right now.</p>
             ) : !real ? (
               <div className="py-2 space-y-2">{[...Array(4)].map((_, i) => <div key={i} className="skeleton h-4" />)}</div>
             ) : (real?.audience?.countries || []).length ? (
-              real.audience.countries.slice(0, 6).map((c) => {
-                const max = real.audience.countries[0]?.views || 1;
-                return (
-                  <div key={c.key}>
-                    <div className="flex justify-between text-[12px] mb-0.5">
-                      <span className="text-muted">{formatCountry(c.key)}</span>
-                      <span className="tnum font-semibold text-ink">{fmt(c.views)}</span>
+              (() => {
+                const list = real.audience.countries.slice(0, 6);
+                const max = list[0]?.views || 1;
+                const countriesSum = real.audience.countries.reduce((s, r) => s + Number(r.views || 0), 0);
+                const totalViews = Math.max(real.totals?.views || 0, splitTotal, countriesSum, 1);
+                return list.map((c) => {
+                  const pct = (Number(c.views || 0) / totalViews) * 100;
+                  return (
+                    <div key={c.key}>
+                      <div className="flex justify-between text-[12px] mb-0.5">
+                        <span className="text-muted">{formatCountry(c.key)}</span>
+                        <span className="tnum font-semibold text-ink">{pct.toFixed(1)}%</span>
+                      </div>
+                      <div className="h-1.5 rounded-full" style={{ background: 'var(--surface-2)' }}>
+                        <div className="h-full rounded-full" style={{ width: Math.max(3, (c.views / max) * 100) + '%', background: 'var(--accent)' }} />
+                      </div>
                     </div>
-                    <div className="h-1.5 rounded-full" style={{ background: 'var(--surface-2)' }}>
-                      <div className="h-full rounded-full" style={{ width: Math.max(3, (c.views / max) * 100) + '%', background: 'var(--accent)' }} />
-                    </div>
-                  </div>
-                );
-              })
+                  );
+                });
+              })()
             ) : (
               <p className="text-[12px] text-faint py-4 text-center">No audience data yet.</p>
             )}

@@ -111,6 +111,7 @@ jobs:
           MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
           # 12-10: heal alerts + scheduled notices for healed Shorts go to Slack too
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
           if [ "${{ inputs.dry_run }}" = "true" ]; then
             node sweeper.mjs --dry-run

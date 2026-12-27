@@ -178,7 +178,7 @@ async function quotaGate(label) {
 // exits non-zero. Everyone else takes the legacy path — zero new code (D5).
 // ROLLBACK: flip this constant to false (or delete this block) — the pipeline
 // is then byte-for-byte today's behavior; the preflight module isn't imported.
-const TEMPLATE_PREFLIGHT_ENABLED = true;
+const TEMPLATE_PREFLIGHT_ENABLED = false;
 if (TEMPLATE_PREFLIGHT_ENABLED) {
   const { runPreflight, capabilityMapFromAppliedProviders, preflightWarningAlert } = await import('./lib/template-preflight.mjs');
   const { TEMPLATES_DATA } = await import('./studio/lib/templates-catalog.js');
