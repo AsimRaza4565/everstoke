@@ -1,7 +1,7 @@
 {
   "everstoke": {
     "uploadsToday": {
-      "date": "2026-12-25",
+      "date": "2026-12-26",
       "count": 1
     },
     "lastRunDate": "2026-12-26",
@@ -261,7 +261,7 @@
         "comment": "What would you have done in their place? 👇"
       }
     ],
-    "deepdiveDate": "2026-12-23",
+    "deepdiveDate": "2026-12-27",
     "healedDate": "2026-12-02",
     "healedCount": 1,
     "usedLongSeeds": [
@@ -275,17 +275,18 @@
       "The 4 AM Ritual Makes No Difference #RajShamani #Habits",
       "Strong Man 🆚 Weak Man | #marcusaurelius",
       "Discipline Doesn't Negotiate",
-      "Doing hard things and surprising ourselves ❤️ | Day 9"
+      "Doing hard things and surprising ourselves ❤️ | Day 9",
+      "Motivation vs Discipline vs Obsession: Who Digs Out Of The Bear Cave First 🐻 #motivation #discipline"
     ],
     "todayTopic": {
-      "at": "2026-12-23",
-      "topic": "Doing hard things and surprising ourselves ❤️ | Day 9"
+      "at": "2026-12-27",
+      "topic": "Motivation vs Discipline vs Obsession: Who Digs Out Of The Bear Cave First 🐻 #motivation #discipline"
     },
     "deepdiveVideo": {
-      "videoId": "Ij9EpgP34HE",
-      "publishAt": "2026-12-23T21:00:00Z",
-      "title": "Why Seneca Believed Voluntary Hardship Sets You Free",
-      "comment": "Which specific 'hard thing' have you been avoiding this week that you will tackle tomorrow morning?"
+      "videoId": "aujCnIs4g0c",
+      "publishAt": "2026-12-27T21:00:00Z",
+      "title": "Why Zeno Believed Obsession Is the Only Cure for Mediocrity",
+      "comment": "If you lost everything today like Zeno, which single obsession would you use to rebuild your life from the ashes?"
     },
     "pausedUntil": "2026-12-11",
     "shortsLog": [
@@ -859,7 +860,8 @@
       "lengthInsight": "shorter"
     },
     "docTitleHistory": [
-      "Why Seneca Believed Voluntary Hardship Sets You Free",
+      "Why Zeno Believed Obsession Is the Only Cure for Mediocrity",
+      "Comfort Is Quietly Making You Fragile",
       "Why Epictetus Said Compromise Destroys Your Mind",
       "Why Marcus Aurelius Called Weakness a Choice",
       "Why Your 4 AM Ritual Is Killing Your Focus (Stoic Truth)",
@@ -867,7 +869,8 @@
       "Why Your Phone Is Killing Your Focus (And How to Reclaim It) | Discipline & Stoicism",
       "What Stoics Know About Failure That You Don't",
       "Why Comfort Is Secretly Destroying You (Stoic Truth)",
-      "Epictetus on Why Compromise Destroys Self-Mastery"
+      "Epictetus on Why Compromise Destroys Self-Mastery",
+      "Why Seneca Believed Voluntary Hardship Sets You Free"
     ],
     "subjectHistory": [
       {
@@ -885,6 +888,19 @@
         "t": "How Abraham Lincoln Rose After Total Failure",
         "subject": "Abraham Lincoln",
         "at": "2026-12-26T22:35:00Z"
+      },
+      {
+        "t": "Why Zeno Believed Obsession Is the Only Cure for Mediocrity",
+        "tags": [
+          "zeno of citium",
+          "stoic obsession",
+          "overcoming failure",
+          "discipline vs obsession",
+          "marcus aurelius meditations",
+          "stoic self-mastery"
+        ],
+        "kind": "doc",
+        "at": "2026-12-27T21:00:00Z"
       }
     ]
   },
