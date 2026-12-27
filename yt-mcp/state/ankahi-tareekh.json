@@ -16,10 +16,10 @@
     "comment": "Agar Shah Ismail ke paas bhi barood hota, to kya 1514 ki jung ka natija badal sakta tha? Apni raye niche likhen."
   },
   "uploadsToday": {
-    "date": "2026-12-25",
-    "count": 4
+    "date": "2026-12-26",
+    "count": 1
   },
-  "lastRunDate": "2026-12-24",
+  "lastRunDate": "2026-12-27",
   "healedDate": "2026-12-06",
   "healedCount": 1,
   "usedTrendSeeds": [
@@ -35,13 +35,14 @@
     "Battle Cries of Countries 🔥 Part 2 # #history #geography #map",
     "Red Balloon and 5 Years Old Daughter",
     "🧺 The Great Escape of Shivaji Maharaj",
-    "The Forgotten Muslim Emirate of Sicily (827–1091)"
+    "The Forgotten Muslim Emirate of Sicily (827–1091)",
+    "Pakistan Aur Bharat Dushman Kyun Banay? 😱"
   ],
   "cooldownSeeds": [],
   "todayTopics": [
     {
-      "at": "2026-12-24",
-      "topic": "The Forgotten Muslim Emirate of Sicily (827–1091)"
+      "at": "2026-12-27",
+      "topic": "Pakistan Aur Bharat Dushman Kyun Banay? 😱"
     }
   ],
   "titleHistory": [
@@ -136,13 +137,17 @@
     {
       "t": "Sultan Suleiman Ka Gumshuda Dil",
       "at": "2027-01-01T15:00:00Z"
+    },
+    {
+      "t": "Hormuz Ki Khooni Dushmani 1552",
+      "at": "2026-12-27T15:00:00Z"
     }
   ],
   "lastVideos": [
     {
-      "videoId": "XeEHuOBXf2w",
-      "publishAt": "2026-12-28T15:00:00Z",
-      "title": "Italy Mein 24 Saal Ki Muslim Hukumat",
+      "videoId": "0-_1dB5q9-w",
+      "publishAt": "2026-12-27T15:00:00Z",
+      "title": "Hormuz Ki Khooni Dushmani 1552",
       "comment": "Is kahani ka kaun sa lamha aapko sab se hairat angez laga? Agli kahani kis par ho, comment mein batayein 👇"
     }
   ],
@@ -267,6 +272,17 @@
         "szigetvar"
       ],
       "at": "2027-01-01T15:00:00Z"
+    },
+    {
+      "t": "Hormuz Ki Khooni Dushmani 1552",
+      "subject": "ottoman naval battle history",
+      "tags": [
+        "piri reis",
+        "ottoman empire history",
+        "strait of hormuz",
+        "naval battles"
+      ],
+      "at": "2026-12-27T15:00:00Z"
     }
   ]
 }
