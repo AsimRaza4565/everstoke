@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "postinstall": "node -e \"try{const fs=require('fs'),s='node_modules/libsodium/dist/modules-esm/libsodium.mjs',d='node_modules/libsodium-wrappers/dist/modules-esm/libsodium.mjs';if(fs.existsSync(s)&&!fs.existsSync(d))fs.copyFileSync(s,d)}catch{}\""
   },
   "dependencies": {
     "@internationalized/date": "^3.12.4",
