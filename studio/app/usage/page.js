@@ -86,7 +86,9 @@ function ChannelLogos({ slugs = [], channelMap = {} }) {
 
 function QuotaMeter({ k }) {
   const last = k.lastUsed;
-  const hasLiveHeader = last && last.rateLimitRemaining != null && last.rateLimitLimit != null && last.rateLimitLimit > 0;
+  const isShortRolling = k.provider === 'pixabay' || k.provider === 'groq';
+  const windowCleared = k.resetText === 'Window cleared';
+  const hasLiveHeader = !isShortRolling && !windowCleared && last && last.rateLimitRemaining != null && last.rateLimitLimit != null && last.rateLimitLimit > 0;
   if (hasLiveHeader) {
     const used = Math.max(0, last.rateLimitLimit - last.rateLimitRemaining);
     const pct = Math.min(100, Math.round((used / last.rateLimitLimit) * 100));
@@ -126,7 +128,7 @@ function QuotaMeter({ k }) {
     );
   }
 
-  if (k.window30Limit) {
+  if (k.window30Limit && !windowCleared) {
     const pct = Math.min(100, Math.round((k.calls30d / k.window30Limit) * 100));
     const color = pct >= 90 ? 'var(--bad)' : pct >= 75 ? 'var(--warn)' : 'var(--ok)';
     return (
