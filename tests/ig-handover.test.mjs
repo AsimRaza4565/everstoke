@@ -10,9 +10,12 @@ import {
   IG_INJECT_MAX_AGE_MS,
   resolveOutboxVideoId,
   applyLiveYouTubeMeta,
+  pickBestYouTubeThumb,
   buildIgCaption,
   isIgPaused,
 } from '../lib/ig-format.mjs';
+import sharp from 'sharp';
+import { findBlackBarBox, prepareIgCoverBuffer, resolveIgCoverUrl } from '../lib/ig-cover.mjs';
 
 const at = (iso) => Date.parse(iso);
 const entry = (stamp, title, publishAt, extra = {}) => ({
@@ -146,4 +149,70 @@ test('isIgPaused checks per-channel paused, pausedUntil, and global _allPaused',
   assert.equal(isIgPaused({ _allPaused: true }, 'ankahi-tareekh', '2026-12-26'), true);
   assert.equal(isIgPaused({ everstoke: { pausedUntil: '2026-12-26' } }, 'everstoke', '2026-12-26'), true);
   assert.equal(isIgPaused({ everstoke: { pausedUntil: '2026-12-25' } }, 'everstoke', '2026-12-26'), false);
+});
+
+test('pickBestYouTubeThumb and applyLiveYouTubeMeta prefer highest-res live YT thumbnail', () => {
+  assert.equal(pickBestYouTubeThumb(null), null);
+  assert.equal(pickBestYouTubeThumb({
+    high: { url: 'https://i.ytimg.com/vi/abc/hqdefault.jpg' },
+    maxres: { url: 'https://i.ytimg.com/vi/abc/maxresdefault.jpg' },
+  }), 'https://i.ytimg.com/vi/abc/maxresdefault.jpg');
+
+  const merged = applyLiveYouTubeMeta(
+    entry('300-s0', 'Old Title', '2026-12-27T15:00:00Z', { slug: 'ankahi-tareekh', videoId: 'yt-t1' }),
+    {
+      id: 'yt-t1',
+      snippet: {
+        title: 'Fresh Title',
+        description: 'Fresh Desc',
+        thumbnails: {
+          standard: { url: 'https://i.ytimg.com/vi/yt-t1/sddefault.jpg' },
+          high: { url: 'https://i.ytimg.com/vi/yt-t1/hqdefault.jpg' },
+        },
+      },
+      status: { privacyStatus: 'public', publishAt: '2026-12-27T15:00:00Z' },
+    },
+    { hasLiveLookup: true, slug: 'ankahi-tareekh' },
+  );
+  assert.equal(merged.meta.thumbnailUrl, 'https://i.ytimg.com/vi/yt-t1/sddefault.jpg');
+});
+
+test('findBlackBarBox strips pillarbox/letterbox bars and prepareIgCoverBuffer builds 1080x1920 JPEG', async () => {
+  // Construct 128x72 RGB image with bright center 40x72 strip and black pillarbox bars
+  const w = 128;
+  const h = 72;
+  const rgb = Buffer.alloc(w * h * 3, 0);
+  for (let y = 0; y < h; y++) {
+    for (let x = 44; x < 84; x++) {
+      const i = (y * w + x) * 3;
+      rgb[i] = 220;
+      rgb[i + 1] = 160;
+      rgb[i + 2] = 60;
+    }
+  }
+  const box = findBlackBarBox(rgb, w, h, 3);
+  assert.deepEqual(box, { left: 44, top: 0, width: 40, height: 72 });
+
+  const pngBuf = await sharp(rgb, { raw: { width: w, height: h, channels: 3 } }).png().toBuffer();
+  const coverJpg = await prepareIgCoverBuffer(pngBuf);
+  const meta = await sharp(coverJpg).metadata();
+  assert.equal(meta.format, 'jpeg');
+  assert.equal(meta.width, 1080);
+  assert.equal(meta.height, 1920);
+
+  const hosted = await resolveIgCoverUrl('https://i.ytimg.com/vi/x/maxresdefault.jpg', {
+    fetchImpl: async () => ({ ok: true, arrayBuffer: async () => pngBuf }),
+    hostFn: async (buf, mime, filename) => {
+      assert.equal(mime, 'image/jpeg');
+      assert.equal(filename, 'cover.jpg');
+      assert.ok(buf.length > 0);
+      return 'https://cdn.example/cover.jpg';
+    },
+  });
+  assert.equal(hosted, 'https://cdn.example/cover.jpg');
+
+  assert.equal(await resolveIgCoverUrl('https://bad/404.jpg', {
+    fetchImpl: async () => ({ ok: false }),
+    hostFn: async () => 'https://should.not.call',
+  }), null);
 });

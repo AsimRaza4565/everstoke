@@ -279,6 +279,10 @@ test('buildIgMediaPayload sets thumb_offset only for Ankahi Reels without a dedi
 
   const everstoke = buildIgMediaPayload({ slug: 'everstoke', mediaType: 'REELS', caption: 'hi', videoUrl: 'https://x/v.mp4', usedIgCut: false });
   assert.equal(everstoke.thumb_offset, undefined);
+
+  const withCover = buildIgMediaPayload({ slug: 'ankahi-tareekh', mediaType: 'REELS', caption: 'hi', videoUrl: 'https://x/v.mp4', coverUrl: 'https://cdn.example/cover.jpg', usedIgCut: false });
+  assert.equal(withCover.cover_url, 'https://cdn.example/cover.jpg');
+  assert.equal(withCover.thumb_offset, undefined);
 });
 
 test('filterEverstokeSeeds removes Spanish, devotional, and vlog noise while keeping Stoic/warrior seeds', () => {

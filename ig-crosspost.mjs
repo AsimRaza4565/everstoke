@@ -12,9 +12,11 @@ import {
   buildIgMediaPayload,
   isIgPaused,
   isIgReelEligible,
+  pickBestYouTubeThumb,
   resolveOutboxVideoId,
   selectNextIgSlot,
 } from './lib/ig-format.mjs';
+import { resolveIgCoverUrl } from './lib/ig-cover.mjs';
 import { loadChannelState } from './lib/state.mjs';
 import { findArchiveAsset } from './yt-archive.mjs';
 import { channelName, igFailedText, postSlack, publishedText } from './lib/slack.mjs';
@@ -105,15 +107,25 @@ async function waitForIgContainer(pageToken, creationId, onError) {
   return false;
 }
 
-async function createResumableReelContainer(igId, pageToken, videoBuffer, mediaType, caption, { slug = '', usedIgCut = false, onError } = {}) {
+async function createContainerWithCoverFallback(igId, pageToken, payloadArgs, onError) {
+  let created = await createIgContainer(igId, pageToken, buildIgMediaPayload(payloadArgs), onError);
+  if (!created?.id && payloadArgs.coverUrl) {
+    console.log('  [ig] retrying container without custom cover_url...');
+    created = await createIgContainer(igId, pageToken, buildIgMediaPayload({ ...payloadArgs, coverUrl: null }), onError);
+  }
+  return created;
+}
+
+async function createResumableReelContainer(igId, pageToken, videoBuffer, mediaType, caption, { slug = '', coverUrl = null, usedIgCut = false, onError } = {}) {
   console.log('  [ig] trying Meta resumable upload fallback...');
-  const init = await createIgContainer(igId, pageToken, buildIgMediaPayload({
+  const init = await createContainerWithCoverFallback(igId, pageToken, {
     slug,
     mediaType,
     caption,
+    coverUrl,
     resumable: true,
     usedIgCut,
-  }), onError);
+  }, onError);
   if (!init?.id) return null;
 
   const uploadUrl = init.uri || `https://rupload.facebook.com/ig-api-upload/v21.0/${init.id}`;
@@ -152,17 +164,23 @@ async function postIgReel(slug, videoBuffer, meta, { onError } = {}) {
   const mediaType = meta.kind === 'episode' ? 'VIDEO' : 'REELS';
   const caption = seoCaption(meta);
   const usedIgCut = hasIgCut(meta) || meta?.isIgCut === true;
+  let coverUrl = null;
+  if (mediaType === 'REELS' && meta?.thumbnailUrl) {
+    coverUrl = await resolveIgCoverUrl(meta.thumbnailUrl);
+    console.log(coverUrl ? '  [ig] cover ready from live YT thumbnail' : '  [ig] live YT cover unavailable — using video frame');
+  }
   let creationId = null;
 
   if (meta?.releaseVideoUrl) {
     console.log(`  [ig] trying direct release asset URL...`);
-    const created = await createIgContainer(igId, pageToken, buildIgMediaPayload({
+    const created = await createContainerWithCoverFallback(igId, pageToken, {
       slug,
       mediaType,
       caption,
       videoUrl: meta.releaseVideoUrl,
+      coverUrl,
       usedIgCut,
-    }), onError);
+    }, onError);
     if (created?.id && await waitForIgContainer(pageToken, created.id, onError)) {
       creationId = created.id;
     }
@@ -172,13 +190,14 @@ async function postIgReel(slug, videoBuffer, meta, { onError } = {}) {
     console.log('  [ig] hosting video publicly...');
     const hosted = await hostImagePublicly(videoBuffer, 'video/mp4', 'reel.mp4');
     if (hosted) {
-      const created = await createIgContainer(igId, pageToken, buildIgMediaPayload({
+      const created = await createContainerWithCoverFallback(igId, pageToken, {
         slug,
         mediaType,
         caption,
         videoUrl: hosted,
+        coverUrl,
         usedIgCut,
-      }), onError);
+      }, onError);
       if (created?.id && await waitForIgContainer(pageToken, created.id, onError)) {
         creationId = created.id;
       }
@@ -187,7 +206,7 @@ async function postIgReel(slug, videoBuffer, meta, { onError } = {}) {
     }
 
     if (!creationId) {
-      creationId = await createResumableReelContainer(igId, pageToken, videoBuffer, mediaType, caption, { slug, usedIgCut, onError });
+      creationId = await createResumableReelContainer(igId, pageToken, videoBuffer, mediaType, caption, { slug, coverUrl, usedIgCut, onError });
     }
   }
   if (!creationId) return null;
@@ -320,6 +339,7 @@ if (ytVideoArg) {
     title: ytVideo.snippet?.title || '',
     description: ytVideo.snippet?.description || '',
     tags: ytVideo.snippet?.tags || [],
+    thumbnailUrl: pickBestYouTubeThumb(ytVideo.snippet?.thumbnails),
     publishAt: ytVideo.status?.publishAt || ytVideo.snippet?.publishedAt || null,
     isIgCut: Boolean(igAsset),
     releaseVideoUrl: asset.downloadUrl,
