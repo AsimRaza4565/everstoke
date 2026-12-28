@@ -16,7 +16,7 @@
     "comment": "Agar Shah Ismail ke paas bhi barood hota, to kya 1514 ki jung ka natija badal sakta tha? Apni raye niche likhen."
   },
   "uploadsToday": {
-    "date": "2026-12-26",
+    "date": "2026-12-27",
     "count": 1
   },
   "lastRunDate": "2026-12-28",
@@ -36,13 +36,14 @@
     "Red Balloon and 5 Years Old Daughter",
     "🧺 The Great Escape of Shivaji Maharaj",
     "The Forgotten Muslim Emirate of Sicily (827–1091)",
-    "Pakistan Aur Bharat Dushman Kyun Banay? 😱"
+    "Pakistan Aur Bharat Dushman Kyun Banay? 😱",
+    "حضرت عیسیٰ علیہ السلام کی معجزاتی زندگی! 😮 | پیدائش سے آسمانوں تک اٹھائے جانے کا حیرت انگیز واقعہ"
   ],
   "cooldownSeeds": [],
   "todayTopics": [
     {
-      "at": "2026-12-27",
-      "topic": "Pakistan Aur Bharat Dushman Kyun Banay? 😱"
+      "at": "2026-12-28",
+      "topic": "حضرت عیسیٰ علیہ السلام کی معجزاتی زندگی! 😮 | پیدائش سے آسمانوں تک اٹھائے جانے کا حیرت انگیز واقعہ"
     }
   ],
   "titleHistory": [
@@ -141,13 +142,17 @@
     {
       "t": "Hormuz Ki Khooni Dushmani 1552",
       "at": "2026-12-27T15:00:00Z"
+    },
+    {
+      "t": "Babur Ki Qurbani 1530",
+      "at": "2026-12-28T15:00:00Z"
     }
   ],
   "lastVideos": [
     {
-      "videoId": "qE64NdB4CUk",
+      "videoId": "SVo_swaflOY",
       "publishAt": "2026-12-28T15:00:00Z",
-      "title": "Duniya Jise Sikandar Ka Taboot Samjhti Rahi",
+      "title": "Babur Ki Qurbani 1530",
       "comment": "Is kahani ka kaun sa lamha aapko sab se hairat angez laga? Agli kahani kis par ho, comment mein batayein 👇"
     }
   ],
@@ -283,6 +288,18 @@
         "naval battles"
       ],
       "at": "2026-12-27T15:00:00Z"
+    },
+    {
+      "t": "Babur Ki Qurbani 1530",
+      "subject": "mughal empire palace history",
+      "tags": [
+        "mughal empire",
+        "babur",
+        "humayun",
+        "agra history",
+        "pakistan history"
+      ],
+      "at": "2026-12-28T15:00:00Z"
     }
   ]
 }
