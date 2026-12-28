@@ -1,12 +1,11 @@
 {
   "everstoke": {
     "uploadsToday": {
-      "date": "2026-12-26",
+      "date": "2026-12-27",
       "count": 1
     },
-    "lastRunDate": "2026-12-26",
+    "lastRunDate": "2026-12-28",
     "usedTrendSeeds": [
-      "The 2-Minute Habit Killing Your Study Focus ⚠️ #shorts #studytips #students",
       "The Strength to Stand Again: Rise Stronger After Failure",
       "Day 29 Road to recovery 💪🏻 #accident #gymbreak #minivlog #fitness #motivation #health #inspiration",
       "Never judge the beginning🔥 #selfimprovement #motivation #mindIset #discipline",
@@ -45,7 +44,8 @@
       "A Boss Rides. A Leader Pulls. 💎 #motivation #discipline #animation",
       "He Lost Everything, Yet Never Stopped Smiling 👑 | Marcus Aurelius #shorts #stoicism #mindset",
       "🍎 Back to School: A Morning Classroom Ritual",
-      "🌅 Keep Rising: Finding Hope After Failure"
+      "🌅 Keep Rising: Finding Hope After Failure",
+      "When Discipline Becomes Obsession"
     ],
     "cooldownSeeds": [
       "#Stoicism#StoicQuotes #SelfRespect#Mentaliy #Philosophy#InnerPeace #Discipline#Wisdom #StoicMindset",
@@ -63,8 +63,8 @@
     ],
     "todayTopics": [
       {
-        "at": "2026-12-26",
-        "topic": "🌅 Keep Rising: Finding Hope After Failure"
+        "at": "2026-12-28",
+        "topic": "When Discipline Becomes Obsession"
       }
     ],
     "titleHistory": [
@@ -251,13 +251,17 @@
       {
         "t": "How Abraham Lincoln Rose After Total Failure",
         "at": "2026-12-26T22:35:00Z"
+      },
+      {
+        "t": "Why Diogenes Hugged Snow-Covered Statues",
+        "at": "2026-12-28T22:35:00Z"
       }
     ],
     "lastVideos": [
       {
-        "videoId": "exXI1AMCv5c",
-        "publishAt": "2026-12-26T22:35:00Z",
-        "title": "How Abraham Lincoln Rose After Total Failure",
+        "videoId": "p8FpD-Et2tU",
+        "publishAt": "2026-12-28T22:35:00Z",
+        "title": "Why Diogenes Hugged Snow-Covered Statues",
         "comment": "What would you have done in their place? 👇"
       }
     ],
@@ -291,23 +295,6 @@
     "pausedUntil": "2026-12-11",
     "shortsLog": [
       {
-        "videoId": "q2UZoblLO4o",
-        "title": "Dopamine Detox For Instant Focus | Discipline & Stoicism",
-        "hook": "",
-        "subNiche": "",
-        "seed": "",
-        "beats": 0,
-        "words": 0,
-        "seconds": 40,
-        "at": "2026-11-18T22:35:11Z",
-        "views": 2,
-        "engagedViews": 1,
-        "avgSec": 9,
-        "avgPct": 24,
-        "subsGained": 0,
-        "stayPct": 50
-      },
-      {
         "videoId": "beE-gUXJX84",
         "title": "Samurai Discipline Code | Discipline & Stoicism",
         "hook": "",
@@ -317,12 +304,12 @@
         "words": 0,
         "seconds": 40,
         "at": "2026-11-19T22:35:06Z",
-        "views": 2,
-        "engagedViews": 1,
-        "avgSec": 2,
-        "avgPct": 5.3,
+        "views": 3,
+        "engagedViews": 2,
+        "avgSec": 1,
+        "avgPct": 3.2,
         "subsGained": 0,
-        "stayPct": 50
+        "stayPct": 66.7
       },
       {
         "videoId": "1lrA_k4ryP8",
@@ -419,12 +406,12 @@
         "words": 0,
         "seconds": 38,
         "at": "2026-11-26T22:35:28Z",
-        "views": 6,
+        "views": 4,
         "engagedViews": 3,
         "avgSec": 29,
         "avgPct": 77.1,
         "subsGained": 0,
-        "stayPct": 50
+        "stayPct": 75
       },
       {
         "videoId": "8PtbZQzQ0do",
@@ -453,12 +440,12 @@
         "words": 0,
         "seconds": 41,
         "at": "2026-11-28T22:35:11Z",
-        "views": 294,
-        "engagedViews": 138,
-        "avgSec": 27,
-        "avgPct": 66.3,
-        "subsGained": 1,
-        "stayPct": 46.9
+        "views": 45,
+        "engagedViews": 24,
+        "avgSec": 39,
+        "avgPct": 97.4,
+        "subsGained": 0,
+        "stayPct": 53.3
       },
       {
         "videoId": "m9fG4Gp8bFE",
@@ -708,12 +695,12 @@
         "words": 81,
         "seconds": 26.6,
         "at": "2026-12-17T22:35:00Z",
-        "views": 50,
+        "views": 51,
         "engagedViews": 20,
         "avgSec": 12,
         "avgPct": 45.6,
         "subsGained": 0,
-        "stayPct": 40
+        "stayPct": 39.2
       },
       {
         "videoId": "vTfuIkl17Cw",
@@ -725,12 +712,12 @@
         "words": 51,
         "seconds": 18.2,
         "at": "2026-12-18T22:35:00Z",
-        "views": 82,
+        "views": 83,
         "engagedViews": 23,
         "avgSec": 12,
         "avgPct": 67.4,
         "subsGained": 0,
-        "stayPct": 28
+        "stayPct": 27.7
       },
       {
         "videoId": "-JBesM2yhhc",
@@ -743,12 +730,12 @@
         "words": 55,
         "seconds": 19.5,
         "at": "2026-12-19T22:35:00Z",
-        "views": 27,
+        "views": 29,
         "engagedViews": 7,
         "avgSec": 13,
         "avgPct": 66.5,
         "subsGained": 0,
-        "stayPct": 25.9
+        "stayPct": 24.1
       },
       {
         "videoId": "cw8m3IIqHgk",
@@ -760,7 +747,13 @@
         "beats": 4,
         "words": 54,
         "seconds": 19.1,
-        "at": "2026-12-21T22:35:00Z"
+        "at": "2026-12-21T22:35:00Z",
+        "views": 92,
+        "engagedViews": 24,
+        "avgSec": 13,
+        "avgPct": 69.6,
+        "subsGained": 0,
+        "stayPct": 26.1
       },
       {
         "videoId": "0EfY4E8LuXI",
@@ -772,7 +765,13 @@
         "beats": 4,
         "words": 51,
         "seconds": 18.2,
-        "at": "2026-12-22T22:35:00Z"
+        "at": "2026-12-22T22:35:00Z",
+        "views": 288,
+        "engagedViews": 82,
+        "avgSec": 14,
+        "avgPct": 76.9,
+        "subsGained": 0,
+        "stayPct": 28.5
       },
       {
         "videoId": "exXI1AMCv5c",
@@ -785,15 +784,39 @@
         "words": 62,
         "seconds": 20,
         "at": "2026-12-26T22:35:00Z"
+      },
+      {
+        "videoId": "p8FpD-Et2tU",
+        "title": "Why Diogenes Hugged Snow-Covered Statues",
+        "figure": "Diogenes",
+        "hook": "Your obsession with comfort is a fake friend.",
+        "subNiche": "stoic discipline & marcus aurelius",
+        "seed": "When Discipline Becomes Obsession",
+        "beats": 5,
+        "words": 59,
+        "seconds": 20.1,
+        "at": "2026-12-28T22:35:00Z"
       }
     ],
     "retentionSummary": {
       "version": 2,
-      "at": 1798247317046,
-      "analyzedCount": 3,
-      "avgStayPct": 31.3,
-      "avgWatchPct": 59.8,
+      "at": 1798420128932,
+      "analyzedCount": 5,
+      "avgStayPct": 29.1,
+      "avgWatchPct": 65.2,
       "winners": [
+        {
+          "videoId": "0EfY4E8LuXI",
+          "title": "Musashi’s 1612 Island Duel",
+          "hook": "You think a samurai feared a delayed arrival?",
+          "subNiche": "mental toughness & hard things",
+          "seed": "🍎 Back to School: A Morning Classroom Ritual",
+          "seconds": 18.2,
+          "views": 288,
+          "stayPct": 28.5,
+          "avgPct": 76.9,
+          "score": 47.9
+        },
         {
           "videoId": "vTfuIkl17Cw",
           "title": "Why Was Seneca Exiled To A Remote Island?",
@@ -801,22 +824,10 @@
           "subNiche": "dopamine detox & deep focus",
           "seed": "✒️ Rising After Failure: A Student's Resilience",
           "seconds": 18.2,
-          "views": 82,
-          "stayPct": 28,
+          "views": 83,
+          "stayPct": 27.7,
           "avgPct": 67.4,
-          "score": 43.8
-        },
-        {
-          "videoId": "IFcOO205pCA",
-          "title": "How A Defeated General Rose After Total Failure",
-          "hook": "Your worst failure is just a setup to rise again.",
-          "subNiche": "mental toughness & hard things",
-          "seed": "Failure Is NOT the End! ❤️ | A Father's Powerful Life Lesson",
-          "seconds": 26.6,
-          "views": 50,
-          "stayPct": 40,
-          "avgPct": 45.6,
-          "score": 42.2
+          "score": 43.6
         }
       ],
       "weakHooks": [
@@ -827,34 +838,66 @@
           "subNiche": "samurai & warrior ethos",
           "seed": "A Boss Rides. A Leader Pulls. 💎 #motivation #discipline #animation",
           "seconds": 19.5,
-          "views": 27,
-          "stayPct": 25.9,
+          "views": 29,
+          "stayPct": 24.1,
           "avgPct": 66.5,
-          "score": 42.1
+          "score": 41.1
+        },
+        {
+          "videoId": "cw8m3IIqHgk",
+          "title": "How Cato Chose Virtue Over Caesar",
+          "hook": "Cato refused to accept mercy from Julius Caesar.",
+          "subNiche": "rise after failure stories",
+          "seed": "He Lost Everything, Yet Never Stopped Smiling 👑 | Marcus Aurelius #shorts #stoicism #mindset",
+          "seconds": 19.1,
+          "views": 92,
+          "stayPct": 26.1,
+          "avgPct": 69.6,
+          "score": 43.5
+        },
+        {
+          "videoId": "IFcOO205pCA",
+          "title": "How A Defeated General Rose After Total Failure",
+          "hook": "Your worst failure is just a setup to rise again.",
+          "subNiche": "mental toughness & hard things",
+          "seed": "Failure Is NOT the End! ❤️ | A Father's Powerful Life Lesson",
+          "seconds": 26.6,
+          "views": 51,
+          "stayPct": 39.2,
+          "avgPct": 45.6,
+          "score": 41.8
         }
       ],
       "weakMiddles": [],
       "weakSeeds": [
-        "A Boss Rides. A Leader Pulls. 💎 #motivation #discipline #animation"
+        "A Boss Rides. A Leader Pulls. 💎 #motivation #discipline #animation",
+        "He Lost Everything, Yet Never Stopped Smiling 👑 | Marcus Aurelius #shorts #stoicism #mindset",
+        "Failure Is NOT the End! ❤️ | A Father's Powerful Life Lesson"
       ],
       "subNicheScores": {
         "mental toughness & hard things": {
-          "count": 1,
-          "avgScore": 42.2,
-          "avgStayPct": 40,
-          "avgWatchPct": 45.6
+          "count": 2,
+          "avgScore": 44.8,
+          "avgStayPct": 33.9,
+          "avgWatchPct": 61.3
         },
         "dopamine detox & deep focus": {
           "count": 1,
-          "avgScore": 43.8,
-          "avgStayPct": 28,
+          "avgScore": 43.6,
+          "avgStayPct": 27.7,
           "avgWatchPct": 67.4
         },
         "samurai & warrior ethos": {
           "count": 1,
-          "avgScore": 42.1,
-          "avgStayPct": 25.9,
+          "avgScore": 41.1,
+          "avgStayPct": 24.1,
           "avgWatchPct": 66.5
+        },
+        "rise after failure stories": {
+          "count": 1,
+          "avgScore": 43.5,
+          "avgStayPct": 26.1,
+          "avgWatchPct": 69.6
         }
       },
       "lengthInsight": "shorter"
@@ -901,6 +944,11 @@
         ],
         "kind": "doc",
         "at": "2026-12-27T21:00:00Z"
+      },
+      {
+        "t": "Why Diogenes Hugged Snow-Covered Statues",
+        "subject": "Diogenes",
+        "at": "2026-12-28T22:35:00Z"
       }
     ]
   },
