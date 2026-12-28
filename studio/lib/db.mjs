@@ -11,8 +11,10 @@ const url = String(process.env.DATABASE_URL || ENV.DATABASE_URL || '').trim().re
 const isPostgres = typeof url === 'string' && (url.startsWith('postgres://') || url.startsWith('postgresql://'));
 
 export const dbReady = isPostgres;
+// idle_timeout: 2 lets CLI scripts (yt-daily, yt-deepdive, etc.) exit cleanly
+// after finishing instead of hanging on open pooled sockets (matches usage-ledger.mjs).
 export const db = isPostgres
-  ? postgres(url, { ssl: 'require', max: 5, prepare: false })
+  ? postgres(url, { ssl: 'require', max: 5, idle_timeout: 2, prepare: false })
   : null;
 
 export function dbUnavailable(res) {
