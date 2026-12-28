@@ -104,11 +104,16 @@ const KEY_DEFS = [
   },
   {
     keyName: 'CLOUDFLARE_API_TOKEN',
-    label: 'Cloudflare AI — Ankahi Tareekh',
+    memberKeys: ['CLOUDFLARE_API_TOKEN', 'TINY_WHYS_CLOUDFLARE_API_TOKEN'],
+    label: 'Cloudflare AI — Shared',
     provider: 'cloudflare',
-    channels: ['ankahi-tareekh'],
+    channels: ['ankahi-tareekh', 'tiny-whys'],
     resetKind: 'midnight_utc',
     resetLabel: 'Midnight UTC',
+    channelBreakdown: [
+      { keyName: 'CLOUDFLARE_API_TOKEN', label: 'Ankahi Tareekh' },
+      { keyName: 'TINY_WHYS_CLOUDFLARE_API_TOKEN', label: 'Tiny Whys' },
+    ],
   },
   {
     keyName: 'DAILY_DEV_TOKEN',
@@ -143,14 +148,6 @@ const KEY_DEFS = [
     channels: ['tiny-whys'],
     resetKind: 'header',
     resetLabel: 'Resets every 60s',
-  },
-  {
-    keyName: 'TINY_WHYS_CLOUDFLARE_API_TOKEN',
-    label: 'Cloudflare AI — Tiny Whys',
-    provider: 'cloudflare',
-    channels: ['tiny-whys'],
-    resetKind: 'midnight_utc',
-    resetLabel: 'Midnight UTC',
   },
   {
     keyName: 'CEREBRAS_API_KEY',
@@ -593,9 +590,18 @@ export async function GET(req) {
     });
   }
 
+  const mergedMemberKeys = new Set();
+  for (const def of KEY_DEFS) {
+    if (Array.isArray(def.memberKeys)) {
+      for (const mk of def.memberKeys) {
+        if (mk !== def.keyName) mergedMemberKeys.add(mk);
+      }
+    }
+  }
+
   const allKeyNames = new Set(KEY_DEFS.map((k) => k.keyName));
   for (const k of [...Object.keys(todayMap), ...Object.keys(map30d), ...Object.keys(latestMap)]) {
-    allKeyNames.add(k);
+    if (!mergedMemberKeys.has(k)) allKeyNames.add(k);
   }
 
   const keys = [];
@@ -610,10 +616,49 @@ export async function GET(req) {
       limitsNote: '',
       optional: false,
     };
-    const inEnv = Boolean(String(ENV[keyName] || '').trim());
-    const t = todayMap[keyName] || { calls: 0, ok_calls: 0, fail_calls: 0, quota_hits: 0, tts_calls: 0, tokens: 0 };
-    const w30 = map30d[keyName] || { calls_30d: 0, tokens_30d: 0 };
-    const last = latestMap[keyName] || null;
+    const memberKeys = Array.isArray(def.memberKeys) && def.memberKeys.length ? def.memberKeys : [keyName];
+    const inEnv = memberKeys.some((mk) => Boolean(String(ENV[mk] || '').trim()));
+    const rawEnv = memberKeys.map((mk) => ENV[mk]).find((v) => String(v || '').trim()) || '';
+    const t = memberKeys.reduce((acc, mk) => {
+      const r = todayMap[mk];
+      if (!r) return acc;
+      acc.calls += Number(r.calls || 0);
+      acc.ok_calls += Number(r.ok_calls || 0);
+      acc.fail_calls += Number(r.fail_calls || 0);
+      acc.quota_hits += Number(r.quota_hits || 0);
+      acc.tts_calls += Number(r.tts_calls || 0);
+      acc.tokens += Number(r.tokens || 0);
+      return acc;
+    }, { calls: 0, ok_calls: 0, fail_calls: 0, quota_hits: 0, tts_calls: 0, tokens: 0 });
+    const w30 = memberKeys.reduce((acc, mk) => {
+      const r = map30d[mk];
+      if (!r) return acc;
+      acc.calls_30d += Number(r.calls_30d || 0);
+      acc.tokens_30d += Number(r.tokens_30d || 0);
+      return acc;
+    }, { calls_30d: 0, tokens_30d: 0 });
+    const last = memberKeys
+      .map((mk) => latestMap[mk])
+      .filter(Boolean)
+      .sort((a, b) => (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0))[0] || null;
+    const modelTotals = new Map();
+    for (const mk of memberKeys) {
+      for (const m of modelsMap[mk] || []) {
+        const cur = modelTotals.get(m.model) || { model: m.model, calls: 0, okCalls: 0, quotaHits: 0, tokens: 0 };
+        cur.calls += m.calls;
+        cur.okCalls += m.okCalls;
+        cur.quotaHits += m.quotaHits;
+        cur.tokens += m.tokens;
+        modelTotals.set(m.model, cur);
+      }
+    }
+    const mergedModels = [...modelTotals.values()].sort((a, b) => b.calls - a.calls);
+    const callsByChannel = Array.isArray(def.channelBreakdown)
+      ? def.channelBreakdown.map((cb) => ({
+          label: cb.label,
+          callsToday: Number(todayMap[cb.keyName]?.calls || 0),
+        }))
+      : null;
 
     if (def.optional && !inEnv && !last && w30.calls_30d === 0) continue;
 
@@ -642,9 +687,10 @@ export async function GET(req) {
       ttsDailyLimit: def.ttsDailyLimit || null,
       window30Limit: def.window30Limit || null,
       inEnv,
-      masked: maskTail(ENV[keyName]),
+      masked: maskTail(rawEnv),
       status,
       callsToday: Number(t.calls || 0),
+      ...(callsByChannel ? { callsByChannel } : {}),
       okToday: Number(t.ok_calls || 0),
       failToday: Number(t.fail_calls || 0),
       quotaHitsToday: Number(t.quota_hits || 0),
@@ -652,7 +698,7 @@ export async function GET(req) {
       tokensToday: Number(t.tokens || 0),
       calls30d: Number(w30.calls_30d || 0),
       tokens30d: Number(w30.tokens_30d || 0),
-      modelsToday: modelsMap[keyName] || [],
+      modelsToday: mergedModels,
       lastUsed: last
         ? {
             at: last.created_at,

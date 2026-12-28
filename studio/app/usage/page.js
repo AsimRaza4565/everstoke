@@ -147,6 +147,22 @@ function QuotaMeter({ k }) {
     );
   }
 
+  if (Array.isArray(k.callsByChannel) && k.callsByChannel.length) {
+    return (
+      <div>
+        {k.callsByChannel.map((entry) => (
+          <div key={entry.label} className="flex items-center justify-between text-[12px] py-0.5 tnum">
+            <span className="text-muted">Calls today ({entry.label})</span>
+            <span className="font-semibold text-ink">{fmt(entry.callsToday)}</span>
+          </div>
+        ))}
+        {k.resetText ? (
+          <p className="text-[11.5px] text-faint mt-2 tnum">{k.resetText}</p>
+        ) : null}
+      </div>
+    );
+  }
+
   return (
     <div>
       <div className="flex items-center justify-between text-[12px] py-1 tnum">
