@@ -19,7 +19,7 @@
     "date": "2026-12-27",
     "count": 1
   },
-  "lastRunDate": "2026-12-28",
+  "lastRunDate": "2026-12-29",
   "healedDate": "2026-12-06",
   "healedCount": 1,
   "usedTrendSeeds": [
@@ -146,13 +146,17 @@
     {
       "t": "Babur Ki Qurbani 1530",
       "at": "2026-12-28T15:00:00Z"
+    },
+    {
+      "t": "Hormuz 1552: Piri Reis Ko Saza-e-Maut Kyun Mili?",
+      "at": "2026-12-29T15:00:00Z"
     }
   ],
   "lastVideos": [
     {
-      "videoId": "SVo_swaflOY",
-      "publishAt": "2026-12-28T15:00:00Z",
-      "title": "Babur Ki Qurbani 1530",
+      "videoId": "0-_1dB5q9-w",
+      "publishAt": "2026-12-29T15:00:00Z",
+      "title": "Hormuz 1552: Piri Reis Ko Saza-e-Maut Kyun Mili?",
       "comment": "Is kahani ka kaun sa lamha aapko sab se hairat angez laga? Agli kahani kis par ho, comment mein batayein 👇"
     }
   ],
