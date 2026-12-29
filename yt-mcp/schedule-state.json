@@ -1,12 +1,11 @@
 {
   "everstoke": {
     "uploadsToday": {
-      "date": "2026-12-27",
+      "date": "2026-12-28",
       "count": 1
     },
-    "lastRunDate": "2026-12-28",
+    "lastRunDate": "2026-12-29",
     "usedTrendSeeds": [
-      "The Strength to Stand Again: Rise Stronger After Failure",
       "Day 29 Road to recovery 💪🏻 #accident #gymbreak #minivlog #fitness #motivation #health #inspiration",
       "Never judge the beginning🔥 #selfimprovement #motivation #mindIset #discipline",
       "Elimina estos 6 hábitos y fortalece tu carácter. Estoicismo #shorts #reflexiones",
@@ -45,7 +44,8 @@
       "He Lost Everything, Yet Never Stopped Smiling 👑 | Marcus Aurelius #shorts #stoicism #mindset",
       "🍎 Back to School: A Morning Classroom Ritual",
       "🌅 Keep Rising: Finding Hope After Failure",
-      "When Discipline Becomes Obsession"
+      "When Discipline Becomes Obsession",
+      "Marcus Aurelius quote"
     ],
     "cooldownSeeds": [
       "#Stoicism#StoicQuotes #SelfRespect#Mentaliy #Philosophy#InnerPeace #Discipline#Wisdom #StoicMindset",
@@ -63,8 +63,8 @@
     ],
     "todayTopics": [
       {
-        "at": "2026-12-28",
-        "topic": "When Discipline Becomes Obsession"
+        "at": "2026-12-29",
+        "topic": "Marcus Aurelius quote"
       }
     ],
     "titleHistory": [
@@ -255,13 +255,17 @@
       {
         "t": "Why Diogenes Hugged Snow-Covered Statues",
         "at": "2026-12-28T22:35:00Z"
+      },
+      {
+        "t": "How Epictetus Found Freedom In Chains",
+        "at": "2026-12-29T22:35:00Z"
       }
     ],
     "lastVideos": [
       {
-        "videoId": "p8FpD-Et2tU",
-        "publishAt": "2026-12-28T22:35:00Z",
-        "title": "Why Diogenes Hugged Snow-Covered Statues",
+        "videoId": "1Ppha2eYagI",
+        "publishAt": "2026-12-29T22:35:00Z",
+        "title": "How Epictetus Found Freedom In Chains",
         "comment": "What would you have done in their place? 👇"
       }
     ],
@@ -294,23 +298,6 @@
     },
     "pausedUntil": "2026-12-11",
     "shortsLog": [
-      {
-        "videoId": "beE-gUXJX84",
-        "title": "Samurai Discipline Code | Discipline & Stoicism",
-        "hook": "",
-        "subNiche": "",
-        "seed": "",
-        "beats": 0,
-        "words": 0,
-        "seconds": 40,
-        "at": "2026-11-19T22:35:06Z",
-        "views": 3,
-        "engagedViews": 2,
-        "avgSec": 1,
-        "avgPct": 3.2,
-        "subsGained": 0,
-        "stayPct": 66.7
-      },
       {
         "videoId": "1lrA_k4ryP8",
         "title": "Rise From Rock Bottom Today | Discipline & Stoicism",
@@ -457,12 +444,12 @@
         "words": 0,
         "seconds": 45,
         "at": "2026-11-30T22:35:33Z",
-        "views": 168,
-        "engagedViews": 67,
-        "avgSec": 34,
-        "avgPct": 76.4,
+        "views": 117,
+        "engagedViews": 44,
+        "avgSec": 36,
+        "avgPct": 81.8,
         "subsGained": 0,
-        "stayPct": 39.9
+        "stayPct": 37.6
       },
       {
         "videoId": "85waN1klnJg",
@@ -678,12 +665,12 @@
         "words": 0,
         "seconds": 40,
         "at": "2026-12-16T22:35:32Z",
-        "views": 55,
-        "engagedViews": 22,
-        "avgSec": 30,
-        "avgPct": 76,
+        "views": 56,
+        "engagedViews": 23,
+        "avgSec": 29,
+        "avgPct": 73.4,
         "subsGained": 0,
-        "stayPct": 40
+        "stayPct": 41.1
       },
       {
         "videoId": "IFcOO205pCA",
@@ -748,12 +735,12 @@
         "words": 54,
         "seconds": 19.1,
         "at": "2026-12-21T22:35:00Z",
-        "views": 92,
-        "engagedViews": 24,
+        "views": 100,
+        "engagedViews": 26,
         "avgSec": 13,
         "avgPct": 69.6,
         "subsGained": 0,
-        "stayPct": 26.1
+        "stayPct": 26
       },
       {
         "videoId": "0EfY4E8LuXI",
@@ -766,12 +753,12 @@
         "words": 51,
         "seconds": 18.2,
         "at": "2026-12-22T22:35:00Z",
-        "views": 288,
-        "engagedViews": 82,
+        "views": 295,
+        "engagedViews": 86,
         "avgSec": 14,
-        "avgPct": 76.9,
+        "avgPct": 76.6,
         "subsGained": 0,
-        "stayPct": 28.5
+        "stayPct": 29.2
       },
       {
         "videoId": "exXI1AMCv5c",
@@ -783,7 +770,13 @@
         "beats": 5,
         "words": 62,
         "seconds": 20,
-        "at": "2026-12-26T22:35:00Z"
+        "at": "2026-12-26T22:35:00Z",
+        "views": 100,
+        "engagedViews": 18,
+        "avgSec": 137,
+        "avgPct": 655.1,
+        "subsGained": 0,
+        "stayPct": 18
       },
       {
         "videoId": "p8FpD-Et2tU",
@@ -796,15 +789,39 @@
         "words": 59,
         "seconds": 20.1,
         "at": "2026-12-28T22:35:00Z"
+      },
+      {
+        "videoId": "1Ppha2eYagI",
+        "title": "How Epictetus Found Freedom In Chains",
+        "figure": "Epictetus",
+        "hook": "Your mindset is the only thing they can’t break.",
+        "subNiche": "rise after failure stories",
+        "seed": "Marcus Aurelius quote",
+        "beats": 6,
+        "words": 73,
+        "seconds": 22.7,
+        "at": "2026-12-29T22:35:00Z"
       }
     ],
     "retentionSummary": {
       "version": 2,
-      "at": 1798420128932,
-      "analyzedCount": 5,
-      "avgStayPct": 29.1,
-      "avgWatchPct": 65.2,
+      "at": 1798506542659,
+      "analyzedCount": 6,
+      "avgStayPct": 27.4,
+      "avgWatchPct": 163.5,
       "winners": [
+        {
+          "videoId": "exXI1AMCv5c",
+          "title": "How Abraham Lincoln Rose After Total Failure",
+          "hook": "Your life feels like a bus heading for a cliff.",
+          "subNiche": "rise after failure stories",
+          "seed": "🌅 Keep Rising: Finding Hope After Failure",
+          "seconds": 20,
+          "views": 100,
+          "stayPct": 18,
+          "avgPct": 655.1,
+          "score": 54.8
+        },
         {
           "videoId": "0EfY4E8LuXI",
           "title": "Musashi’s 1612 Island Duel",
@@ -812,22 +829,10 @@
           "subNiche": "mental toughness & hard things",
           "seed": "🍎 Back to School: A Morning Classroom Ritual",
           "seconds": 18.2,
-          "views": 288,
-          "stayPct": 28.5,
-          "avgPct": 76.9,
-          "score": 47.9
-        },
-        {
-          "videoId": "vTfuIkl17Cw",
-          "title": "Why Was Seneca Exiled To A Remote Island?",
-          "hook": "You cannot stop a mind trapped on a rock.",
-          "subNiche": "dopamine detox & deep focus",
-          "seed": "✒️ Rising After Failure: A Student's Resilience",
-          "seconds": 18.2,
-          "views": 83,
-          "stayPct": 27.7,
-          "avgPct": 67.4,
-          "score": 43.6
+          "views": 295,
+          "stayPct": 29.2,
+          "avgPct": 76.6,
+          "score": 48.2
         }
       ],
       "weakHooks": [
@@ -850,36 +855,36 @@
           "subNiche": "rise after failure stories",
           "seed": "He Lost Everything, Yet Never Stopped Smiling 👑 | Marcus Aurelius #shorts #stoicism #mindset",
           "seconds": 19.1,
-          "views": 92,
-          "stayPct": 26.1,
+          "views": 100,
+          "stayPct": 26,
           "avgPct": 69.6,
-          "score": 43.5
+          "score": 43.4
         },
         {
-          "videoId": "IFcOO205pCA",
-          "title": "How A Defeated General Rose After Total Failure",
-          "hook": "Your worst failure is just a setup to rise again.",
-          "subNiche": "mental toughness & hard things",
-          "seed": "Failure Is NOT the End! ❤️ | A Father's Powerful Life Lesson",
-          "seconds": 26.6,
-          "views": 51,
-          "stayPct": 39.2,
-          "avgPct": 45.6,
-          "score": 41.8
+          "videoId": "vTfuIkl17Cw",
+          "title": "Why Was Seneca Exiled To A Remote Island?",
+          "hook": "You cannot stop a mind trapped on a rock.",
+          "subNiche": "dopamine detox & deep focus",
+          "seed": "✒️ Rising After Failure: A Student's Resilience",
+          "seconds": 18.2,
+          "views": 83,
+          "stayPct": 27.7,
+          "avgPct": 67.4,
+          "score": 43.6
         }
       ],
       "weakMiddles": [],
       "weakSeeds": [
         "A Boss Rides. A Leader Pulls. 💎 #motivation #discipline #animation",
         "He Lost Everything, Yet Never Stopped Smiling 👑 | Marcus Aurelius #shorts #stoicism #mindset",
-        "Failure Is NOT the End! ❤️ | A Father's Powerful Life Lesson"
+        "✒️ Rising After Failure: A Student's Resilience"
       ],
       "subNicheScores": {
         "mental toughness & hard things": {
           "count": 2,
-          "avgScore": 44.8,
-          "avgStayPct": 33.9,
-          "avgWatchPct": 61.3
+          "avgScore": 45,
+          "avgStayPct": 34.2,
+          "avgWatchPct": 61.1
         },
         "dopamine detox & deep focus": {
           "count": 1,
@@ -894,13 +899,13 @@
           "avgWatchPct": 66.5
         },
         "rise after failure stories": {
-          "count": 1,
-          "avgScore": 43.5,
-          "avgStayPct": 26.1,
-          "avgWatchPct": 69.6
+          "count": 2,
+          "avgScore": 49.1,
+          "avgStayPct": 22,
+          "avgWatchPct": 362.4
         }
       },
-      "lengthInsight": "shorter"
+      "lengthInsight": null
     },
     "docTitleHistory": [
       "Why Zeno Believed Obsession Is the Only Cure for Mediocrity",
@@ -949,6 +954,11 @@
         "t": "Why Diogenes Hugged Snow-Covered Statues",
         "subject": "Diogenes",
         "at": "2026-12-28T22:35:00Z"
+      },
+      {
+        "t": "How Epictetus Found Freedom In Chains",
+        "subject": "Epictetus",
+        "at": "2026-12-29T22:35:00Z"
       }
     ]
   },
