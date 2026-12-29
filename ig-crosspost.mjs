@@ -430,9 +430,7 @@ if (process.argv.includes('--prune')) {
 
 if (process.argv.includes('--one')) {
   const st = loadSlotState();
-  const forceVideoId = parseFlagValue(process.argv, '--video-id') || String(process.env.IG_FORCE_VIDEO_ID || '').trim();
-  const forceTitleInput = parseFlagValue(process.argv, '--title') || String(process.env.IG_FORCE_TITLE || '').trim();
-  const forceSlot = process.argv.includes('--force') || Boolean(forceVideoId);
+  const forceSlot = process.argv.includes('--force');
   const onlyChannel = parseFlagValue(process.argv, '--channel') || String(process.env.IG_CHANNEL || '').trim();
   const allDirs = fs.existsSync('fb-outbox')
     ? fs.readdirSync('fb-outbox').filter((dir) => fs.statSync(path.join('fb-outbox', dir)).isDirectory())
@@ -442,12 +440,9 @@ if (process.argv.includes('--one')) {
     console.log(`[ig] ${onlyChannel}: outbox empty — nothing pending for this slot`);
   }
   for (const dir of targetDirs) {
-    if (!forceVideoId && isIgPaused(st, dir)) {
+    if (isIgPaused(st, dir)) {
       console.log(`[ig] ${dir}: Instagram paused — skipped this slot`);
       continue;
-    }
-    if (forceVideoId && isIgPaused(st, dir)) {
-      console.log(`[ig] ${dir}: force-publishing ${forceVideoId} (bypassing IG pause)`);
     }
     const d = path.join('fb-outbox', dir);
     const posted = new Set(st[dir]?.posted || []);
@@ -469,7 +464,6 @@ if (process.argv.includes('--one')) {
       .filter((e) => !posted.has(e.filename.replace(/\.json.*$/, '')))
       .map((e) => e.meta?.videoId)
       .filter(Boolean);
-    if (forceVideoId && !unpostedIds.includes(forceVideoId)) unpostedIds.push(forceVideoId);
     const ytById = await fetchYouTubeMap(dir, unpostedIds);
     if (ytById) {
       entries = entries.map((e) => {
@@ -478,29 +472,17 @@ if (process.argv.includes('--one')) {
         return applyLiveYouTubeMeta(e, hasLookup ? ytById[vid] : null, { hasLiveLookup: hasLookup, slug: dir });
       });
     }
-    const forceTitles = [
-      forceTitleInput,
-      ytById?.[forceVideoId]?.snippet?.title || '',
-    ].filter(Boolean);
 
-    const { chosen: rawChosen, skippedIneligible, missingVideo, deferred, skippedTitle, skippedDeleted } = selectNextIgSlot(entries, posted, {
+    const { chosen, skippedIneligible, missingVideo, deferred, skippedTitle, skippedDeleted } = selectNextIgSlot(entries, posted, {
       force: forceSlot,
-      forceVideoId,
-      forceTitles,
       skipTitles: st[dir]?.skipTitles || [],
     });
-    // Ensure a forced video matched by title also carries full live YT metadata & 9:16 cover URL.
-    const chosen = rawChosen && forceVideoId && ytById?.[forceVideoId] && rawChosen.meta?.videoId !== forceVideoId
-      ? applyLiveYouTubeMeta(rawChosen, ytById[forceVideoId], { hasLiveLookup: true, slug: dir })
-      : rawChosen;
     // 12-10: a reel the owner removed (or deleted on YouTube) is marked done, never posted
-    if (!forceVideoId) {
-      for (const item of skippedTitle || []) {
-        markOutboxSkipped(dir, st, item, d, 'skipped by owner');
-      }
-      for (const item of skippedDeleted || []) {
-        markOutboxSkipped(dir, st, item, d, 'skipped — deleted on YouTube');
-      }
+    for (const item of skippedTitle || []) {
+      markOutboxSkipped(dir, st, item, d, 'skipped by owner');
+    }
+    for (const item of skippedDeleted || []) {
+      markOutboxSkipped(dir, st, item, d, 'skipped — deleted on YouTube');
     }
     for (const f of skippedIneligible) console.log(`[ig] ${dir}: skipped non-reel/oversized (${f})`);
     for (const f of missingVideo) console.log(`[ig] ${dir}: missing video for ${f} — skipped`);
@@ -511,11 +493,8 @@ if (process.argv.includes('--one')) {
       console.log(`[ig] ${dir}: deferred reel (${item.filename}, ${why})`);
     }
 
-    if (!chosen) { console.log(`[ig] ${dir}: ${forceVideoId ? `no cached outbox match for ${forceVideoId}` : 'nothing pending for this slot'}`); continue; }
+    if (!chosen) { console.log(`[ig] ${dir}: nothing pending for this slot`); continue; }
     const { metaFile, stampKey, meta, videoPath } = chosen;
-    if (forceVideoId) {
-      console.log(`[ig] ${dir}: matched ${stampKey} → videoId=${meta.videoId || forceVideoId} title="${meta.title}" isIgCut=${hasIgCut(meta)}`);
-    }
     if (!PAGE_MAP[meta.slug]) { console.log(`[ig] ${dir}: no FB Page ID configured in PAGE_MAP — skipped`); continue; }
     let id = null;
     // #62 idempotency: a lost media_publish response or a crash between post

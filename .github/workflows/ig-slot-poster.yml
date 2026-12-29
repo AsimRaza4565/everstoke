@@ -16,14 +16,6 @@ on:
         description: "one slug (everstoke | ankahi-tareekh; blank = all)"
         required: false
         default: ""
-      force_video_id:
-        description: "optional YouTube videoId to publish immediately from cache (bypasses pause & schedule)"
-        required: false
-        default: ""
-      force_title:
-        description: "optional original outbox title fallback when cache JSON lacks videoId"
-        required: false
-        default: ""
 
 concurrency:
   #63: one shared group — both workflows write the same outbox cache;
@@ -115,8 +107,6 @@ jobs:
           YT_TOKEN_DIFFDAY: ${{ secrets.YT_TOKEN_DIFFDAY }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           IG_CHANNEL: ${{ steps.route.outputs.channel }}
-          IG_FORCE_VIDEO_ID: ${{ inputs.force_video_id || '' }}
-          IG_FORCE_TITLE: ${{ inputs.force_title || '' }}
         run: |
           mkdir -p fb-outbox
           node ig-crosspost.mjs --one

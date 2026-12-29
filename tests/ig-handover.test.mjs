@@ -265,30 +265,3 @@ test('findBlackBarBox strips pillarbox/letterbox bars and prepareIgCoverBuffer b
   assert.equal(mergedWith9x16.meta.thumbnailUrl, 'https://i.ytimg.com/vi/yt-t2/maxresdefault.jpg');
   assert.equal(mergedWith9x16.meta.shortsThumbUrl, yt9x16);
 });
-
-test('selectNextIgSlot forceVideoId targets one cached private/skipped reel by id or original title', () => {
-  const future = '2027-01-03T15:00:00Z';
-  const items = [
-    entry('100-s0', 'Unrelated Older Reel', '2026-12-20T15:00:00Z', { slug: 'ankahi-tareekh', videoId: 'old1' }),
-    entry('200-s0', 'Sahra Mein Barf Ka Raaz', future, { slug: 'ankahi-tareekh', ytPrivacyStatus: 'private', ytRequirePublic: true }),
-    entry('300-s0', 'Another Future Reel', '2027-01-04T15:00:00Z', { slug: 'ankahi-tareekh', videoId: 'fut2', ytPrivacyStatus: 'private', ytRequirePublic: true }),
-  ];
-
-  // Matched by forceTitles when outbox JSON lacks videoId; ignores skipTitles and never marks other entries skipped
-  const byTitle = selectNextIgSlot(items, new Set(), {
-    nowMs: at('2026-12-29T08:00:00Z'),
-    forceVideoId: 'ZFsbFOlbAkQ',
-    forceTitles: ['Sahra Mein Barf Ka Raaz', 'Jalti Rait Par Barf: Abbasi Saltanat Ka Karishma'],
-    skipTitles: ['Sahra Mein Barf Ka Raaz', 'Unrelated Older Reel'],
-  });
-  assert.equal(byTitle.chosen?.stampKey, '200-s0');
-  assert.deepEqual(byTitle.skippedTitle, []);
-  assert.deepEqual(byTitle.skippedDeleted, []);
-
-  // Matched directly by videoId
-  const byId = selectNextIgSlot(items, new Set(), {
-    nowMs: at('2026-12-29T08:00:00Z'),
-    forceVideoId: 'fut2',
-  });
-  assert.equal(byId.chosen?.stampKey, '300-s0');
-});
