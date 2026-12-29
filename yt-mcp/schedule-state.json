@@ -1273,10 +1273,10 @@
   },
   "diffday": {
     "uploadsToday": {
-      "date": "2026-12-27",
+      "date": "2026-12-28",
       "count": 1
     },
-    "lastRunDate": "2026-12-28",
+    "lastRunDate": "2026-12-29",
     "pausedUntil": "2026-12-10",
     "healedDate": "2026-12-08",
     "healedCount": 1,
@@ -1292,13 +1292,14 @@
       "dd:D0Pz4lemN",
       "dd:qhfj1bXab",
       "dd:ieqDWVCm6",
-      "dd:uTUSjZDgB"
+      "dd:uTUSjZDgB",
+      "dd:kYB9JC1N2"
     ],
     "cooldownSeeds": [],
     "todayTopics": [
       {
-        "at": "2026-12-28",
-        "topic": "dd:uTUSjZDgB"
+        "at": "2026-12-29",
+        "topic": "dd:kYB9JC1N2"
       }
     ],
     "titleHistory": [
@@ -1349,13 +1350,17 @@
       {
         "t": "Why Working Harder Ruins Developers",
         "at": "2026-12-28T13:00:00Z"
+      },
+      {
+        "t": "Build Apps By Vibe Coding",
+        "at": "2026-12-29T13:00:00Z"
       }
     ],
     "lastVideos": [
       {
-        "videoId": "aFLAMQWpkxQ",
-        "publishAt": "2026-12-28T13:00:00Z",
-        "title": "Why Working Harder Ruins Developers",
+        "videoId": "8RKWS1yA8rE",
+        "publishAt": "2026-12-29T13:00:00Z",
+        "title": "Build Apps By Vibe Coding",
         "comment": "Will this change how you work?"
       }
     ],
@@ -1369,6 +1374,18 @@
           "productivity"
         ],
         "at": "2026-12-28T13:00:00Z"
+      },
+      {
+        "t": "Build Apps By Vibe Coding",
+        "subject": "K3S GITOPS",
+        "tags": [
+          "ai-agents",
+          "kubernetes",
+          "vibe-coding",
+          "self-hosting",
+          "gitops"
+        ],
+        "at": "2026-12-29T13:00:00Z"
       }
     ]
   }
