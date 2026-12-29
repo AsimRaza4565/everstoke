@@ -300,5 +300,8 @@ test('filterEverstokeSeeds removes Spanish, devotional, and vlog noise while kee
     ["The Emperor's Hidden Morning Ritual | Stoic Discipline", 'Discipline Now, Freedom Later'],
   );
   assert.equal(isCleanEverstokeSeed('8 reglas para volverte inquebrantable | Estoicismo'), false);
+  assert.equal(isCleanEverstokeSeed('🍎 Back to School: A Morning Classroom Ritual'), false);
+  assert.equal(isCleanEverstokeSeed('A Boss Rides. A Leader Pulls. 💎 #motivation'), false);
+  assert.equal(isCleanEverstokeSeed('🌅 Keep Rising: Finding Hope After Failure'), false);
   assert.equal(isCleanEverstokeSeed('Samurai Discipline Code'), true);
 });

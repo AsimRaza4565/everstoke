@@ -23,30 +23,40 @@ import {
 test('retention kit fields are scoped strictly to Everstoke; Ankahi and Diffday stay untouched', () => {
   const ever = resolveBrand('everstoke');
   assert.equal(ever.tightPacing, true);
-  assert.equal(ever.ttsSpeed, 1.08);
+  assert.equal(ever.ttsSpeed, 1.0);
+  assert.equal(ever.ttsEngine, 'gemini');
+  assert.equal(ever.voice, 'Charon');
+  assert.equal(ever.ttsFallbackVoice, 'en-US-AndrewMultilingualNeural');
+  assert.equal(ever.ttsVerify, true);
+  assert.equal(ever.endHold, 0.35);
+  assert.equal(ever.musicDucking, true);
+  assert.equal(ever.musicVolume, 0.14);
   assert.equal(ever.zoomHook, true);
   assert.equal(ever.cleanCards, true);
   assert.equal(ever.hookCard, true);
+  assert.equal(ever.hideHookCaptions, true);
+  assert.equal(ever.lightScrim, true);
+  assert.equal(ever.accentHookCard, true);
   assert.equal(ever.thumbLabel, false);
   assert.equal(ever.musicFadeOut, 0.05);
-  assert.equal(ever.script.beatsMin, 4);
+  assert.equal(ever.script.beatsMin, 6);
   assert.equal(ever.script.beatsMax, 8);
-  assert.equal(ever.script.wordsMin, 45);
-  assert.equal(ever.script.wordsMax, 105);
-  assert.equal(ever.script.targetSeconds, 24);
-  assert.equal(ever.script.minSeconds, 12);
+  assert.equal(ever.script.wordsMin, 70);
+  assert.equal(ever.script.wordsMax, 110);
+  assert.equal(ever.script.targetSeconds, 32);
+  assert.equal(ever.script.minSeconds, 22);
 
   for (const slug of ['ankahi-tareekh', 'diffday']) {
     const other = resolveBrand(slug);
-    for (const key of ['tightPacing', 'ttsSpeed', 'zoomHook', 'cleanCards', 'hookCard', 'thumbLabel', 'musicFadeOut']) {
+    for (const key of ['tightPacing', 'ttsSpeed', 'zoomHook', 'cleanCards', 'hookCard', 'hideHookCaptions', 'lightScrim', 'accentHookCard', 'thumbLabel', 'musicFadeOut']) {
       assert.equal(other[key], undefined, `${slug}.${key} must remain unset`);
     }
   }
 });
 
-test('Everstoke moment validator allows tight 4-beat / ~48-word stories without padding', () => {
+test('Everstoke moment validator enforces 6-8 beats / 70-110 words sweet spot and blocks flat/detached hooks', () => {
   const shot = (line, visual, queries) => ({ line, visual, queries });
-  const tightScript = {
+  const strongScript = {
     figure: 'Miyamoto Musashi',
     moment: 'Miyamoto Musashi entering a mountain cave in 1643 to write The Book of Five Rings.',
     facts: [
@@ -54,22 +64,29 @@ test('Everstoke moment validator allows tight 4-beat / ~48-word stories without 
       'He wrote The Book of Five Rings there before his death in 1645',
     ],
     thumb_headline: 'Why Did Musashi Disappear Into A Cave?',
-    card: 'INTO THE CAVE',
+    card: '60 DUELS. ONE CAVE.',
     subject: 'Miyamoto Musashi',
-    hook: shot("He won sixty duels, then locked himself inside a cave.", 'samurai warrior holding a katana sword', ['samurai katana', 'warrior sword']),
+    hook: shot('He won sixty duels, then vanished inside a stone cave.', 'samurai warrior holding a katana sword', ['samurai katana', 'warrior sword']),
     beats: [
-      shot('In 1643, Miyamoto Musashi walked away from fame entirely.', 'man walking alone on mountain rock path', ['mountain path', 'lone warrior']),
-      shot('Undefeated in combat, he moved into cold stone silence.', 'dark rocky cave entrance', ['stone cave', 'dark cave']),
-      shot('With brush and ink, he condensed a lifetime of strategy.', 'hand writing with calligraphy brush and ink', ['calligraphy brush', 'ink writing']),
-      shot('He wrote The Book of Five Rings beside bare rock.', 'open vintage book by candlelight', ['candle old book', 'ancient manuscript']),
+      shot('In 1643, Miyamoto Musashi walked away from fame and comfort completely.', 'man walking alone on mountain rock path', ['mountain path', 'lone warrior']),
+      shot('He had already survived combat that killed most men before thirty.', 'katana blade resting in dim light', ['katana blade', 'samurai sword']),
+      shot('Instead of chasing applause, he moved into cold quiet mountain rock.', 'dark rocky cave entrance', ['stone cave', 'dark cave']),
+      shot('With brush and ink, he condensed every painful lesson he knew.', 'hand writing with calligraphy brush and ink', ['calligraphy brush', 'ink writing']),
+      shot('He wrote The Book of Five Rings beside bare stone walls.', 'open vintage book by candlelight', ['candle old book', 'ancient manuscript']),
+      shot('Most people only stop running when exhaustion forces them to sit still.', 'man sitting quietly in candlelight', ['candle desk', 'man thinking']),
     ],
-    closing: shot("Your sharpest work starts the hour you walk away from noise.", 'man working quietly by candle light', ['candle desk', 'quiet study']),
+    closing: shot('Your sharpest work starts the hour you leave the noise behind.', 'man working quietly by candle light', ['candle desk', 'quiet study']),
   };
 
   const ever = resolveBrand('everstoke');
-  assert.deepEqual(momentScriptProblems(tightScript, ever.script), []);
-  // Default validator (without Everstoke's SC) still preserves legacy baseline limits
-  assert.match(momentScriptProblems(tightScript).join(), /4 beats/);
+  assert.deepEqual(momentScriptProblems(strongScript, ever.script), []);
+  // 4-beat under-length script is rejected so Everstoke stays in the 30-35s sweet spot
+  assert.match(momentScriptProblems({ ...strongScript, beats: strongScript.beats.slice(0, 4) }, ever.script).join(), /4 beats/);
+  // Flat biography summary and detached AI metaphors are blocked
+  assert.match(momentScriptProblems({ ...strongScript, hook: shot('Leonidas chose to stay and fight at Thermopylae.', 'spartan helmet', ['spartan helmet']) }, ever.script).join(), /flat biography/);
+  assert.match(momentScriptProblems({ ...strongScript, hook: shot('Cato refused to accept mercy from Julius Caesar.', 'roman statue', ['roman statue']) }, ever.script).join(), /flat biography/);
+  assert.match(momentScriptProblems({ ...strongScript, hook: shot('Your life feels like a bus heading for a cliff.', 'old book', ['old book']) }, ever.script).join(), /cliche/);
+  assert.match(momentScriptProblems({ ...strongScript, hook: shot('Your obsession with comfort is a fake friend.', 'marble statue', ['marble statue']) }, ever.script).join(), /cliche/);
 
   const prompt = buildMomentStoryPrompt({
     label: 'EVERSTOKE',
@@ -80,7 +97,8 @@ test('Everstoke moment validator allows tight 4-beat / ~48-word stories without 
   });
   assert.match(prompt, /very first words/);
   assert.match(prompt, /loop smoothly back into the hook/);
-  assert.match(prompt, /45-105 words/);
+  assert.match(prompt, /70-110 words/);
+  assert.match(prompt, /bare weather textures/);
 });
 
 test('buildShortSections: hookCard restores punchy frame-0 card while cleanCards still removes REMEMBER THIS exit cue for Everstoke only', () => {
@@ -97,17 +115,23 @@ test('buildShortSections: hookCard restores punchy frame-0 card while cleanCards
 
   const everSections = buildShortSections(story, resolveBrand('everstoke'));
   assert.equal(everSections[0].big, 'WRITTEN DURING A PLAGUE', 'hookCard keeps a punchy 2-4 word frame-0 visual hook');
+  assert.equal(everSections[0].hideCaptions, true, 'frame 0 hides duplicate karaoke captions on Everstoke');
+  assert.equal(everSections[0].accentLastLine, true, 'hook card highlights final line in brand accent');
   assert.equal(everSections[0].kicker, 'MARCUS AURELIUS');
+  assert.equal(everSections[1].hideCaptions, undefined, 'body beats keep karaoke captions');
   assert.equal(everSections[2].kicker, 'MARCUS AURELIUS', 'closing drops REMEMBER THIS ending banner');
 
   // cleanCards without hookCard still clears big if explicitly configured that way
   const cleanOnly = buildShortSections(story, { ...resolveBrand('everstoke'), hookCard: false });
   assert.equal(cleanOnly[0].big, '');
+  assert.equal(cleanOnly[0].hideCaptions, undefined);
   assert.equal(igSection(cleanOnly[0], 0).captions, true);
 
   const svgClean = buildSectionCardSvg('#FF6B1A', everSections[0], '@everstoke-a5h', 'motivation');
   assert.doesNotMatch(svgClean, /@everstoke-a5h/);
   assert.doesNotMatch(svgClean, /DAILY MOTIVATION/);
+  assert.match(svgClean, /fill="#FF6B1A"/, 'accentLastLine paints last hook line in accent');
+  assert.match(svgClean, /stroke-width="11"/, 'hook card uses heavier stroke for bright scrim legibility');
 
   const diffSections = buildShortSections({ ...story, storyKind: undefined }, resolveBrand('diffday'));
   assert.equal(diffSections[0].big, 'WRITTEN DURING A PLAGUE');

@@ -125,10 +125,9 @@ test('diffday kit: story format, Gemini voice Puck, Edge Andrew as backup, acron
   assert.equal(kit.ttsFallbackVoice, 'en-US-AndrewMultilingualNeural');
   assert.equal(kit.ttsKeepCaps, true);
   assert.ok(kit.ttsStyle.length > 20);
-  for (const slug of ['everstoke', 'ankahi-tareekh']) {
-    const b = resolveBrand(slug);
-    assert.equal(b.ttsFallbackVoice, undefined, `${slug}: no backup voice (Ankahi must stop on a voice failure)`);
-  }
+  // Ankahi must stop on a voice failure; Everstoke uses Edge Andrew as backup for Gemini TTS
+  assert.equal(resolveBrand('ankahi-tareekh').ttsFallbackVoice, undefined, 'ankahi-tareekh: no backup voice (Ankahi must stop on a voice failure)');
+  assert.equal(resolveBrand('everstoke').ttsFallbackVoice, 'en-US-AndrewMultilingualNeural');
   assert.notEqual(resolveBrand('ankahi-tareekh').script?.format, 'story');
   // 12-09: Everstoke tells stories too, but with its own prompt (storyKind
   // 'moment'), never Diffday's 3-beat dev-news prompt

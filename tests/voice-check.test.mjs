@@ -42,10 +42,10 @@ test('speechTokens: lowercase, no apostrophes, hyphens split', () => {
   assert.deepEqual(speechTokens('Month’s single‑channel, OK.').map((t) => t.w), ['months', 'single', 'channel', 'ok']);
 });
 
-test('diffday checks its takes; Ankahi and Everstoke do not', () => {
+test('diffday and everstoke check their Gemini takes; Ankahi does not', () => {
   assert.equal(resolveBrand('diffday').ttsVerify, true);
+  assert.equal(resolveBrand('everstoke').ttsVerify, true);
   assert.equal(resolveBrand('ankahi-tareekh').ttsVerify, undefined);
-  assert.equal(resolveBrand('everstoke').ttsVerify, undefined);
 });
 
 const sections = [{ text: 'Fitting on a desk.' }, { text: 'Would you buy one?' }];

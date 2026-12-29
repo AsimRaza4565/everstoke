@@ -77,7 +77,7 @@ test('take check (12-10 regression): a name spelled differently is not a slip, "
   assert.equal(compareTranscript('Ibrahim set it up.', 'Ibraheem set it up.').ok, true, 'a name opening a sentence too');
 });
 
-test('kit: pace, word timing, beat pause and end hold are Diffday-only', () => {
+test('kit: pace, word timing, and beat pause are Diffday-only; Everstoke uses endHold only', () => {
   const d = resolveBrand('diffday');
   assert.equal(d.captionAlign, 'whisper');
   assert.equal(d.ttsWordsPerSec, 2.55);
@@ -87,8 +87,10 @@ test('kit: pace, word timing, beat pause and end hold are Diffday-only', () => {
   for (const slug of ['everstoke', 'ankahi-tareekh']) {
     const b = resolveBrand(slug);
     assert.equal(b.captionAlign, slug === 'ankahi-tareekh' ? 'groq-ur' : undefined, `${slug}.captionAlign`);
-    for (const k of ['ttsWordsPerSec', 'sectionGap', 'endHold']) assert.equal(b[k], undefined, `${slug}.${k}`);
+    for (const k of ['ttsWordsPerSec', 'sectionGap']) assert.equal(b[k], undefined, `${slug}.${k}`);
   }
+  assert.equal(resolveBrand('ankahi-tareekh').endHold, undefined, 'ankahi-tareekh.endHold');
+  assert.equal(resolveBrand('everstoke').endHold, 0.35, 'everstoke.endHold');
 });
 
 // a real 4 s WAV (ffmpeg tone) stands in for the voice

@@ -1221,8 +1221,11 @@ export function buildSectionCardSvg(accent, section = {}, handle, kwShort) {
   if (section.num) {
     els.push(`<text ${anchor} y="520" font-family="'Anton', 'Impact', 'Arial Black', sans-serif" font-size="200" fill="${accent}">${escapeXml(section.num)}</text>`);
   }
-  bigLines.forEach((l, i) => els.push(
-    `<text ${anchor} y="${y + i * (bSize + 12)}" font-family="'Anton', 'Impact', 'Arial Black', sans-serif" font-size="${bSize}" fill="#FFFFFF" stroke="#000000" stroke-width="8" stroke-linejoin="round" paint-order="stroke">${escapeXml(l)}</text>`));
+  const strokeW = section.accentLastLine ? 11 : 8;
+  bigLines.forEach((l, i) => {
+    const fill = section.accentLastLine && bigLines.length >= 2 && i === bigLines.length - 1 ? accent : '#FFFFFF';
+    els.push(`<text ${anchor} y="${y + i * (bSize + 12)}" font-family="'Anton', 'Impact', 'Arial Black', sans-serif" font-size="${bSize}" fill="${fill}" stroke="#000000" stroke-width="${strokeW}" stroke-linejoin="round" paint-order="stroke">${escapeXml(l)}</text>`);
+  });
   y += bigLines.length * (bSize + 12) + (bigLines.length ? 70 : 0);
   if (section.sub) {
     const subLines = wrapTextToLines(section.sub, 30).slice(0, 4);
@@ -1404,7 +1407,7 @@ async function perLineShots({ page, brand, script, sections, voices, durs, build
       const flagged = parseProblems(reply, lines.length);
       if (!reply) console.log('  [broll] review: unavailable (no answer from the vision models) — shots kept as picked');
       else if (!flagged.size) console.log('  [broll] review: every line\'s picture fits its words');
-      for (const [i, why] of [...flagged].slice(0, 3)) {
+      for (const [i, why] of [...flagged].sort(([a], [b]) => a - b).slice(0, 3)) {
         console.log(`  [broll] review: line ${i + 1} "${lines[i].text.slice(0, 50)}" — ${why}`);
         reviewed.push({ line: i + 1, problem: why });
         if (budget.vision >= budget.max) { console.log('  [broll] review: no vision calls left — kept'); continue; }
@@ -1479,8 +1482,16 @@ export function buildShortSections(script, brand = {}) {
   }
   if (script.format === 'story') {
     const showHookCard = brand.hookCard === true || !cleanCards;
+    const hookBig = showHookCard ? (script.cardHeadline || script.thumbHeadline || '') : '';
+    const hideHookCaps = brand.hideHookCaptions === true && Boolean(hookBig);
     return [
-      { text: script.hook, kicker: script.subject || '', big: showHookCard ? (script.cardHeadline || script.thumbHeadline || '') : '' },
+      {
+        text: script.hook,
+        kicker: script.subject || '',
+        big: hookBig,
+        ...(hideHookCaps ? { hideCaptions: true } : {}),
+        ...(brand.accentHookCard === true && hookBig ? { accentLastLine: true } : {}),
+      },
       ...(script.points || []).map((p) => ({ text: p.line, kicker: script.subject || '', big: '' })),
       { text: script.closing, kicker: storyClosingKicker, big: '' },
     ].filter((s) => s.text);
@@ -1523,7 +1534,11 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
   const digitNumbers = !isUrdu && brand.script?.digitNumbers === true;
   const sections = buildShortSections(script, brand);
 
-  const scrimSvg = `<svg width="1080" height="1920" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+  const scrimSvg = brand.lightScrim === true
+    ? `<svg width="1080" height="1920" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="rgba(8,8,10,0.38)"/><stop offset="0.40" stop-color="rgba(8,8,10,0.16)"/><stop offset="0.62" stop-color="rgba(8,8,10,0.22)"/><stop offset="1" stop-color="rgba(8,8,10,0.68)"/>
+  </linearGradient></defs><rect width="1080" height="1920" fill="url(#g)"/></svg>`
+    : `<svg width="1080" height="1920" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
     <stop offset="0" stop-color="rgba(8,8,10,0.45)"/><stop offset="0.45" stop-color="rgba(8,8,10,0.64)"/><stop offset="1" stop-color="rgba(8,8,10,0.84)"/>
   </linearGradient></defs><rect width="1080" height="1920" fill="url(#g)"/></svg>`;
   const scrimFile = `${POOL_DIR}/yt-script-scrim-${page.id}.png`;

@@ -35,7 +35,8 @@ test('everstoke kit: story script with its own prompt kind; the other channels k
   const ever = resolveBrand('everstoke');
   assert.equal(ever.script.format, 'story');
   assert.equal(ever.script.storyKind, 'moment');
-  assert.equal(ever.voice, 'am_adam');
+  assert.equal(ever.voice, 'Charon');
+  assert.equal(ever.ttsEngine, 'gemini');
   assert.deepEqual(ever.slots, ['22:35']);
   assert.equal(resolveBrand('diffday').script.storyKind, undefined);
   assert.equal(resolveBrand('ankahi-tareekh').script.storyKind, undefined);
@@ -488,7 +489,10 @@ test('fallback order (12-10): a missed line continues a real match once, then sc
 test('picker rules: stories before 1900 reject modern people and streets on every line', () => {
   assert.match(RULES, /before 1900/);
   assert.match(RULES, /sailors/);
+  assert.match(RULES, /sunglasses/);
+  assert.match(RULES, /Christian cross/);
   assert.match(reviewPrompt(LINES), /before 1900/);
+  assert.match(reviewPrompt(LINES), /anachronistic religious symbols/);
 });
 
 test('moment script validator rejects vague pronoun/role titles, cliche hooks, and generic closings while keeping named titles', () => {
