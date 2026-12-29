@@ -279,7 +279,7 @@ if (NO_UPLOAD) {
   // NOTHING since Oct 21 (caught by the 3-day audit; doctor STALE flags +
   // ntfy alerts were firing the whole time).
   log(`Phase 1 — Producing ${TOPUP_N > 0 ? `topup ${TOPUP_N}/${b.slots.length}` : b.slots.length} Shorts for ${b.label}...`);
-  const ok = await run('yt-daily.mjs', [slug, '--no-episode', ...(FORCE ? ['--force'] : []), ...(TOPUP_N > 0 ? [`--topup=${TOPUP_N}`] : [])]);
+  const ok = await run('yt-daily.mjs', [slug, '--no-episode', ...(FORCE ? ['--force'] : []), ...(TOPUP_N > 0 ? [`--topup=${TOPUP_N}`] : [])], 1500000);
   if (ok) { results.shorts = true; log(`✓ Shorts queued`); }
   else { errors.push('Shorts production failed'); log(`✗ Shorts failed`); }
 } else if (!shortsDone && !FORCE && TOPUP_N === 0) {

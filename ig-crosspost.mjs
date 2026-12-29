@@ -13,6 +13,7 @@ import {
   isIgPaused,
   isIgReelEligible,
   pickBestYouTubeThumb,
+  pickShortsAspectRatioThumb,
   resolveOutboxVideoId,
   selectNextIgSlot,
 } from './lib/ig-format.mjs';
@@ -165,9 +166,14 @@ async function postIgReel(slug, videoBuffer, meta, { onError } = {}) {
   const caption = seoCaption(meta);
   const usedIgCut = hasIgCut(meta) || meta?.isIgCut === true;
   let coverUrl = null;
-  if (mediaType === 'REELS' && meta?.thumbnailUrl) {
-    coverUrl = await resolveIgCoverUrl(meta.thumbnailUrl);
-    console.log(coverUrl ? '  [ig] cover ready from live YT thumbnail' : '  [ig] live YT cover unavailable — using video frame');
+  if (mediaType === 'REELS' && (meta?.thumbnailUrl || meta?.shortsThumbUrl)) {
+    const fallbackUrl = meta?.shortsThumbUrl || null;
+    coverUrl = await resolveIgCoverUrl(meta.thumbnailUrl, { fallbackUrl });
+    if (coverUrl && fallbackUrl && coverUrl === fallbackUrl) {
+      console.log('  [ig] temp hosts unavailable — using live YT shortsAspectRatio cover');
+    } else {
+      console.log(coverUrl ? '  [ig] cover ready from live YT thumbnail' : '  [ig] live YT cover unavailable — using video frame');
+    }
   }
   let creationId = null;
 
@@ -340,6 +346,7 @@ if (ytVideoArg) {
     description: ytVideo.snippet?.description || '',
     tags: ytVideo.snippet?.tags || [],
     thumbnailUrl: pickBestYouTubeThumb(ytVideo.snippet?.thumbnails),
+    shortsThumbUrl: pickShortsAspectRatioThumb(ytVideo.snippet?.thumbnails),
     publishAt: ytVideo.status?.publishAt || ytVideo.snippet?.publishedAt || null,
     isIgCut: Boolean(igAsset),
     releaseVideoUrl: asset.downloadUrl,

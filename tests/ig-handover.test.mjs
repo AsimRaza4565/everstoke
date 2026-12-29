@@ -11,6 +11,7 @@ import {
   resolveOutboxVideoId,
   applyLiveYouTubeMeta,
   pickBestYouTubeThumb,
+  pickShortsAspectRatioThumb,
   buildIgCaption,
   isIgPaused,
 } from '../lib/ig-format.mjs';
@@ -215,4 +216,52 @@ test('findBlackBarBox strips pillarbox/letterbox bars and prepareIgCoverBuffer b
     fetchImpl: async () => ({ ok: false }),
     hostFn: async () => 'https://should.not.call',
   }), null);
+
+  // Free temp hosts return null -> fall back to live YouTube shortsAspectRatio URL
+  const yt9x16 = 'https://i9.ytimg.com/vi/x/sardefault.jpg';
+  assert.equal(pickShortsAspectRatioThumb({
+    maxres: { url: 'https://i.ytimg.com/vi/x/maxresdefault.jpg' },
+    shortsAspectRatio: { url: yt9x16 },
+  }), yt9x16);
+  assert.equal(pickShortsAspectRatioThumb({ maxres: { url: 'https://i.ytimg.com/vi/x/maxresdefault.jpg' } }), null);
+
+  // When temp hosting succeeds, hosted cover wins over shortsAspectRatio fallback
+  assert.equal(await resolveIgCoverUrl('https://i.ytimg.com/vi/x/maxresdefault.jpg', {
+    fallbackUrl: yt9x16,
+    fetchImpl: async () => ({ ok: true, arrayBuffer: async () => pngBuf }),
+    hostFn: async () => 'https://cdn.example/hosted.jpg',
+  }), 'https://cdn.example/hosted.jpg');
+
+  // When all 3 temp hosts fail (return null), use shortsAspectRatio before video frame
+  assert.equal(await resolveIgCoverUrl('https://i.ytimg.com/vi/x/maxresdefault.jpg', {
+    fallbackUrl: yt9x16,
+    fetchImpl: async () => ({ ok: true, arrayBuffer: async () => pngBuf }),
+    hostFn: async () => null,
+  }), yt9x16);
+
+  // When download fails, still fall back to shortsAspectRatio before returning null
+  assert.equal(await resolveIgCoverUrl('https://bad/404.jpg', {
+    fallbackUrl: yt9x16,
+    fetchImpl: async () => ({ ok: false }),
+    hostFn: async () => 'https://should.not.call',
+  }), yt9x16);
+
+  // applyLiveYouTubeMeta carries shortsThumbUrl alongside thumbnailUrl
+  const mergedWith9x16 = applyLiveYouTubeMeta(
+    entry('301-s0', 'Old Title', '2026-12-27T15:00:00Z', { slug: 'ankahi-tareekh', videoId: 'yt-t2' }),
+    {
+      id: 'yt-t2',
+      snippet: {
+        title: 'Fresh Title',
+        thumbnails: {
+          maxres: { url: 'https://i.ytimg.com/vi/yt-t2/maxresdefault.jpg' },
+          shortsAspectRatio: { url: yt9x16 },
+        },
+      },
+      status: { privacyStatus: 'public', publishAt: '2026-12-27T15:00:00Z' },
+    },
+    { hasLiveLookup: true, slug: 'ankahi-tareekh' },
+  );
+  assert.equal(mergedWith9x16.meta.thumbnailUrl, 'https://i.ytimg.com/vi/yt-t2/maxresdefault.jpg');
+  assert.equal(mergedWith9x16.meta.shortsThumbUrl, yt9x16);
 });
