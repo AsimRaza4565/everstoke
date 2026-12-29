@@ -10,12 +10,34 @@ import path from 'node:path';
 import { google } from 'googleapis';
 import { loadEnv, envOf } from './lib/env.mjs';
 import { loadAllStates } from './lib/state.mjs';
-import { dueComments, hasOwnComment } from './lib/first-comments.mjs';
+import { dueComments, hasOwnComment, mergeDueLiveVideos, savedCommentsById } from './lib/first-comments.mjs';
 import { wrapYouTubeClient } from './lib/usage-ledger.mjs';
 
 loadEnv();
 const DRY = process.argv.includes('--dry-run');
 const log = (m) => console.log(m);
+
+function loadFallbackShortComments() {
+  try {
+    const reg = JSON.parse(fs.readFileSync(path.join('yt-mcp', 'studio-channels.json'), 'utf8'));
+    return Object.fromEntries(
+      (reg.channels || []).map((c) => [c.slug, String(c?.kit?.firstComment || '').trim()]),
+    );
+  } catch {
+    return {};
+  }
+}
+
+async function fetchRecentUploads(yt) {
+  const ch = await yt.channels.list({ part: ['contentDetails'], mine: true });
+  const uploads = ch.data.items?.[0]?.contentDetails?.relatedPlaylists?.uploads;
+  if (!uploads) return [];
+  const pl = await yt.playlistItems.list({ part: ['contentDetails'], playlistId: uploads, maxResults: 10 });
+  const ids = (pl.data.items || []).map((i) => i.contentDetails?.videoId).filter(Boolean);
+  if (!ids.length) return [];
+  const vids = await yt.videos.list({ part: ['snippet', 'status', 'contentDetails'], id: ids });
+  return vids.data.items || [];
+}
 
 function channelAuth(slug) {
   const raw = envOf(`YT_TOKEN_${slug.toUpperCase().replace(/-/g, '_')}`)
@@ -28,11 +50,10 @@ function channelAuth(slug) {
   return a;
 }
 
+const fallbackComments = loadFallbackShortComments();
 let failures = 0;
 let checked = 0;
 for (const [slug, st] of Object.entries(loadAllStates())) {
-  const due = dueComments(st);
-  if (!due.length) continue;
   let yt;
   try {
     yt = wrapYouTubeClient(google.youtube({ version: 'v3', auth: channelAuth(slug) }), slug);
@@ -40,10 +61,24 @@ for (const [slug, st] of Object.entries(loadAllStates())) {
     log(`⏸ [${slug}] ${e.message} — skipped`);
     continue;
   }
+  const stateDue = dueComments(st);
+  const commentById = savedCommentsById(st);
+  let liveItems = [];
+  try {
+    liveItems = await fetchRecentUploads(yt);
+  } catch (e) {
+    log(`  ⚠ [${slug}] recent uploads check unavailable (${String(e?.message || e).slice(0, 100)}) — using state only`);
+  }
+  const liveById = Object.fromEntries(liveItems.map((v) => [v.id, v]));
+  const due = mergeDueLiveVideos(stateDue, liveItems, {
+    commentById,
+    fallbackShortComment: fallbackComments[slug] || '',
+  });
+  if (!due.length) continue;
   for (const { videoId, text } of due) {
     checked++;
     try {
-      const video = (await yt.videos.list({ part: ['status'], id: [videoId] })).data.items?.[0];
+      const video = liveById[videoId] || (await yt.videos.list({ part: ['status'], id: [videoId] })).data.items?.[0];
       if (!video) { log(`  [${slug}] ${videoId} no longer exists — skipped`); continue; }
       if (video.status?.privacyStatus !== 'public') { log(`  [${slug}] ${videoId} not public yet (${video.status?.privacyStatus}) — a later run will post`); continue; }
       const threads = (await yt.commentThreads.list({ part: ['snippet'], videoId, maxResults: 100 })).data.items || [];
