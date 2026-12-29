@@ -1,12 +1,11 @@
 {
   "everstoke": {
     "uploadsToday": {
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "count": 1
     },
     "lastRunDate": "2026-12-29",
     "usedTrendSeeds": [
-      "Day 29 Road to recovery 💪🏻 #accident #gymbreak #minivlog #fitness #motivation #health #inspiration",
       "Never judge the beginning🔥 #selfimprovement #motivation #mindIset #discipline",
       "Elimina estos 6 hábitos y fortalece tu carácter. Estoicismo #shorts #reflexiones",
       "Do These Things Every Morning for a Blessed Home! #shorts #diwali #karthikamasam #devotional #yt",
@@ -45,7 +44,8 @@
       "🍎 Back to School: A Morning Classroom Ritual",
       "🌅 Keep Rising: Finding Hope After Failure",
       "When Discipline Becomes Obsession",
-      "Marcus Aurelius quote"
+      "Marcus Aurelius quote",
+      "Marcus Aurelius on Why There Are No Alternatives in the Ring"
     ],
     "cooldownSeeds": [
       "#Stoicism#StoicQuotes #SelfRespect#Mentaliy #Philosophy#InnerPeace #Discipline#Wisdom #StoicMindset",
@@ -64,7 +64,7 @@
     "todayTopics": [
       {
         "at": "2026-12-29",
-        "topic": "Marcus Aurelius quote"
+        "topic": "Marcus Aurelius on Why There Are No Alternatives in the Ring"
       }
     ],
     "titleHistory": [
@@ -259,18 +259,22 @@
       {
         "t": "How Epictetus Found Freedom In Chains",
         "at": "2026-12-29T22:35:00Z"
+      },
+      {
+        "t": "Why Marcus Aurelius Hated His Bed",
+        "at": "2026-12-29T22:35:00Z"
       }
     ],
     "lastVideos": [
       {
-        "videoId": "1Ppha2eYagI",
+        "videoId": "9IfpCkIQL1c",
         "publishAt": "2026-12-29T22:35:00Z",
-        "title": "How Epictetus Found Freedom In Chains",
+        "title": "Why Marcus Aurelius Hated His Bed",
         "comment": "What would you have done in their place? 👇"
       }
     ],
     "deepdiveDate": "2026-12-27",
-    "healedDate": "2026-12-02",
+    "healedDate": "2026-12-29",
     "healedCount": 1,
     "usedLongSeeds": [
       "El SECRETO bíblico de Pedro: cómo TÚ puedes levantarte después de fallar 🤯",
@@ -298,23 +302,6 @@
     },
     "pausedUntil": "2026-12-11",
     "shortsLog": [
-      {
-        "videoId": "1lrA_k4ryP8",
-        "title": "Rise From Rock Bottom Today | Discipline & Stoicism",
-        "hook": "",
-        "subNiche": "",
-        "seed": "",
-        "beats": 0,
-        "words": 0,
-        "seconds": 41,
-        "at": "2026-11-20T22:35:39Z",
-        "views": 3,
-        "engagedViews": 1,
-        "avgSec": 1,
-        "avgPct": 3,
-        "subsGained": 0,
-        "stayPct": 33.3
-      },
       {
         "videoId": "8xjS811cFRI",
         "title": "Marcus Aurelius' Daily Discipline Rule | Discipline & Stoicism",
@@ -801,6 +788,18 @@
         "words": 73,
         "seconds": 22.7,
         "at": "2026-12-29T22:35:00Z"
+      },
+      {
+        "videoId": "9IfpCkIQL1c",
+        "title": "Why Marcus Aurelius Hated His Bed",
+        "figure": "Marcus Aurelius",
+        "hook": "An emperor wrote a diary to fight his own laziness.",
+        "subNiche": "morning discipline rituals",
+        "seed": "Marcus Aurelius on Why There Are No Alternatives in the Ring",
+        "beats": 6,
+        "words": 84,
+        "seconds": 34.9,
+        "at": "2026-12-29T22:35:00Z"
       }
     ],
     "retentionSummary": {
@@ -958,6 +957,11 @@
       {
         "t": "How Epictetus Found Freedom In Chains",
         "subject": "Epictetus",
+        "at": "2026-12-29T22:35:00Z"
+      },
+      {
+        "t": "Why Marcus Aurelius Hated His Bed",
+        "subject": "Marcus Aurelius",
         "at": "2026-12-29T22:35:00Z"
       }
     ]
