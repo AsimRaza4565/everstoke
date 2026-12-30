@@ -145,6 +145,14 @@ const KEY_DEFS = [
     resetLabel: 'Resets every 60s',
   },
   {
+    keyName: 'TINY_WHYS_COVERR_API_KEY',
+    label: 'Coverr — Tiny Whys',
+    provider: 'coverr',
+    channels: ['tiny-whys'],
+    resetKind: 'header',
+    resetLabel: 'Rolling hourly (50/hr)',
+  },
+  {
     keyName: 'TINY_WHYS_CLOUDFLARE_API_TOKEN',
     label: 'Cloudflare AI — Tiny Whys',
     provider: 'cloudflare',

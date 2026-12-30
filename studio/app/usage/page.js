@@ -7,6 +7,7 @@ import {
   Clock,
   CircleAlert,
   Info,
+  Video,
 } from 'lucide-react';
 import {
   YoutubeIcon,
@@ -41,6 +42,7 @@ const PROVIDER_BADGES = {
   gemini: { Icon: GeminiIcon, color: '#60A5FA' },
   groq: { Icon: GroqIcon, color: '#F55036' },
   pixabay: { Icon: PixabayIcon, color: '#00AB6B' },
+  coverr: { Icon: Video, color: '#A3E635' },
   cloudflare: { Icon: CloudflareIcon, color: '#F38020' },
   dailydev: { Icon: DailyDevIcon, color: '#CE3DF3' },
   mistral: { Icon: MistralIcon, color: '#FA520F' },
@@ -86,7 +88,7 @@ function ChannelLogos({ slugs = [], channelMap = {} }) {
 
 function QuotaMeter({ k }) {
   const last = k.lastUsed;
-  const isShortRolling = k.provider === 'pixabay' || k.provider === 'groq';
+  const isShortRolling = k.provider === 'pixabay' || k.provider === 'coverr' || k.provider === 'groq';
   const windowCleared = k.resetText === 'Window cleared';
   const hasLiveHeader = !isShortRolling && !windowCleared && last && last.rateLimitRemaining != null && last.rateLimitLimit != null && last.rateLimitLimit > 0;
   if (hasLiveHeader) {
