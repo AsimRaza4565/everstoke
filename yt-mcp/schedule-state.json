@@ -984,10 +984,10 @@
       "comment": "Agar Shah Ismail ke paas bhi barood hota, to kya 1514 ki jung ka natija badal sakta tha? Apni raye niche likhen."
     },
     "uploadsToday": {
-      "date": "2026-12-27",
+      "date": "2026-12-29",
       "count": 1
     },
-    "lastRunDate": "2026-12-29",
+    "lastRunDate": "2026-12-30",
     "healedDate": "2026-12-06",
     "healedCount": 1,
     "usedTrendSeeds": [
@@ -1005,13 +1005,14 @@
       "🧺 The Great Escape of Shivaji Maharaj",
       "The Forgotten Muslim Emirate of Sicily (827–1091)",
       "Pakistan Aur Bharat Dushman Kyun Banay? 😱",
-      "حضرت عیسیٰ علیہ السلام کی معجزاتی زندگی! 😮 | پیدائش سے آسمانوں تک اٹھائے جانے کا حیرت انگیز واقعہ"
+      "حضرت عیسیٰ علیہ السلام کی معجزاتی زندگی! 😮 | پیدائش سے آسمانوں تک اٹھائے جانے کا حیرت انگیز واقعہ",
+      "Aurangzeb &amp; Hindu Temples: What Does History Really Say?##aurangzeb #mughalempire #history"
     ],
     "cooldownSeeds": [],
     "todayTopics": [
       {
-        "at": "2026-12-28",
-        "topic": "حضرت عیسیٰ علیہ السلام کی معجزاتی زندگی! 😮 | پیدائش سے آسمانوں تک اٹھائے جانے کا حیرت انگیز واقعہ"
+        "at": "2026-12-30",
+        "topic": "Aurangzeb &amp; Hindu Temples: What Does History Really Say?##aurangzeb #mughalempire #history"
       }
     ],
     "titleHistory": [
@@ -1118,13 +1119,25 @@
       {
         "t": "Hormuz 1552: Piri Reis Ko Saza-e-Maut Kyun Mili?",
         "at": "2026-12-29T15:00:00Z"
+      },
+      {
+        "t": "Sahra Mein Barf Ka Raaz",
+        "at": "2027-01-03T15:00:00Z"
+      },
+      {
+        "t": "Jalti Rait Par Barf: Abbasi Saltanat Ka Karishma",
+        "at": "2027-01-03T15:00:00Z"
+      },
+      {
+        "t": "Aurangzeb Ka Mandir Farman",
+        "at": "2026-12-30T15:00:00Z"
       }
     ],
     "lastVideos": [
       {
-        "videoId": "0-_1dB5q9-w",
-        "publishAt": "2026-12-29T15:00:00Z",
-        "title": "Hormuz 1552: Piri Reis Ko Saza-e-Maut Kyun Mili?",
+        "videoId": "yZy4RwG9EV0",
+        "publishAt": "2026-12-30T15:00:00Z",
+        "title": "Aurangzeb Ka Mandir Farman",
         "comment": "Is kahani ka kaun sa lamha aapko sab se hairat angez laga? Agli kahani kis par ho, comment mein batayein 👇"
       }
     ],
@@ -1272,6 +1285,32 @@
           "pakistan history"
         ],
         "at": "2026-12-28T15:00:00Z"
+      },
+      {
+        "t": "Jalti Rait Par Barf: Abbasi Saltanat Ka Karishma",
+        "subject": "Khalifa Al-Mahdi Abbasid desert ice caravan to Makkah 776",
+        "tags": [
+          "ankahi tareekh",
+          "sahra mein barf ka raaz",
+          "khalifa al mahdi",
+          "abbasi saltanat",
+          "abbasid caliphate",
+          "hajj history",
+          "desert ice caravan"
+        ],
+        "at": "2027-01-03T15:00:00Z"
+      },
+      {
+        "t": "Aurangzeb Ka Mandir Farman",
+        "subject": "mughal empire royal documents",
+        "tags": [
+          "aurangzeb alamgir",
+          "mughal empire",
+          "chitrakoot temple",
+          "indian history",
+          "untold history"
+        ],
+        "at": "2026-12-30T15:00:00Z"
       }
     ]
   },
