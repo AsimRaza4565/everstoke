@@ -1,11 +1,10 @@
 {
   "uploadsToday": {
-    "date": "2026-12-29",
+    "date": "2026-12-30",
     "count": 1
   },
   "lastRunDate": "2026-12-30",
   "usedTrendSeeds": [
-    "Never judge the beginning🔥 #selfimprovement #motivation #mindIset #discipline",
     "Elimina estos 6 hábitos y fortalece tu carácter. Estoicismo #shorts #reflexiones",
     "Do These Things Every Morning for a Blessed Home! #shorts #diwali #karthikamasam #devotional #yt",
     "1/6 500 push-ups sessions #endurance #spartan #24hourschallenge #pushups #discipline #dohardthings",
@@ -44,7 +43,8 @@
     "🌅 Keep Rising: Finding Hope After Failure",
     "When Discipline Becomes Obsession",
     "Marcus Aurelius quote",
-    "Marcus Aurelius on Why There Are No Alternatives in the Ring"
+    "Marcus Aurelius on Why There Are No Alternatives in the Ring",
+    "❄️ Morning Ritual in the Freezing Cold"
   ],
   "cooldownSeeds": [
     "#Stoicism#StoicQuotes #SelfRespect#Mentaliy #Philosophy#InnerPeace #Discipline#Wisdom #StoicMindset",
@@ -62,8 +62,8 @@
   ],
   "todayTopics": [
     {
-      "at": "2026-12-29",
-      "topic": "Marcus Aurelius on Why There Are No Alternatives in the Ring"
+      "at": "2026-12-30",
+      "topic": "❄️ Morning Ritual in the Freezing Cold"
     }
   ],
   "titleHistory": [
@@ -262,13 +262,17 @@
     {
       "t": "Why Marcus Aurelius Hated His Bed",
       "at": "2026-12-29T22:35:00Z"
+    },
+    {
+      "t": "How Adi Shankara Traveled Across India",
+      "at": "2026-12-30T22:35:00Z"
     }
   ],
   "lastVideos": [
     {
-      "videoId": "1Ppha2eYagI",
+      "videoId": "2v5ErfRGLz8",
       "publishAt": "2026-12-30T22:35:00Z",
-      "title": "How Epictetus Found Freedom In Chains",
+      "title": "How Adi Shankara Traveled Across India",
       "comment": "What would you have done in their place? 👇"
     }
   ],
@@ -301,23 +305,6 @@
   },
   "pausedUntil": "2026-12-11",
   "shortsLog": [
-    {
-      "videoId": "8xjS811cFRI",
-      "title": "Marcus Aurelius' Daily Discipline Rule | Discipline & Stoicism",
-      "hook": "",
-      "subNiche": "",
-      "seed": "",
-      "beats": 0,
-      "words": 0,
-      "seconds": 42,
-      "at": "2026-11-21T22:35:28Z",
-      "views": 5,
-      "engagedViews": 1,
-      "avgSec": 41,
-      "avgPct": 98.5,
-      "subsGained": 0,
-      "stayPct": 20
-    },
     {
       "videoId": "M4jrRkFpquw",
       "title": "Mental Toughness Hack | Discipline & Stoicism",
@@ -430,12 +417,12 @@
       "words": 0,
       "seconds": 45,
       "at": "2026-11-30T22:35:33Z",
-      "views": 117,
-      "engagedViews": 44,
-      "avgSec": 36,
-      "avgPct": 81.8,
+      "views": 26,
+      "engagedViews": 10,
+      "avgSec": 19,
+      "avgPct": 42.8,
       "subsGained": 0,
-      "stayPct": 37.6
+      "stayPct": 38.5
     },
     {
       "videoId": "85waN1klnJg",
@@ -447,12 +434,12 @@
       "words": 0,
       "seconds": 44,
       "at": "2026-12-01T22:35:37Z",
-      "views": 82,
-      "engagedViews": 31,
-      "avgSec": 31,
-      "avgPct": 71.1,
+      "views": 33,
+      "engagedViews": 11,
+      "avgSec": 42,
+      "avgPct": 96.7,
       "subsGained": 0,
-      "stayPct": 37.8
+      "stayPct": 33.3
     },
     {
       "videoId": "BXbAcLPF1FU",
@@ -721,10 +708,10 @@
       "words": 54,
       "seconds": 19.1,
       "at": "2026-12-21T22:35:00Z",
-      "views": 100,
-      "engagedViews": 26,
+      "views": 104,
+      "engagedViews": 27,
       "avgSec": 13,
-      "avgPct": 69.6,
+      "avgPct": 68,
       "subsGained": 0,
       "stayPct": 26
     },
@@ -739,12 +726,12 @@
       "words": 51,
       "seconds": 18.2,
       "at": "2026-12-22T22:35:00Z",
-      "views": 295,
+      "views": 297,
       "engagedViews": 86,
       "avgSec": 14,
       "avgPct": 76.6,
       "subsGained": 0,
-      "stayPct": 29.2
+      "stayPct": 29
     },
     {
       "videoId": "exXI1AMCv5c",
@@ -757,12 +744,12 @@
       "words": 62,
       "seconds": 20,
       "at": "2026-12-26T22:35:00Z",
-      "views": 100,
-      "engagedViews": 18,
-      "avgSec": 137,
-      "avgPct": 655.1,
+      "views": 125,
+      "engagedViews": 23,
+      "avgSec": 114,
+      "avgPct": 543.3,
       "subsGained": 0,
-      "stayPct": 18
+      "stayPct": 18.4
     },
     {
       "videoId": "p8FpD-Et2tU",
@@ -774,7 +761,13 @@
       "beats": 5,
       "words": 59,
       "seconds": 20.1,
-      "at": "2026-12-28T22:35:00Z"
+      "at": "2026-12-28T22:35:00Z",
+      "views": 2,
+      "engagedViews": 1,
+      "avgSec": 32,
+      "avgPct": 153.6,
+      "subsGained": 0,
+      "stayPct": 50
     },
     {
       "videoId": "1Ppha2eYagI",
@@ -799,14 +792,26 @@
       "words": 84,
       "seconds": 34.9,
       "at": "2026-12-29T22:35:00Z"
+    },
+    {
+      "videoId": "2v5ErfRGLz8",
+      "title": "How Adi Shankara Traveled Across India",
+      "figure": "Adi Shankara",
+      "hook": "Adi Shankara walked thousands of miles across ancient India.",
+      "subNiche": "mental toughness & hard things",
+      "seed": "❄️ Morning Ritual in the Freezing Cold",
+      "beats": 6,
+      "words": 78,
+      "seconds": 38.4,
+      "at": "2026-12-30T22:35:00Z"
     }
   ],
   "retentionSummary": {
     "version": 2,
-    "at": 1798506542659,
+    "at": 1798626697750,
     "analyzedCount": 6,
     "avgStayPct": 27.4,
-    "avgWatchPct": 163.5,
+    "avgWatchPct": 144.6,
     "winners": [
       {
         "videoId": "exXI1AMCv5c",
@@ -815,10 +820,10 @@
         "subNiche": "rise after failure stories",
         "seed": "🌅 Keep Rising: Finding Hope After Failure",
         "seconds": 20,
-        "views": 100,
-        "stayPct": 18,
-        "avgPct": 655.1,
-        "score": 54.8
+        "views": 125,
+        "stayPct": 18.4,
+        "avgPct": 543.3,
+        "score": 55
       },
       {
         "videoId": "0EfY4E8LuXI",
@@ -827,10 +832,10 @@
         "subNiche": "mental toughness & hard things",
         "seed": "🍎 Back to School: A Morning Classroom Ritual",
         "seconds": 18.2,
-        "views": 295,
-        "stayPct": 29.2,
+        "views": 297,
+        "stayPct": 29,
         "avgPct": 76.6,
-        "score": 48.2
+        "score": 48
       }
     ],
     "weakHooks": [
@@ -853,10 +858,10 @@
         "subNiche": "rise after failure stories",
         "seed": "He Lost Everything, Yet Never Stopped Smiling 👑 | Marcus Aurelius #shorts #stoicism #mindset",
         "seconds": 19.1,
-        "views": 100,
+        "views": 104,
         "stayPct": 26,
-        "avgPct": 69.6,
-        "score": 43.4
+        "avgPct": 68,
+        "score": 42.8
       },
       {
         "videoId": "vTfuIkl17Cw",
@@ -880,8 +885,8 @@
     "subNicheScores": {
       "mental toughness & hard things": {
         "count": 2,
-        "avgScore": 45,
-        "avgStayPct": 34.2,
+        "avgScore": 44.9,
+        "avgStayPct": 34.1,
         "avgWatchPct": 61.1
       },
       "dopamine detox & deep focus": {
@@ -898,9 +903,9 @@
       },
       "rise after failure stories": {
         "count": 2,
-        "avgScore": 49.1,
-        "avgStayPct": 22,
-        "avgWatchPct": 362.4
+        "avgScore": 48.9,
+        "avgStayPct": 22.2,
+        "avgWatchPct": 305.7
       }
     },
     "lengthInsight": null
@@ -962,6 +967,11 @@
       "t": "Why Marcus Aurelius Hated His Bed",
       "subject": "Marcus Aurelius",
       "at": "2026-12-29T22:35:00Z"
+    },
+    {
+      "t": "How Adi Shankara Traveled Across India",
+      "subject": "Adi Shankara",
+      "at": "2026-12-30T22:35:00Z"
     }
   ]
 }
