@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { RefreshCw, Pause, Play, Tv, Clock } from 'lucide-react';
+import { RefreshCw, Pause, Play, Tv, Clock, PenLine, X } from 'lucide-react';
 import { YoutubeIcon, InstagramIcon } from '@/components/BrandIcons';
 import { Button } from '@/components/untitledui/base/buttons/button';
 import { Card, Chip, BrandMark, PageSkeleton, EmptyState } from '@/components/ui';
@@ -32,6 +32,8 @@ export default function Overview() {
   const [err, setErr] = useState(false);
   const [busyKey, setBusyKey] = useState('');
   const [actionErr, setActionErr] = useState('');
+  const [topicDrafts, setTopicDrafts] = useState({});
+  const [editingTopicSlug, setEditingTopicSlug] = useState('');
 
   const load = (fresh = false) =>
     fetch('/api/overview' + (fresh ? '?fresh=1' : ''))
@@ -138,6 +140,55 @@ export default function Overview() {
       await load(true);
     } catch {
       setActionErr('Network error updating Instagram state.');
+    } finally {
+      setBusyKey('');
+    }
+  };
+
+  const saveTopicOverride = async (slug) => {
+    const topic = String(topicDrafts[slug] || '').trim();
+    if (!topic) return;
+    setBusyKey(`topic:${slug}`);
+    setActionErr('');
+    try {
+      const r = await fetch('/api/channels/topic', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ slug, topic }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        setActionErr(d.error || 'Failed to save next topic override.');
+      } else {
+        setTopicDrafts((prev) => ({ ...prev, [slug]: '' }));
+        setEditingTopicSlug('');
+        await load(true);
+      }
+    } catch {
+      setActionErr('Network error saving next topic override.');
+    } finally {
+      setBusyKey('');
+    }
+  };
+
+  const clearTopicOverride = async (slug) => {
+    setBusyKey(`topic:${slug}`);
+    setActionErr('');
+    try {
+      const r = await fetch('/api/channels/topic', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ slug }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        setActionErr(d.error || 'Failed to clear next topic override.');
+      } else {
+        if (editingTopicSlug === slug) setEditingTopicSlug('');
+        await load(true);
+      }
+    } catch {
+      setActionErr('Network error clearing next topic override.');
     } finally {
       setBusyKey('');
     }
@@ -296,6 +347,88 @@ export default function Overview() {
                   ) : null}
                   {!c.yt && !c.igEnabled ? <p className="text-[12px] text-faint px-3 py-3">No accounts linked yet.</p> : null}
                 </div>
+
+                {!c.external ? (
+                  <div className="mt-3 pt-3 border-t border-line">
+                    {c.topicOverride && editingTopicSlug !== c.slug ? (
+                      <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                        <span className="flex items-center justify-center w-6 h-6 rounded-md shrink-0 text-info" style={{ background: 'color-mix(in srgb, var(--info) 12%, transparent)' }}>
+                          <PenLine size={12} />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <Chip tone="info">NEXT TOPIC</Chip>
+                            <span className="text-[12px] font-medium text-ink truncate" title={c.topicOverride.text}>
+                              {c.topicOverride.text}
+                            </span>
+                          </div>
+                          <p className="text-[10.5px] text-faint mt-0.5">Overrides the next video — clears automatically after upload.</p>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+                          <Button
+                            size="sm"
+                            color="secondary"
+                            isDisabled={busyKey !== ''}
+                            onClick={() => {
+                              setTopicDrafts((prev) => ({ ...prev, [c.slug]: c.topicOverride.text }));
+                              setEditingTopicSlug(c.slug);
+                            }}
+                          >
+                            Edit
+                          </Button>
+                          <Button
+                            size="sm"
+                            color="secondary"
+                            isDisabled={busyKey !== ''}
+                            onClick={() => clearTopicOverride(c.slug)}
+                            iconLeading={<X size={12} />}
+                          >
+                            {busyKey === `topic:${c.slug}` ? 'Clearing…' : 'Clear'}
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <form
+                        className="flex flex-wrap sm:flex-nowrap items-center gap-2"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          saveTopicOverride(c.slug);
+                        }}
+                      >
+                        <input
+                          type="text"
+                          className="input flex-1 min-w-0 h-8 py-1 px-2.5 text-[12px]"
+                          placeholder="Override next video topic or title…"
+                          maxLength={240}
+                          value={topicDrafts[c.slug] ?? ''}
+                          onChange={(e) => setTopicDrafts((prev) => ({ ...prev, [c.slug]: e.target.value }))}
+                          disabled={busyKey !== ''}
+                        />
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <Button
+                            type="submit"
+                            size="sm"
+                            color="primary"
+                            isDisabled={busyKey !== '' || !String(topicDrafts[c.slug] || '').trim()}
+                          >
+                            {busyKey === `topic:${c.slug}` ? 'Saving…' : 'Set topic'}
+                          </Button>
+                          {editingTopicSlug === c.slug ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              color="secondary"
+                              isDisabled={busyKey !== ''}
+                              onClick={() => setEditingTopicSlug('')}
+                            >
+                              Cancel
+                            </Button>
+                          ) : null}
+                        </div>
+                      </form>
+                    )}
+                  </div>
+                ) : null}
               </Card>
             );
           })}

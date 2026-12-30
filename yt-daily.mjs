@@ -41,6 +41,7 @@ import { resolveShortsOffNiche, hasOffNicheScript, filterOnNicheSeeds, filterEve
 import { igHandle } from './lib/ig-format.mjs';
 import { isShortDay } from './lib/doc-days.mjs';
 import { fetchDailyDevPosts, pickDevStories, devNewsTopic } from './lib/dailydev.mjs';
+import { peekTopicOverride, consumeTopicOverride, buildShortOverridePrompt } from './lib/topic-override.mjs';
 import {
   refreshRetentionFeedback,
   pickFeedbackSubNiche,
@@ -199,7 +200,16 @@ if (RUN_SHORTS) {
   // YouTube trend search is spent then. If daily.dev fails or has no fresh
   // story, the normal trend research below runs instead.
   const usedSeedsAtStart = Array.isArray(state[slug]?.usedTrendSeeds) ? state[slug].usedTrendSeeds : [];
-  if (b.topicSource === 'dailydev') {
+  // Studio next-video topic override (Neon topics_queue) takes priority over
+  // Topic Desk, daily.dev, and trend research — skips unnecessary research
+  // calls when it covers the only open slot.
+  const topicOverride = await peekTopicOverride(slug);
+  const openSlotCount = (b.slots || []).filter((_, k) => !coveredSlots.has(k)).length;
+  const skipResearchForOverride = Boolean(topicOverride) && openSlotCount === 1;
+  if (skipResearchForOverride) {
+    console.log(`[override] next-video topic set: "${topicOverride.text}" — skipping default research`);
+  }
+  if (b.topicSource === 'dailydev' && !skipResearchForOverride) {
     try {
       page.devStories = pickDevStories(await fetchDailyDevPosts(), { usedSeeds: usedSeedsAtStart });
       console.log(`[daily.dev] ${page.devStories.length} fresh stories: ${page.devStories.slice(0, 3).map((s) => `"${s.title.slice(0, 50)}" (${s.upvotes} up)`).join(' | ') || 'none'}`);
@@ -208,7 +218,7 @@ if (RUN_SHORTS) {
       page.devStories = [];
     }
   }
-  if (!page.devStories?.length) try {
+  if (!page.devStories?.length && !skipResearchForOverride) try {
     // 12-05: a channel can research its own market (kit trendRegion/trendLanguage,
     // e.g. the Urdu channel: PK/ur); without them this is the original US/English call
     const trendOpts = b.trendRegion || b.trendLanguage
@@ -290,6 +300,25 @@ if (RUN_SHORTS) {
     return `Sub-niche focus: "${subNiche}" (Channel Niche: "${b.niche}"). ${seedHint}${cleanHotKeywords.length ? ` Weave in what is currently working: ${cleanHotKeywords.slice(0, 6).join(', ')}.` : ''}${page.viewerTerms?.length ? ` Your own viewers found this channel by searching: ${page.viewerTerms.slice(0, 8).join(', ')} — work the strongest of these real search words naturally into the hook and points.` : ''}${coveredSubjects.length ? `\nSUBJECTS ALREADY COVERED by recent videos on this channel — your video MUST be about a clearly DIFFERENT subject, not another angle on these: ${coveredSubjects.join(', ')}.` : ''}${avoidTopics.length ? `\nSPECIFIC TOPICS/FIGURES ALREADY COVERED — do NOT repeat any of these: ${avoidTopics.join(', ')}.` : ''}${avoidList.length ? `\nEXISTING VIDEO TITLES on this channel — your thumb_headline MUST NOT duplicate, nearly-repeat, or reuse the key phrases of ANY of these: ${avoidList.join(' | ')}. Pick a genuinely different angle and wording.` : ''}`;
   };
   const themesToday = [];
+  // Highest priority: Studio next-video topic override (Neon topics_queue).
+  // Overrides the first uncovered slot; consumed only after upload succeeds.
+  if (topicOverride) {
+    for (let k = 0; k < b.slots.length; k++) {
+      if (coveredSlots.has(k)) { themesToday.push(null); continue; }
+      themesToday.push({
+        seed: `override:${slug}`,
+        isOverride: true,
+        overrideText: topicOverride.text,
+        topic: buildShortOverridePrompt(topicOverride.text, {
+          label: b.label,
+          avoidTitles: (recentTitles || []).slice(0, 10),
+          topicSource: b.topicSource || '',
+        }),
+      });
+      console.log(`[override] slot ${k + 1}/${b.slots.length} locked to "${topicOverride.text}"`);
+      break;
+    }
+  }
   // 10-05 PHASE B — TOPIC DESK: user-approved topics (Studio → Topic Desk,
   // stored in yt-mcp/topics-<slug>.json) are consumed FIRST — one per slot.
   // When the queue empties, auto-research fills the remaining slots.
@@ -297,7 +326,7 @@ if (RUN_SHORTS) {
   let deskQueue = [];
   try { deskQueue = JSON.parse(fs.readFileSync(deskPath, 'utf8')).queue || []; } catch { }
   let deskUsed = 0;
-  for (let k = 0; k < b.slots.length && deskQueue.length; k++) {
+  for (let k = themesToday.length; k < b.slots.length && deskQueue.length; k++) {
     if (coveredSlots.has(k)) { themesToday.push(null); continue; }
     const t = deskQueue.shift();
     deskUsed++;
@@ -403,15 +432,16 @@ if (RUN_SHORTS) {
       themesToday[i].varietyNote = true;
       themesToday[i].topic += `\nRECENT TITLES on this channel: ${recentTitles.slice(0, 6).map((t) => `"${String(t).split('|')[0].trim()}"`).join(', ')}. Your thumb_headline must use a different subject AND a different shape from these (question, why/how line, bold claim, number, or named figure).`;
     }
-    const slotPrompt = (t) => (feedbackBlock ? `${t}\n${feedbackBlock}` : t);
+    const isOverrideSlot = Boolean(themesToday[i]?.isOverride);
+    const slotPrompt = (t) => (!isOverrideSlot && feedbackBlock ? `${t}\n${feedbackBlock}` : t);
     const addAvoidFigure = (cand) => {
-      if (!b.script?.storyKind) return;
+      if (!b.script?.storyKind || isOverrideSlot) return;
       const fig = String(cand?.figure || cand?.subject || '').trim();
       if (!fig) return;
       page.avoidFigures = [...new Set([...(page.avoidFigures || []), fig])].slice(0, 10);
     };
     for (let attempt = 1; attempt <= 3 && !script; attempt++) {
-      const cand = await generateYouTubeScript(page, slotPrompt(themesToday[i].topic));
+      const cand = await generateYouTubeScript(page, slotPrompt(themesToday[i].topic), isOverrideSlot ? { avoidFigures: [] } : {});
       const candTitle = (cand.thumbHeadline || cand.hook || '').trim();
       const vagueReason = b.script?.storyKind === 'moment'
         ? findVagueTitleReason(candTitle, { figure: cand.figure, subject: cand.subject })
@@ -424,7 +454,7 @@ if (RUN_SHORTS) {
         }
         continue;
       }
-      const shape = b.titleVariety ? findShapeRepeat(candTitle, recentTitles) : null;
+      const shape = !isOverrideSlot && b.titleVariety ? findShapeRepeat(candTitle, recentTitles) : null;
       if (shape && attempt < 3) {
         const isMoment = b.script?.storyKind === 'moment';
         console.log(`  TITLE-SHAPE (attempt ${attempt}/3): "${candTitle}" opens on "${titleAnchor(candTitle)}" like recent "${shape}" — ${isMoment ? 'switching figure' : 'redrafting'}`);
@@ -438,8 +468,17 @@ if (RUN_SHORTS) {
       if (shape) console.log(`  TITLE-SHAPE: last attempt kept despite opening like "${shape}"`);
       const dup = findDup(candTitle, recentTitles, seenThisRun);
       if (!dup) { script = cand; break; }
-      console.log(`  GATE (attempt ${attempt}/3): "${candTitle}" ≈ "${dup}" — cooling seed, rotating topic, banning title`);
+      console.log(`  GATE (attempt ${attempt}/3): "${candTitle}" ≈ "${dup}" — ${isOverrideSlot ? 'rewording title on override topic' : 'cooling seed, rotating topic, banning title'}`);
       bannedTitles.push(candTitle);
+      if (isOverrideSlot) {
+        const avoidList = [...new Set([...(recentTitles || []).slice(0, 10), ...bannedTitles])];
+        themesToday[i].topic = buildShortOverridePrompt(themesToday[i].overrideText, {
+          label: b.label,
+          avoidTitles: avoidList,
+          topicSource: b.topicSource || '',
+        });
+        continue;
+      }
       addAvoidFigure(cand);
       if (themesToday[i]?.seed) rejectedSeeds.push(themesToday[i].seed);
       // 12-08 DIFFDAY: a rejected news title moves on to the next daily.dev story
@@ -564,6 +603,10 @@ if (RUN_SHORTS) {
     state[slug] = state[slug] || {};
     state[slug].uploadsToday = nextCounter(state[slug].uploadsToday);
     console.log(`  ✓ queued ${videoId} → https://youtube.com/shorts/${videoId}`);
+    if (themesToday[i]?.isOverride) {
+      const cleared = await consumeTopicOverride(slug, themesToday[i].overrideText);
+      console.log(`  [override] ${cleared ? 'consumed' : 'kept (changed/cleared meanwhile)'}: "${themesToday[i].overrideText}"`);
+    }
     // 12-10: Slack "scheduled" notice (no-op without SLACK_WEBHOOK_URL, never throws)
     await notifyScheduled({ slug, name: b.label, kind: 'Short', title: meta.title, videoId, publishAt });
     if (out.thumb) {
@@ -657,7 +700,7 @@ if (RUN_SHORTS) {
         topupCount: TOPUP_N,
       }),
       ...(TOPUP_N > 0 && anyUploaded ? { healedDate: today, healedCount: results.length } : {}),
-      usedTrendSeeds: [...usedSeeds, ...themesToday.filter(Boolean).map(t => t.seed)].slice(-40),
+      usedTrendSeeds: [...usedSeeds, ...themesToday.filter((t) => t && !t.isOverride).map(t => t.seed)].slice(-40),
       cooldownSeeds: [...new Set([...(state[slug]?.cooldownSeeds || []), ...rejectedSeeds])].slice(-12),
       todayTopics: themesToday.filter(Boolean).map(t => ({ at: today, topic: t.seed })),
       // 10-05: durable title history — lastVideos alone only ever held the last

@@ -31,6 +31,30 @@ async function externalControlsMap() {
   }
 }
 
+const ENSURE_TOPICS_QUEUE_SQL = `CREATE TABLE IF NOT EXISTS topics_queue (
+  id TEXT PRIMARY KEY,
+  slug TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'custom',
+  text TEXT NOT NULL,
+  added_at TIMESTAMPTZ NOT NULL DEFAULT now()
+)`;
+
+async function topicOverridesMap() {
+  if (!dbReady || !db) return {};
+  try {
+    await db.unsafe(ENSURE_TOPICS_QUEUE_SQL);
+    const rows = await db`SELECT slug, text, added_at FROM topics_queue WHERE kind = 'override'`;
+    return Object.fromEntries(
+      rows.map((r) => [
+        r.slug,
+        { text: r.text, addedAt: r.added_at ? new Date(r.added_at).toISOString() : null },
+      ])
+    );
+  } catch {
+    return {};
+  }
+}
+
 const IG_HANDLES = {
   everstoke: '@everstoke_a5h',
   'ankahi-tareekh': '@ankahi_tareekh_a5h',
@@ -39,12 +63,13 @@ const IG_HANDLES = {
 export async function GET(req) {
   const fresh = new URL(req.url).searchParams.get('fresh') === '1';
   if (fresh) bustCache();
-  const [yt, st, logs, igState, extControls] = await Promise.all([
+  const [yt, st, logs, igState, extControls, topicOverrides] = await Promise.all([
     ytChannels(),
     state(),
     allLogs(),
     readRepoJSON('yt-mcp/ig-state.json').catch(() => ({})),
     externalControlsMap(),
+    topicOverridesMap(),
   ]);
   const b = brands();
   const todayStr = new Date().toISOString().slice(0, 10);
@@ -70,6 +95,7 @@ export async function GET(req) {
       deepdiveDate: s.deepdiveDate || null, todayVideos: (s.lastVideos || []).length,
       todayTopics: Array.isArray(s.todayTopics) ? s.todayTopics.map(t => t.topic) : null,
       episodeTopic: s.todayTopic?.topic || null,
+      topicOverride: topicOverrides[slug] || null,
       flowPaused: (s.pausedUntil || '') >= todayStr,
     };
   });
@@ -103,6 +129,7 @@ export async function GET(req) {
         deepdiveDate: s.deepdiveDate || null, todayVideos: (s.lastVideos || []).length,
         todayTopics: Array.isArray(s.todayTopics) ? s.todayTopics.map((t) => t.topic) : null,
         episodeTopic: s.todayTopic?.topic || null,
+        topicOverride: topicOverrides[e.slug] || null,
         flowPaused: e.autopilot === false || (s.pausedUntil || '') >= todayStr,
       });
     }
@@ -134,6 +161,7 @@ export async function GET(req) {
       todayVideos: 0,
       todayTopics: null,
       episodeTopic: null,
+      topicOverride: null,
       flowPaused: twPaused,
     });
   }

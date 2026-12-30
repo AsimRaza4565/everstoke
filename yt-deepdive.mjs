@@ -32,6 +32,7 @@ import { applyChannelKeys } from './lib/channel-keys.mjs';
 import { loadEnv } from './lib/env.mjs';
 import { notifyScheduled } from './lib/slack.mjs';
 import { wrapYouTubeClient } from './lib/usage-ledger.mjs';
+import { peekTopicOverride, consumeTopicOverride, buildDocOverridePrompt } from './lib/topic-override.mjs';
 loadEnv();
 const FF = resolveBinary('ffmpeg');
 const FP = resolveBinary('ffprobe');
@@ -277,13 +278,17 @@ let theme = null;
 let longSeed = null;
 let oauthLong = null;
 let ytLong = null;
+const topicOverride = await peekTopicOverride(slug);
 try {
   const tokLong = JSON.parse(process.env[`YT_TOKEN_${slug.toUpperCase().replace(/-/g, '_')}`] || fs.readFileSync(path.resolve(HERE, `yt-mcp/channels/${slug}/token.json`), 'utf8'));
   oauthLong = new google.auth.OAuth2(process.env.YOUTUBE_CLIENT_ID, process.env.YOUTUBE_CLIENT_SECRET);
   oauthLong.setCredentials({ refresh_token: tokLong.refresh_token });
   ytLong = wrapYouTubeClient(google.youtube({ version: 'v3', auth: oauthLong }), slug);
 } catch { }
-try {
+if (topicOverride) {
+  theme = buildDocOverridePrompt(topicOverride.text, { label: b.label, language: 'en' });
+  console.log(`[long] using topic override: "${topicOverride.text}"`);
+} else try {
   if (!oauthLong) throw new Error('no channel OAuth token');
   const { researchTrend } = await import('./trend-research.mjs');
   const trend = await researchTrend(slug, oauthLong, [...b.niches, ...b.tags.slice(0, 2)]);
@@ -317,7 +322,7 @@ const avoidSubjects = [
 const bannedDocTitles = [];
 let script = null;
 for (let attempt = 1; attempt <= 3; attempt++) {
-  const cand = await llmScript(buildLongPrompt(b, theme, { recentDocTitles: pastDocTitles, bannedTitles: bannedDocTitles, avoidSubjects }));
+  const cand = await llmScript(buildLongPrompt(b, theme, { recentDocTitles: pastDocTitles, bannedTitles: bannedDocTitles, avoidSubjects: topicOverride ? [] : avoidSubjects }));
   if (!fitsNiche(JSON.stringify(cand))) {
     console.log(`[long] off-niche drift in episode script (attempt ${attempt}/3) — regenerating`);
     if (cand?.title) bannedDocTitles.push(cand.title);
@@ -618,6 +623,8 @@ st[slug].deepdiveDate = today();
 if (longSeed) {
   st[slug].usedLongSeeds = [...(st[slug].usedLongSeeds || []), longSeed.title].slice(-40);
   st[slug].todayTopic = { at: today(), topic: longSeed.title };
+} else if (topicOverride) {
+  st[slug].todayTopic = { at: today(), topic: topicOverride.text };
 }
 st[slug].deepdiveVideo = { videoId: res.data.id, publishAt, title: docTitle, comment: commentText };
 st[slug].docTitleHistory = [docTitle, ...(pastDocTitles.length ? pastDocTitles : storedDocTitles).filter((t) => t !== docTitle)].slice(0, 30);
@@ -625,6 +632,10 @@ st[slug].subjectHistory = appendSubjectHistory(st[slug].subjectHistory, [buildSu
 // #99 shared-pool ledger: count this successful upload against the daily budget
 st[slug].uploadsToday = nextCounter(st[slug].uploadsToday);
 saveChannelState(slug, st[slug]);
+if (topicOverride) {
+  const cleared = await consumeTopicOverride(slug, topicOverride.text);
+  console.log(`[long] [override] ${cleared ? 'consumed' : 'kept (changed/cleared meanwhile)'}: "${topicOverride.text}"`);
+}
 // 12-10: Slack "scheduled" notice (no-op without SLACK_WEBHOOK_URL, never throws)
 await notifyScheduled({ slug, name: b.label, kind: 'Documentary', title: docTitle, videoId: res.data.id, publishAt });
 

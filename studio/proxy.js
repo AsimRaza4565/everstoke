@@ -49,8 +49,8 @@ export default async function proxy(req) {
   // route → role matrix (first match wins; everything else = any signed-in role)
   const RULES = [
     // owner only — channel scheduling
-    { match: (p) => p.startsWith('/api/channels/') && p !== '/api/channels/flow' && p !== '/api/channels/ig-flow', roles: ['owner'] },
-    { match: (p) => p === '/api/channels/flow' || p === '/api/channels/ig-flow', roles: ['owner', 'staff', 'client'] },
+    { match: (p) => p.startsWith('/api/channels/') && p !== '/api/channels/flow' && p !== '/api/channels/ig-flow' && p !== '/api/channels/topic', roles: ['owner'] },
+    { match: (p) => p === '/api/channels/flow' || p === '/api/channels/ig-flow' || p === '/api/channels/topic', roles: ['owner', 'staff', 'client'] },
   ];
   const rule = RULES.find((r) => r.match(pathname));
   if (rule && !rule.roles.includes(role)) {

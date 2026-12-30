@@ -28,6 +28,7 @@ import { notifyScheduled } from './lib/slack.mjs';
 loadEnv();
 import { applyChannelKeys } from './lib/channel-keys.mjs';
 import { wrapYouTubeClient } from './lib/usage-ledger.mjs';
+import { peekTopicOverride, consumeTopicOverride, buildDocOverridePrompt } from './lib/topic-override.mjs';
 import {
   recentUploadTitles,
   recentDocTitles,
@@ -126,6 +127,7 @@ let meta = null;
 let total = 0;
 let final = path.join(work, 'episode.mp4');
 let thumb = null;
+let overrideText = null;
 const DOC_HIGHLIGHT_HEX = /^#[0-9a-f]{6}$/i.test(String(b.headingColor || '').trim())
   ? String(b.headingColor).trim()
   : DEFAULT_URDU_HIGHLIGHT;
@@ -161,6 +163,7 @@ if (UPLOAD_SAVED) {
   const saved = JSON.parse(fs.readFileSync(path.join(work, 'episode-meta.json'), 'utf8'));
   ({ meta, ep } = saved);
   seed = saved.seed ? { title: saved.seed } : null;
+  overrideText = saved.overrideText || null;
   total = Number(saved.total) || 0;
   if (!fs.existsSync(final)) { log(`missing rendered video: ${final}`); process.exit(1); }
   const savedThumb = path.join(work, 'thumb.jpg');
@@ -188,6 +191,12 @@ if (REUSE) {
   let liveSubjectTags = [];
   seed = null;
   let themeLine = 'Choose the single most compelling, in-demand, well-documented story in the niche for this week\'s episode.';
+  const topicOverride = await peekTopicOverride(slug);
+  if (topicOverride) {
+    overrideText = topicOverride.text;
+    themeLine = buildDocOverridePrompt(topicOverride.text, { label: b.label, language: 'ur' });
+    log(`using topic override: "${topicOverride.text}"`);
+  }
   try {
     const ytRead = wrapYouTubeClient(google.youtube({ version: 'v3', auth: channelAuth() }), slug);
     const [liveDocTitles, liveUploads, liveTags] = await Promise.all([
@@ -197,41 +206,43 @@ if (REUSE) {
     ]);
     recentTitles = mergeHistoryTitles([...liveDocTitles, ...liveUploads], [...storedDocTitles, ...storedTitleHistory, ...subjectHistory], { max: 60 });
     liveSubjectTags = liveTags;
-    const daySlot = Math.floor(Date.now() / 86400000);
-    const queries = buildUrduDocDemandQueries(b, daySlot).slice(0, 4);
-    const after = new Date(Date.now() - 120 * 86400000).toISOString();
-    const idSet = new Set();
-    for (const q of queries) {
-      const s = await ytRead.search.list({
-        part: 'snippet', q, order: 'viewCount', publishedAfter: after,
-        maxResults: 10, type: 'video',
-        ...(b.trendRegion ? { regionCode: b.trendRegion } : {}),
-        ...(b.trendLanguage ? { relevanceLanguage: b.trendLanguage } : {}),
-      });
-      for (const item of s.data.items || []) if (item.id?.videoId) idSet.add(item.id.videoId);
+    if (!overrideText) {
+      const daySlot = Math.floor(Date.now() / 86400000);
+      const queries = buildUrduDocDemandQueries(b, daySlot).slice(0, 4);
+      const after = new Date(Date.now() - 120 * 86400000).toISOString();
+      const idSet = new Set();
+      for (const q of queries) {
+        const s = await ytRead.search.list({
+          part: 'snippet', q, order: 'viewCount', publishedAfter: after,
+          maxResults: 10, type: 'video',
+          ...(b.trendRegion ? { regionCode: b.trendRegion } : {}),
+          ...(b.trendLanguage ? { relevanceLanguage: b.trendLanguage } : {}),
+        });
+        for (const item of s.data.items || []) if (item.id?.videoId) idSet.add(item.id.videoId);
+      }
+      if (idSet.size) {
+        const ids = [...idSet].slice(0, 30);
+        const vids = await ytRead.videos.list({ part: ['snippet', 'statistics', 'contentDetails'], id: ids });
+        const candidates = (vids.data.items || []).map((v) => ({
+          videoId: v.id,
+          title: v.snippet?.title || '',
+          channel: v.snippet?.channelTitle || '',
+          views: Number(v.statistics?.viewCount || 0),
+          durationSec: parseIsoDurationSec(v.contentDetails?.duration),
+        }));
+        seed = pickUrduDocSeed(candidates, { usedLong, recentTitles });
+      }
+      if (seed) themeLine = `This week's subject direction comes from a high-demand documentary performing well in the niche: "${seed.title}". Use it only as inspiration: tell your own deeper, true story on that historical conflict/empire/ruler (or a closely linked dramatic turning point). Never copy its title or wording, and never mention it.`;
+      log(`topic seed: ${seed ? `"${seed.title}" (${seed.views} views, ${seed.durationSec}s)` : '(none eligible — the model picks an in-demand pillar story)'}`);
     }
-    if (idSet.size) {
-      const ids = [...idSet].slice(0, 30);
-      const vids = await ytRead.videos.list({ part: ['snippet', 'statistics', 'contentDetails'], id: ids });
-      const candidates = (vids.data.items || []).map((v) => ({
-        videoId: v.id,
-        title: v.snippet?.title || '',
-        channel: v.snippet?.channelTitle || '',
-        views: Number(v.statistics?.viewCount || 0),
-        durationSec: parseIsoDurationSec(v.contentDetails?.duration),
-      }));
-      seed = pickUrduDocSeed(candidates, { usedLong, recentTitles });
-    }
-    if (seed) themeLine = `This week's subject direction comes from a high-demand documentary performing well in the niche: "${seed.title}". Use it only as inspiration: tell your own deeper, true story on that historical conflict/empire/ruler (or a closely linked dramatic turning point). Never copy its title or wording, and never mention it.`;
-    log(`topic seed: ${seed ? `"${seed.title}" (${seed.views} views, ${seed.durationSec}s)` : '(none eligible — the model picks an in-demand pillar story)'}`);
   } catch (e) {
-    log(`topic demand lookup failed (${String(e?.message || e).slice(0, 80)}) — the model picks an in-demand pillar story`);
+    if (!overrideText) log(`topic demand lookup failed (${String(e?.message || e).slice(0, 80)}) — the model picks an in-demand pillar story`);
   }
   const avoid = [
     ...usedLong.slice(-10),
     ...recentTitles.slice(0, 15),
   ].filter(Boolean);
-  const avoidSubjects = [
+  const avoidSubjects = overrideText ? [] : [
     ...extractAvoidSubjects({ subjectHistory, limit: 10 }),
     ...extractCoveredSubjects({ titles: recentTitles.slice(0, 15), subjectHistory, extraTags: liveSubjectTags, brandTags: b.tags || [], limit: 16 }),
   ];
@@ -462,7 +473,7 @@ let t = durs[0];
 for (let i = 1; i <= ep.chapters.length; i++) { chapterStarts.push(t); t += durs[i]; }
 const prevDoc = state[slug]?.deepdiveVideo?.videoId || '';
 meta = buildUrduDocMeta({ brand: b, ep, chapterStarts: [0, ...chapterStarts.slice(1)], musicCredit: music?.credit || '', prevVideoId: prevDoc, storyTagFilter: (x) => !OFF_NICHE_TAG_RE.test(x) });
-fs.writeFileSync(path.join(work, 'episode-meta.json'), JSON.stringify({ meta, seed: seed?.title || null, total, ep }, null, 2));
+fs.writeFileSync(path.join(work, 'episode-meta.json'), JSON.stringify({ meta, seed: seed?.title || null, overrideText, total, ep }, null, 2));
 
 for (const s of segs) fs.rmSync(s, { force: true });
 fs.rmSync(joined, { force: true });
@@ -505,6 +516,7 @@ const st = loadAllStates();
 st[slug] = st[slug] || {};
 st[slug].deepdiveDate = publishAt.slice(0, 10);
 if (seed) st[slug].usedLongSeeds = [...(st[slug].usedLongSeeds || []), seed.title].slice(-40);
+if (overrideText) st[slug].todayTopic = { at: today(), topic: overrideText };
 st[slug].usedLongSeeds = [...(st[slug].usedLongSeeds || []), ep.title].slice(-40);
 // posted by first-comments.mjs once the video is public
 st[slug].deepdiveVideo = { videoId: res.data.id, publishAt, title: meta.title, comment: ep.pinnedComment || b.firstComment || '' };
@@ -512,6 +524,10 @@ st[slug].docTitleHistory = mergeHistoryTitles([meta.title], st[slug].docTitleHis
 st[slug].subjectHistory = appendSubjectHistory(st[slug].subjectHistory, [buildSubjectEntry({ title: meta.title, script: ep, publishAt, isDoc: true })]);
 st[slug].uploadsToday = nextCounter(st[slug].uploadsToday);
 saveChannelState(slug, st[slug]);
+if (overrideText) {
+  const cleared = await consumeTopicOverride(slug, overrideText);
+  log(`[override] ${cleared ? 'consumed' : 'kept (changed/cleared meanwhile)'}: "${overrideText}"`);
+}
 // 12-10: Slack "scheduled" notice (no-op without SLACK_WEBHOOK_URL, never throws)
 await notifyScheduled({ slug, name: b.label, kind: 'Documentary', title: meta.title, videoId: res.data.id, publishAt });
 log(`✅ ${b.label} EPISODE scheduled: https://youtube.com/watch?v=${res.data.id} → public ${publishAt} (${(total / 60).toFixed(1)} min)`);
