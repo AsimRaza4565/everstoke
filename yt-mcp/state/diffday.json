@@ -1,9 +1,9 @@
 {
   "uploadsToday": {
-    "date": "2026-12-28",
+    "date": "2026-12-29",
     "count": 1
   },
-  "lastRunDate": "2026-12-29",
+  "lastRunDate": "2026-12-30",
   "pausedUntil": "2026-12-10",
   "healedDate": "2026-12-08",
   "healedCount": 1,
@@ -20,13 +20,14 @@
     "dd:qhfj1bXab",
     "dd:ieqDWVCm6",
     "dd:uTUSjZDgB",
-    "dd:kYB9JC1N2"
+    "dd:kYB9JC1N2",
+    "dd:7x6mlLA1q"
   ],
   "cooldownSeeds": [],
   "todayTopics": [
     {
-      "at": "2026-12-29",
-      "topic": "dd:kYB9JC1N2"
+      "at": "2026-12-30",
+      "topic": "dd:7x6mlLA1q"
     }
   ],
   "titleHistory": [
@@ -81,13 +82,17 @@
     {
       "t": "Build Apps By Vibe Coding",
       "at": "2026-12-29T13:00:00Z"
+    },
+    {
+      "t": "Why Manager.Dev Predicts Reading Code Dies",
+      "at": "2026-12-30T13:00:00Z"
     }
   ],
   "lastVideos": [
     {
-      "videoId": "8RKWS1yA8rE",
-      "publishAt": "2026-12-29T13:00:00Z",
-      "title": "Build Apps By Vibe Coding",
+      "videoId": "RgShY6sZous",
+      "publishAt": "2026-12-30T13:00:00Z",
+      "title": "Why Manager.Dev Predicts Reading Code Dies",
       "comment": "Will this change how you work?"
     }
   ],
@@ -113,6 +118,16 @@
         "gitops"
       ],
       "at": "2026-12-29T13:00:00Z"
+    },
+    {
+      "t": "Why Manager.Dev Predicts Reading Code Dies",
+      "subject": "MANAGER.DEV",
+      "tags": [
+        "ai-coding",
+        "leadership",
+        "code-review"
+      ],
+      "at": "2026-12-30T13:00:00Z"
     }
   ]
 }
