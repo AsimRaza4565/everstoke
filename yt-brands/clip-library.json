@@ -1878,6 +1878,176 @@
           "dur": 60,
           "added": "2026-12-09",
           "check": "ai:gemini-3.5-flash"
+        },
+        {
+          "id": 280994,
+          "cat": "islamic",
+          "tags": [
+            "mosque",
+            "islam",
+            "islamic architecture",
+            "minaret",
+            "dome",
+            "sunset",
+            "golden hour",
+            "palm tree"
+          ],
+          "dur": 8,
+          "added": "2026-12-30",
+          "check": "ai:gemini-3.1-flash-lite"
+        },
+        {
+          "id": 282199,
+          "cat": "islamic",
+          "tags": [
+            "mosque",
+            "islam",
+            "islamic architecture",
+            "minaret",
+            "dome",
+            "courtyard",
+            "white marble",
+            "abu dhabi"
+          ],
+          "dur": 8,
+          "added": "2026-12-30",
+          "check": "ai:gemini-3.1-flash-lite"
+        },
+        {
+          "id": 280897,
+          "cat": "islamic",
+          "tags": [
+            "mosque",
+            "islam",
+            "islamic architecture",
+            "minaret",
+            "dome",
+            "courtyard",
+            "reflection",
+            "water"
+          ],
+          "dur": 8,
+          "added": "2026-12-30",
+          "check": "ai:gemini-3-flash-preview"
+        },
+        {
+          "id": 280252,
+          "cat": "islamic",
+          "tags": [
+            "mosque",
+            "islam",
+            "islamic architecture",
+            "dome",
+            "arch",
+            "column",
+            "courtyard",
+            "marble"
+          ],
+          "dur": 8,
+          "added": "2026-12-30",
+          "check": "ai:gemini-3-flash-preview"
+        },
+        {
+          "id": 281204,
+          "cat": "islamic",
+          "tags": [
+            "mosque",
+            "islamic",
+            "religion",
+            "architecture",
+            "minarets",
+            "domes",
+            "reflection",
+            "water"
+          ],
+          "dur": 8,
+          "added": "2026-12-30",
+          "check": "ai:gemini-3-flash-preview"
+        },
+        {
+          "id": 169211,
+          "cat": "islamic",
+          "tags": [
+            "mosque",
+            "interior",
+            "architecture",
+            "chandelier",
+            "crystal chandelier",
+            "islamic",
+            "ornate",
+            "dome"
+          ],
+          "dur": 9,
+          "added": "2026-12-30",
+          "check": "ai:gemini-3-flash-preview"
+        },
+        {
+          "id": 155851,
+          "cat": "islamic",
+          "tags": [
+            "mosque",
+            "minaret",
+            "dome",
+            "islam",
+            "religion",
+            "architecture",
+            "fantasy",
+            "surrealism"
+          ],
+          "dur": 30,
+          "added": "2026-12-30",
+          "check": "ai:gemini-3-flash-preview"
+        },
+        {
+          "id": 281205,
+          "cat": "islamic",
+          "tags": [
+            "mosque",
+            "minaret",
+            "dome",
+            "islam",
+            "islamic architecture",
+            "muslim",
+            "religion",
+            "worship"
+          ],
+          "dur": 8,
+          "added": "2026-12-30",
+          "check": "ai:gemini-3-flash-preview"
+        },
+        {
+          "id": 290110,
+          "cat": "islamic",
+          "tags": [
+            "babylon",
+            "fantasy",
+            "ancient",
+            "tower",
+            "spiral",
+            "architecture",
+            "river",
+            "bridge"
+          ],
+          "dur": 15,
+          "added": "2026-12-30",
+          "check": "ai:gemini-3-flash-preview"
+        },
+        {
+          "id": 349795,
+          "cat": "history",
+          "tags": [
+            "ancient",
+            "city",
+            "mediterranean",
+            "lighthouse",
+            "harbor",
+            "port",
+            "alexandria",
+            "egypt"
+          ],
+          "dur": 20,
+          "added": "2026-12-30",
+          "check": "ai:gemini-3-flash-preview"
         }
       ],
       "rejected": [
@@ -1942,7 +2112,29 @@
         "115543",
         "53834",
         "137379",
-        "207396"
+        "207396",
+        "281561",
+        "146765",
+        "227088",
+        "216246",
+        "280872",
+        "276688",
+        "32263",
+        "63572",
+        "280926",
+        "281359",
+        "11186",
+        "13100",
+        "11414",
+        "107573",
+        "26493",
+        "2819",
+        "338404",
+        "139610",
+        "158715",
+        "320940",
+        "24746",
+        "2611"
       ]
     }
   }
