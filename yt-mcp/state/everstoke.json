@@ -1,11 +1,10 @@
 {
   "uploadsToday": {
     "date": "2026-12-30",
-    "count": 1
+    "count": 2
   },
-  "lastRunDate": "2026-12-30",
+  "lastRunDate": "2026-12-31",
   "usedTrendSeeds": [
-    "Elimina estos 6 hábitos y fortalece tu carácter. Estoicismo #shorts #reflexiones",
     "Do These Things Every Morning for a Blessed Home! #shorts #diwali #karthikamasam #devotional #yt",
     "1/6 500 push-ups sessions #endurance #spartan #24hourschallenge #pushups #discipline #dohardthings",
     "ஆடம்பரத்தால் பாதாளத்தில் விழுந்த KINGFISHER Airlines! 😱 | Kingfisher Airlines Failure Story Tamil",
@@ -44,7 +43,8 @@
     "When Discipline Becomes Obsession",
     "Marcus Aurelius quote",
     "Marcus Aurelius on Why There Are No Alternatives in the Ring",
-    "❄️ Morning Ritual in the Freezing Cold"
+    "❄️ Morning Ritual in the Freezing Cold",
+    "You Shouldn't Avoid Hard Things To Improve #shorts"
   ],
   "cooldownSeeds": [
     "#Stoicism#StoicQuotes #SelfRespect#Mentaliy #Philosophy#InnerPeace #Discipline#Wisdom #StoicMindset",
@@ -62,8 +62,8 @@
   ],
   "todayTopics": [
     {
-      "at": "2026-12-30",
-      "topic": "❄️ Morning Ritual in the Freezing Cold"
+      "at": "2026-12-31",
+      "topic": "You Shouldn't Avoid Hard Things To Improve #shorts"
     }
   ],
   "titleHistory": [
@@ -266,13 +266,17 @@
     {
       "t": "How Adi Shankara Traveled Across India",
       "at": "2026-12-30T22:35:00Z"
+    },
+    {
+      "t": "Why Seneca Dictated His Death While Bleeding",
+      "at": "2026-12-31T22:35:00Z"
     }
   ],
   "lastVideos": [
     {
-      "videoId": "2v5ErfRGLz8",
-      "publishAt": "2026-12-30T22:35:00Z",
-      "title": "How Adi Shankara Traveled Across India",
+      "videoId": "P0gntj7iUtk",
+      "publishAt": "2026-12-31T22:35:00Z",
+      "title": "Why Seneca Dictated His Death While Bleeding",
       "comment": "What would you have done in their place? 👇"
     }
   ],
@@ -305,23 +309,6 @@
   },
   "pausedUntil": "2026-12-11",
   "shortsLog": [
-    {
-      "videoId": "M4jrRkFpquw",
-      "title": "Mental Toughness Hack | Discipline & Stoicism",
-      "hook": "",
-      "subNiche": "",
-      "seed": "",
-      "beats": 0,
-      "words": 0,
-      "seconds": 41,
-      "at": "2026-11-23T22:35:17Z",
-      "views": 0,
-      "engagedViews": 0,
-      "avgSec": 0,
-      "avgPct": 0,
-      "subsGained": 0,
-      "stayPct": 51.6
-    },
     {
       "videoId": "67wM84FW8Rc",
       "title": "Stoic Dopamine Detox | Discipline & Stoicism",
@@ -417,12 +404,12 @@
       "words": 0,
       "seconds": 45,
       "at": "2026-11-30T22:35:33Z",
-      "views": 26,
-      "engagedViews": 10,
-      "avgSec": 19,
-      "avgPct": 42.8,
+      "views": 1,
+      "engagedViews": 0,
+      "avgSec": 0,
+      "avgPct": 0,
       "subsGained": 0,
-      "stayPct": 38.5
+      "stayPct": 0
     },
     {
       "videoId": "85waN1klnJg",
@@ -434,12 +421,12 @@
       "words": 0,
       "seconds": 44,
       "at": "2026-12-01T22:35:37Z",
-      "views": 33,
-      "engagedViews": 11,
-      "avgSec": 42,
-      "avgPct": 96.7,
+      "views": 14,
+      "engagedViews": 3,
+      "avgSec": 77,
+      "avgPct": 175.2,
       "subsGained": 0,
-      "stayPct": 33.3
+      "stayPct": 21.4
     },
     {
       "videoId": "BXbAcLPF1FU",
@@ -451,12 +438,12 @@
       "words": 0,
       "seconds": 38,
       "at": "2026-12-02T22:35:39Z",
-      "views": 209,
-      "engagedViews": 83,
-      "avgSec": 36,
-      "avgPct": 97,
+      "views": 27,
+      "engagedViews": 9,
+      "avgSec": 19,
+      "avgPct": 51.9,
       "subsGained": 0,
-      "stayPct": 39.7
+      "stayPct": 33.3
     },
     {
       "videoId": "94K7e0F4lcU",
@@ -570,12 +557,12 @@
       "words": 0,
       "seconds": 35,
       "at": "2026-12-10T22:35:33Z",
-      "views": 115,
+      "views": 117,
       "engagedViews": 49,
       "avgSec": 24,
       "avgPct": 70,
       "subsGained": 1,
-      "stayPct": 42.6
+      "stayPct": 41.9
     },
     {
       "videoId": "3rqM7dhPzyA",
@@ -672,12 +659,12 @@
       "words": 51,
       "seconds": 18.2,
       "at": "2026-12-18T22:35:00Z",
-      "views": 83,
+      "views": 84,
       "engagedViews": 23,
       "avgSec": 12,
       "avgPct": 67.4,
       "subsGained": 0,
-      "stayPct": 27.7
+      "stayPct": 27.4
     },
     {
       "videoId": "-JBesM2yhhc",
@@ -708,12 +695,12 @@
       "words": 54,
       "seconds": 19.1,
       "at": "2026-12-21T22:35:00Z",
-      "views": 104,
+      "views": 103,
       "engagedViews": 27,
       "avgSec": 13,
       "avgPct": 68,
       "subsGained": 0,
-      "stayPct": 26
+      "stayPct": 26.2
     },
     {
       "videoId": "0EfY4E8LuXI",
@@ -744,12 +731,12 @@
       "words": 62,
       "seconds": 20,
       "at": "2026-12-26T22:35:00Z",
-      "views": 125,
+      "views": 124,
       "engagedViews": 23,
       "avgSec": 114,
       "avgPct": 543.3,
       "subsGained": 0,
-      "stayPct": 18.4
+      "stayPct": 18.5
     },
     {
       "videoId": "p8FpD-Et2tU",
@@ -762,12 +749,12 @@
       "words": 59,
       "seconds": 20.1,
       "at": "2026-12-28T22:35:00Z",
-      "views": 2,
-      "engagedViews": 1,
-      "avgSec": 32,
-      "avgPct": 153.6,
+      "views": 59,
+      "engagedViews": 16,
+      "avgSec": 14,
+      "avgPct": 66.7,
       "subsGained": 0,
-      "stayPct": 50
+      "stayPct": 27.1
     },
     {
       "videoId": "1Ppha2eYagI",
@@ -804,14 +791,26 @@
       "words": 78,
       "seconds": 38.4,
       "at": "2026-12-30T22:35:00Z"
+    },
+    {
+      "videoId": "P0gntj7iUtk",
+      "title": "Why Seneca Dictated His Death While Bleeding",
+      "figure": "Seneca",
+      "hook": "Seneca dictated his final philosophy while bleeding out slowly.",
+      "subNiche": "stoic discipline & marcus aurelius",
+      "seed": "You Shouldn't Avoid Hard Things To Improve #shorts",
+      "beats": 6,
+      "words": 81,
+      "seconds": 38.6,
+      "at": "2026-12-31T22:35:00Z"
     }
   ],
   "retentionSummary": {
     "version": 2,
-    "at": 1798626697750,
-    "analyzedCount": 6,
+    "at": 1798679322195,
+    "analyzedCount": 7,
     "avgStayPct": 27.4,
-    "avgWatchPct": 144.6,
+    "avgWatchPct": 133.4,
     "winners": [
       {
         "videoId": "exXI1AMCv5c",
@@ -820,10 +819,10 @@
         "subNiche": "rise after failure stories",
         "seed": "🌅 Keep Rising: Finding Hope After Failure",
         "seconds": 20,
-        "views": 125,
-        "stayPct": 18.4,
+        "views": 124,
+        "stayPct": 18.5,
         "avgPct": 543.3,
-        "score": 55
+        "score": 55.1
       },
       {
         "videoId": "0EfY4E8LuXI",
@@ -858,29 +857,29 @@
         "subNiche": "rise after failure stories",
         "seed": "He Lost Everything, Yet Never Stopped Smiling 👑 | Marcus Aurelius #shorts #stoicism #mindset",
         "seconds": 19.1,
-        "views": 104,
-        "stayPct": 26,
+        "views": 103,
+        "stayPct": 26.2,
         "avgPct": 68,
-        "score": 42.8
+        "score": 42.9
       },
       {
-        "videoId": "vTfuIkl17Cw",
-        "title": "Why Was Seneca Exiled To A Remote Island?",
-        "hook": "You cannot stop a mind trapped on a rock.",
-        "subNiche": "dopamine detox & deep focus",
-        "seed": "✒️ Rising After Failure: A Student's Resilience",
-        "seconds": 18.2,
-        "views": 83,
-        "stayPct": 27.7,
-        "avgPct": 67.4,
-        "score": 43.6
+        "videoId": "p8FpD-Et2tU",
+        "title": "Why Diogenes Hugged Snow-Covered Statues",
+        "hook": "Your obsession with comfort is a fake friend.",
+        "subNiche": "stoic discipline & marcus aurelius",
+        "seed": "When Discipline Becomes Obsession",
+        "seconds": 20.1,
+        "views": 59,
+        "stayPct": 27.1,
+        "avgPct": 66.7,
+        "score": 42.9
       }
     ],
     "weakMiddles": [],
     "weakSeeds": [
       "A Boss Rides. A Leader Pulls. 💎 #motivation #discipline #animation",
       "He Lost Everything, Yet Never Stopped Smiling 👑 | Marcus Aurelius #shorts #stoicism #mindset",
-      "✒️ Rising After Failure: A Student's Resilience"
+      "When Discipline Becomes Obsession"
     ],
     "subNicheScores": {
       "mental toughness & hard things": {
@@ -891,8 +890,8 @@
       },
       "dopamine detox & deep focus": {
         "count": 1,
-        "avgScore": 43.6,
-        "avgStayPct": 27.7,
+        "avgScore": 43.4,
+        "avgStayPct": 27.4,
         "avgWatchPct": 67.4
       },
       "samurai & warrior ethos": {
@@ -903,9 +902,15 @@
       },
       "rise after failure stories": {
         "count": 2,
-        "avgScore": 48.9,
-        "avgStayPct": 22.2,
+        "avgScore": 49,
+        "avgStayPct": 22.4,
         "avgWatchPct": 305.7
+      },
+      "stoic discipline & marcus aurelius": {
+        "count": 1,
+        "avgScore": 42.9,
+        "avgStayPct": 27.1,
+        "avgWatchPct": 66.7
       }
     },
     "lengthInsight": null
@@ -972,6 +977,11 @@
       "t": "How Adi Shankara Traveled Across India",
       "subject": "Adi Shankara",
       "at": "2026-12-30T22:35:00Z"
+    },
+    {
+      "t": "Why Seneca Dictated His Death While Bleeding",
+      "subject": "Seneca",
+      "at": "2026-12-31T22:35:00Z"
     }
   ]
 }
