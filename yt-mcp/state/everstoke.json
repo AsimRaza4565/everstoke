@@ -1,7 +1,7 @@
 {
   "uploadsToday": {
     "date": "2026-12-30",
-    "count": 2
+    "count": 3
   },
   "lastRunDate": "2026-12-31",
   "usedTrendSeeds": [
@@ -63,7 +63,7 @@
   "todayTopics": [
     {
       "at": "2026-12-31",
-      "topic": "You Shouldn't Avoid Hard Things To Improve #shorts"
+      "topic": "override:everstoke"
     }
   ],
   "titleHistory": [
@@ -270,13 +270,17 @@
     {
       "t": "Why Seneca Dictated His Death While Bleeding",
       "at": "2026-12-31T22:35:00Z"
+    },
+    {
+      "t": "How Epictetus Smiled While His Leg Broke",
+      "at": "2026-12-31T22:35:00Z"
     }
   ],
   "lastVideos": [
     {
-      "videoId": "P0gntj7iUtk",
+      "videoId": "jS55lJHWrq4",
       "publishAt": "2026-12-31T22:35:00Z",
-      "title": "Why Seneca Dictated His Death While Bleeding",
+      "title": "How Epictetus Smiled While His Leg Broke",
       "comment": "What would you have done in their place? 👇"
     }
   ],
@@ -309,23 +313,6 @@
   },
   "pausedUntil": "2026-12-11",
   "shortsLog": [
-    {
-      "videoId": "67wM84FW8Rc",
-      "title": "Stoic Dopamine Detox | Discipline & Stoicism",
-      "hook": "",
-      "subNiche": "",
-      "seed": "",
-      "beats": 0,
-      "words": 0,
-      "seconds": 38,
-      "at": "2026-11-24T22:35:35Z",
-      "views": 1,
-      "engagedViews": 1,
-      "avgSec": 5,
-      "avgPct": 15,
-      "subsGained": 0,
-      "stayPct": 100
-    },
     {
       "videoId": "OClwq3_rIRc",
       "title": "Samurai's Code | Discipline & Stoicism",
@@ -803,6 +790,18 @@
       "words": 81,
       "seconds": 38.6,
       "at": "2026-12-31T22:35:00Z"
+    },
+    {
+      "videoId": "jS55lJHWrq4",
+      "title": "How Epictetus Smiled While His Leg Broke",
+      "figure": "Epictetus",
+      "hook": "Epictetus watched his master break his leg without flinching.",
+      "subNiche": "",
+      "seed": "override:everstoke",
+      "beats": 6,
+      "words": 76,
+      "seconds": 32.1,
+      "at": "2026-12-31T22:35:00Z"
     }
   ],
   "retentionSummary": {
@@ -981,6 +980,11 @@
     {
       "t": "Why Seneca Dictated His Death While Bleeding",
       "subject": "Seneca",
+      "at": "2026-12-31T22:35:00Z"
+    },
+    {
+      "t": "How Epictetus Smiled While His Leg Broke",
+      "subject": "Epictetus",
       "at": "2026-12-31T22:35:00Z"
     }
   ]
