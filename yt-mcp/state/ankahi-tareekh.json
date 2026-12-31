@@ -16,10 +16,10 @@
     "comment": "Agar Shah Ismail ke paas bhi barood hota, to kya 1514 ki jung ka natija badal sakta tha? Apni raye niche likhen."
   },
   "uploadsToday": {
-    "date": "2026-12-29",
+    "date": "2026-12-30",
     "count": 1
   },
-  "lastRunDate": "2026-12-30",
+  "lastRunDate": "2026-12-31",
   "healedDate": "2026-12-06",
   "healedCount": 1,
   "usedTrendSeeds": [
@@ -38,13 +38,14 @@
     "The Forgotten Muslim Emirate of Sicily (827–1091)",
     "Pakistan Aur Bharat Dushman Kyun Banay? 😱",
     "حضرت عیسیٰ علیہ السلام کی معجزاتی زندگی! 😮 | پیدائش سے آسمانوں تک اٹھائے جانے کا حیرت انگیز واقعہ",
-    "Aurangzeb &amp; Hindu Temples: What Does History Really Say?##aurangzeb #mughalempire #history"
+    "Aurangzeb &amp; Hindu Temples: What Does History Really Say?##aurangzeb #mughalempire #history",
+    "power of islam 🗿🗿"
   ],
   "cooldownSeeds": [],
   "todayTopics": [
     {
-      "at": "2026-12-30",
-      "topic": "Aurangzeb &amp; Hindu Temples: What Does History Really Say?##aurangzeb #mughalempire #history"
+      "at": "2026-12-31",
+      "topic": "power of islam 🗿🗿"
     }
   ],
   "titleHistory": [
@@ -163,13 +164,17 @@
     {
       "t": "Aurangzeb Ka Mandir Farman",
       "at": "2026-12-30T15:00:00Z"
+    },
+    {
+      "t": "Talas Ki Jang 751",
+      "at": "2026-12-31T15:00:00Z"
     }
   ],
   "lastVideos": [
     {
-      "videoId": "yZy4RwG9EV0",
-      "publishAt": "2026-12-30T15:00:00Z",
-      "title": "Aurangzeb Ka Mandir Farman",
+      "videoId": "zEfyRRtFNRQ",
+      "publishAt": "2026-12-31T15:00:00Z",
+      "title": "Talas Ki Jang 751",
       "comment": "Is kahani ka kaun sa lamha aapko sab se hairat angez laga? Agli kahani kis par ho, comment mein batayein 👇"
     }
   ],
@@ -343,6 +348,17 @@
         "untold history"
       ],
       "at": "2026-12-30T15:00:00Z"
+    },
+    {
+      "t": "Talas Ki Jang 751",
+      "subject": "medieval abbasid chinese battle",
+      "tags": [
+        "battle of talas",
+        "abbasid caliphate",
+        "tang dynasty",
+        "islamic history"
+      ],
+      "at": "2026-12-31T15:00:00Z"
     }
   ]
 }
