@@ -12,6 +12,7 @@ import {
 import { buildScriptMeta } from '../youtube-engine.mjs';
 import {
   ANKAHI_FALLBACK_THUMB_OFFSET_MS,
+  buildEverstokeIgHashtags,
   buildIgCaption,
   buildIgMediaPayload,
   isIgReelEligible,
@@ -304,4 +305,89 @@ test('filterEverstokeSeeds removes Spanish, devotional, and vlog noise while kee
   assert.equal(isCleanEverstokeSeed('A Boss Rides. A Leader Pulls. 💎 #motivation'), false);
   assert.equal(isCleanEverstokeSeed('🌅 Keep Rising: Finding Hope After Failure'), false);
   assert.equal(isCleanEverstokeSeed('Samurai Discipline Code'), true);
+});
+
+test('buildEverstokeIgHashtags picks up to 3 topic tags + 2 core anchors (<=5), leaves Ankahi untouched', () => {
+  const defaults = '#motivation #discipline #stoicism #mindset #selfimprovement';
+
+  // Hand-edited Everstoke Short: prefers desc hashtags, skips stem dupes + YT-only tags + generic filler
+  assert.equal(
+    buildEverstokeIgHashtags({
+      slug: 'everstoke',
+      description: 'Diogenes embraced winter.\n#Diogenes #Stoicism #Discipline #Motivation #Shorts',
+      tags: ['Diogenes', 'Diogenes philosophy', 'Stoicism', 'Stoic discipline', 'daily discipline', 'mental toughness', 'reject comfort', 'embrace hardship', 'Everstoke', 'Shorts'],
+    }, defaults),
+    '#diogenes #mentaltoughness #rejectcomfort #stoicism #discipline',
+  );
+
+  // Lincoln: skips 3+ word tags and Abraham Lincoln stem duplicates
+  assert.equal(
+    buildEverstokeIgHashtags({
+      slug: 'everstoke',
+      description: 'Lincoln story.\n#AbrahamLincoln #motivation #discipline #stoicism #Shorts',
+      tags: ['Abraham Lincoln', 'Abraham Lincoln failure', 'Abraham Lincoln motivation', '1858 Senate election', 'slip not a fall', 'overcoming failure', 'daily discipline', 'stoicism', 'historical motivation', 'Everstoke', 'YouTube Shorts', 'comeback story', 'resilience'],
+    }, defaults),
+    '#abrahamlincoln #overcomingfailure #comebackstory #stoicism #discipline',
+  );
+
+  // Musashi: skips Miyamoto Musashi once #musashi is chosen
+  assert.equal(
+    buildEverstokeIgHashtags({
+      slug: 'everstoke',
+      description: 'Duel on Ganryu Island.\n#Musashi #Samurai #Stoicism #Discipline #Shorts',
+      tags: ['Miyamoto Musashi', 'Sasaki Kojiro', 'Ganryu Island duel', '1612 samurai duel', 'stoicism', 'Everstoke'],
+    }, defaults),
+    '#musashi #samurai #sasakikojiro #stoicism #discipline',
+  );
+
+  // Single specific tag: tops up remaining slots from defaults to 5 total
+  assert.equal(
+    buildEverstokeIgHashtags({
+      slug: 'everstoke',
+      description: 'Marcus woke early.\n#MarcusAurelius #Stoicism #Shorts',
+      tags: ['Marcus Aurelius', 'Stoicism', 'Everstoke'],
+    }, defaults),
+    '#marcusaurelius #stoicism #discipline #motivation #mindset',
+  );
+
+  // Filters noise words ("hard", "things") and off-niche terms ("sitar", "roblox")
+  assert.equal(
+    buildEverstokeIgHashtags({
+      slug: 'everstoke',
+      description: 'Seneca story.\n#motivation #discipli #Shorts',
+      tags: ['hard', 'things', 'sitar', 'roblox', 'consistency', 'habits', 'mental toughness', 'stoicism'],
+    }, defaults),
+    '#consistency #habits #mentaltoughness #stoicism #discipline',
+  );
+
+  // No specific tags and no meta.tags -> exact original fallback
+  assert.equal(
+    buildEverstokeIgHashtags({
+      slug: 'everstoke',
+      description: 'Body text.\n#motivation #discipli',
+    }, defaults),
+    defaults,
+  );
+
+  // Ankahi caption must NOT use Everstoke's dynamic logic — keeps static defaults verbatim
+  const ankahiDefaults = '#tareekh #urduhistory #historyinurdu #islamichistory #ankahitareekh';
+  const ankahiCap = buildIgCaption({
+    slug: 'ankahi-tareekh',
+    title: '5 Din Ki Jang: Abbasiyon Aur Cheen Ka Takrao',
+    description: 'San 751.\n#BattleOfTalas #AbbasiSaltanat #UrduHistory #تاریخ #Shorts',
+    tags: ['Battle of Talas', 'Talas Ki Jang 751', 'Tang Dynasty'],
+  }, ankahiDefaults);
+  assert.ok(ankahiCap.endsWith(ankahiDefaults));
+  assert.ok(!ankahiCap.toLowerCase().includes('#battleoftalas'));
+
+  // buildIgCaption wires Everstoke dynamically and keeps the caption footer <=5 hashtags
+  const evCap = buildIgCaption({
+    slug: 'everstoke',
+    title: "He Chose Death Over Caesar's Mercy",
+    description: 'Cato at Utica.\n\n#Cato #JuliusCaesar #Stoicism #Discipline #Shorts',
+    tags: ['Cato', 'Cato the Younger', 'Julius Caesar', 'Roman Republic', 'Stoicism', 'Everstoke', 'Shorts'],
+  }, defaults);
+  assert.ok(evCap.endsWith('#cato #juliuscaesar #romanrepublic #stoicism #discipline'));
+  assert.ok(!evCap.toLowerCase().includes('#shorts'));
+  assert.ok(!evCap.toLowerCase().includes('#everstoke'));
 });
