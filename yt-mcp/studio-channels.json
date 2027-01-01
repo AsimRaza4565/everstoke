@@ -202,7 +202,8 @@
         "titleSuffix": false,
         "titleVariety": true,
         "musicDucking": true,
-        "musicVolume": 0.1,
+        "musicVolume": 0.06,
+        "musicFadeIn": 1.5,
         "firstComment": "Will this change how you work?",
         "niches": [
           "web development news",

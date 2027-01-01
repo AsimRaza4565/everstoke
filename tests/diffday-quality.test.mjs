@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 
 process.env.PIXABAY_API_KEY ||= 'test-key';
 const { getTopicClip, hasRequiredTag } = await import('../youtube-clips.mjs');
-const { speakableNumbers, joinSpokenNumbers, buildAssCaptions } = await import('../youtube-engine.mjs');
+const { speakableNumbers, joinSpokenNumbers, speakableUnits, joinSpokenUnits, buildShortConcatFilter, buildAssCaptions } = await import('../youtube-engine.mjs');
 const { resolveBrand } = await import('../lib/brand-resolve.mjs');
 
 const kit = resolveBrand('diffday');
@@ -247,4 +247,34 @@ test('default description (Everstoke) keeps the original first line', () => {
   assert.ok(ever.description.startsWith('Discipline Beats Talent..'), 'unchanged (owner: Diffday-only fix)');
   const dd = buildScriptMeta({ id: 'yt-diffday', ytSlug: 'diffday', name: 'Diffday', ytBrand: kit }, normalizeStoryScript({ ...STORY, hook: 'Tauri shipped 2.13.' }, 'x'));
   assert.ok(dd.description.startsWith('Tauri Shipped 2.13.\n'), dd.description.slice(0, 30));
+});
+
+test('diffday opening music fade-in and gentler volume are Diffday-only', () => {
+  assert.equal(kit.musicVolume, 0.06);
+  assert.equal(kit.musicFadeIn, 1.5);
+  assert.equal(resolveBrand('everstoke').musicFadeIn, undefined);
+  assert.equal(resolveBrand('everstoke').musicVolume, 0.14);
+  assert.equal(resolveBrand('ankahi-tareekh').musicFadeIn, undefined);
+  assert.equal(resolveBrand('ankahi-tareekh').musicVolume, 0.12);
+
+  const ddFilter = buildShortConcatFilter({ segmentCount: 4, total: 30, musicVolume: kit.musicVolume, duck: true, musicFadeIn: kit.musicFadeIn });
+  assert.ok(ddFilter.includes('volume=0.06,equalizer=f=2500:t=q:w=1.2:g=-4,afade=t=in:st=0:d=1.5,atrim=0:30,afade=t=out:st=28.8:d=1.2[am0]'));
+
+  const ankahiFilter = buildShortConcatFilter({ segmentCount: 4, total: 30, musicVolume: 0.12, duck: true });
+  assert.ok(!ankahiFilter.includes('afade=t=in'));
+});
+
+test('speakableUnits and joinSpokenUnits expand slash units for Edge fallback and restore them in captions', () => {
+  assert.equal(speakableUnits('Marlin-4B hit 114.9 tok/s and 50 MB/s.'), 'Marlin-4B hit 114.9 tokens per second and 50 megabytes per second.');
+  const expanded = ['Marlin-4B', 'hit', '114.9', 'tokens', 'per', 'second', 'fast.'].map((w, i) => ({ w, s: i, d: 0.5 }));
+  const restored = joinSpokenUnits(expanded, 'Marlin-4B hit 114.9 tok/s fast.');
+  assert.deepEqual(restored.map((w) => w.w), ['Marlin-4B', 'hit', '114.9', 'tok/s', 'fast.']);
+  assert.equal(restored[3].s, 3);
+  assert.equal(restored[3].d, 2.5);
+  // If the script literally wrote "tokens per second", captions keep it as written
+  const literal = joinSpokenUnits(expanded, 'Marlin-4B hit 114.9 tokens per second fast.');
+  assert.deepEqual(literal.map((w) => w.w), expanded.map((w) => w.w));
+  // Trailing punctuation preserved
+  const punct = ['114.9', 'tokens', 'per', 'second.'].map((w, i) => ({ w, s: i, d: 0.4 }));
+  assert.deepEqual(joinSpokenUnits(punct, '114.9 tok/s.').map((w) => w.w), ['114.9', 'tok/s.']);
 });

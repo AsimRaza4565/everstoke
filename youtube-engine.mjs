@@ -427,6 +427,64 @@ export function joinSpokenNumbers(words) {
   return out;
 }
 
+// Slash-unit pronunciation helpers for Edge TTS fallback on motionMode (Diffday).
+// Gemini TTS already speaks "tok/s" as "tokens per second"; Edge reads the slash
+// literally ("tok slash s"). Captions collapse the spoken phrase back to the unit.
+const UNIT_SPEAK_MAP = [
+  ['tok/s', 'tokens per second'],
+  ['tokens/s', 'tokens per second'],
+  ['token/s', 'token per second'],
+  ['req/s', 'requests per second'],
+  ['ops/s', 'operations per second'],
+  ['kb/s', 'kilobytes per second'],
+  ['mb/s', 'megabytes per second'],
+  ['gb/s', 'gigabytes per second'],
+  ['tb/s', 'terabytes per second'],
+];
+
+export function speakableUnits(text) {
+  let out = String(text || '');
+  for (const [unit, spoken] of UNIT_SPEAK_MAP) {
+    const re = new RegExp(`(?<![\\p{L}\\p{N}])${unit.replace('/', '\\/')}(?![\\p{L}\\p{N}])`, 'giu');
+    out = out.replace(re, spoken);
+  }
+  return out;
+}
+
+export function joinSpokenUnits(words, originalText = '') {
+  const list = Array.isArray(words) ? words : [];
+  const orig = String(originalText || '');
+  if (!orig || !orig.includes('/')) return list;
+  const active = UNIT_SPEAK_MAP.filter(([unit]) => new RegExp(`(?<![\\p{L}\\p{N}])${unit.replace('/', '\\/')}(?![\\p{L}\\p{N}])`, 'iu').test(orig));
+  if (!active.length) return list;
+  const bare = (w) => String(w?.w || '').replace(/[.,!?;:]+$/, '');
+  const out = [];
+  for (let i = 0; i < list.length; i++) {
+    let matched = false;
+    for (const [unit, spoken] of active) {
+      const parts = spoken.split(' ');
+      if (i + parts.length > list.length) continue;
+      const ok = parts.every((p, k) => {
+        const tok = list[i + k];
+        if (k < parts.length - 1 && tok.w !== bare(tok)) return false;
+        return bare(tok).toLowerCase() === p;
+      });
+      if (ok) {
+        const last = list[i + parts.length - 1];
+        const tail = String(last.w).slice(bare(last).length);
+        const origMatch = orig.match(new RegExp(`(?<![\\p{L}\\p{N}])${unit.replace('/', '\\/')}(?![\\p{L}\\p{N}])`, 'iu'));
+        const display = origMatch ? origMatch[0] : unit;
+        out.push({ ...list[i], w: display + tail, d: Math.round((last.s + last.d - list[i].s) * 1000) / 1000 });
+        i += parts.length - 1;
+        matched = true;
+        break;
+      }
+    }
+    if (!matched) out.push(list[i]);
+  }
+  return out;
+}
+
 // Build Nastaliq ASS heading specs for Urdu Shorts (shared between YouTube and IG cuts).
 export function buildUrduHeadings(ur, brand = {}, { pop = true, shadow = undefined } = {}) {
   if (!ur) return [];
@@ -1292,13 +1350,17 @@ export function buildShortSegmentFilter({ index, dur, assFile = null, cut = fals
  * Build the Short concatenation + music-bed filtergraph with belt-and-suspenders
  * stream normalization before concat.
  */
-export function buildShortConcatFilter({ segmentCount, total, musicVolume = 0.13, duck = false, musicFadeOut = 1.2, hasSfx = false }) {
+export function buildShortConcatFilter({ segmentCount, total, musicVolume = 0.13, duck = false, musicFadeIn = 0, musicFadeOut = 1.2, hasSfx = false }) {
   const normInputs = Array.from({ length: segmentCount }, (_, i) =>
     `[${i}:v]setsar=1,fps=fps=30:round=near,setpts=PTS-STARTPTS,format=yuv420p[sv${i}];` +
     `[${i}:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS[sa${i}];`
   ).join('');
   const concatStreams = Array.from({ length: segmentCount }, (_, i) => `[sv${i}][sa${i}]`).join('');
   const vol = Number(musicVolume) > 0 && Number(musicVolume) <= 1 ? Number(musicVolume) : 0.13;
+  const fadeInDur = Number.isFinite(Number(musicFadeIn)) && Number(musicFadeIn) > 0
+    ? Math.min(Number(musicFadeIn), Math.max(0, total / 2))
+    : 0;
+  const fadeIn = fadeInDur > 0 ? `afade=t=in:st=0:d=${fadeInDur < 0.2 ? fadeInDur.toFixed(2) : fadeInDur.toFixed(1)},` : '';
   const fadeDur = Number.isFinite(Number(musicFadeOut)) && Number(musicFadeOut) >= 0 ? Number(musicFadeOut) : 1.2;
   const fade = fadeDur > 0
     ? `atrim=0:${total},afade=t=out:st=${Math.max(0, total - fadeDur).toFixed(fadeDur < 0.2 ? 2 : 1)}:d=${fadeDur < 0.2 ? fadeDur.toFixed(2) : fadeDur.toFixed(1)}`
@@ -1319,14 +1381,14 @@ export function buildShortConcatFilter({ segmentCount, total, musicVolume = 0.13
   // Off = the original mix, byte for byte.
   if (duck) {
     return `${normInputs}${concatStreams}concat=n=${segmentCount}:v=1:a=1[vc][ac];` +
-      `[vc]format=yuv420p[v];[${segmentCount}:a]loudnorm=I=-16:TP=-1.5:LRA=11,aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,volume=${vol},equalizer=f=2500:t=q:w=1.2:g=-4,${fade}[am0];` +
+      `[vc]format=yuv420p[v];[${segmentCount}:a]loudnorm=I=-16:TP=-1.5:LRA=11,aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,volume=${vol},equalizer=f=2500:t=q:w=1.2:g=-4,${fadeIn}${fade}[am0];` +
       `[ac]volume=1.414,asplit=2[acg][sc];[am0][sc]sidechaincompress=threshold=0.05:ratio=3:attack=15:release=350[am]${sfxFilter};` +
       `${mixInputs}amix=inputs=${mixCount}:duration=first:normalize=0[aout]`;
   }
   // 2026-11-27: mono TTS upmixed via -ac 2 loses -3.01 dB under FFmpeg pan law;
   // restore +3 dB (1.414x) on [ac] so narration matches pre-stereo -21 dB loudness.
   return `${normInputs}${concatStreams}concat=n=${segmentCount}:v=1:a=1[vc][ac];` +
-    `[vc]format=yuv420p[v];[${segmentCount}:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,volume=${vol},${fade}[am]${sfxFilter};` +
+    `[vc]format=yuv420p[v];[${segmentCount}:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,volume=${vol},${fadeIn}${fade}[am]${sfxFilter};` +
     `[ac]volume=1.414[acg];${mixInputs}amix=inputs=${mixCount}:duration=first:normalize=0[aout]`;
 }
 
@@ -1591,13 +1653,14 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
   const tightPacing = brand.tightPacing === true;
   const speak = (sec, i) => {
     const tag = `${page.id}-s${i}`;
-    const raw = narrate(digitNumbers ? speakableNumbers(sec.text) : sec.text, tag, kokoroVoice, {
+    const unitText = motionMode ? speakableUnits(sec.text) : sec.text;
+    const raw = narrate(digitNumbers ? speakableNumbers(unitText) : unitText, tag, kokoroVoice, {
       edgeVoice: brand.ttsFallbackVoice,
       keepCaps: brand.ttsKeepCaps === true,
       speed: brand.ttsSpeed,
       tight: tightPacing,
     });
-    return tightPacing ? tightenNarration(raw, sec.text, tag) : raw;
+    return tightPacing ? tightenNarration(raw, unitText, tag) : raw;
   };
   let preVoice = null;
   let preDur = null;
@@ -1605,7 +1668,21 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
   let motionPlan = null;
   let motionSfxFile = null;
   if (perLine || historyMode || motionMode) {
-    preVoice = sections.map((sec, i) => (storyVoice ? storyVoice[i] : speak(sec, i)));
+    if (motionMode && !storyVoice) {
+      // Diffday fallback: retry transient Edge TTS failures instead of silently rendering mute sections
+      preVoice = [];
+      for (let i = 0; i < sections.length; i++) {
+        let n = null;
+        for (let attempt = 1; attempt <= 3 && !n; attempt++) {
+          if (attempt > 1) await new Promise((r) => setTimeout(r, 1500 * (attempt - 1)));
+          n = speak(sections[i], i);
+        }
+        if (!n) throw new Error(`narration failed for section ${i + 1} of ${sections.length} after 3 attempts (refusing silent Short)`);
+        preVoice.push(n);
+      }
+    } else {
+      preVoice = sections.map((sec, i) => (storyVoice ? storyVoice[i] : speak(sec, i)));
+    }
     preDur = preVoice.map((n, i) => {
       if (perLine) return perLineDuration(n, tightPacing ? { tail: 0.1, min: 1.2 } : undefined);
       if (motionMode) {
@@ -1745,6 +1822,7 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
     // the voice said "0 point 19": the captions show "0.19" again (word count
     // then matches the display text, so capSkip still skips the spoken title)
     if (digitNumbers && narration?.words) narration.words = joinSpokenNumbers(narration.words);
+    if (motionMode && narration?.engine !== 'gemini' && narration?.words) narration.words = joinSpokenUnits(narration.words, sec.text);
     const lastW = narration ? narration.words[narration.words.length - 1] : null;
     // one-take voice: the section is exactly its slice of the take (its pauses
     // are already in it), so the story flows without added gaps
@@ -1809,7 +1887,7 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
   const total = Math.min(60, Math.round(cum * 10) / 10);
   const musicArgs = musicOverride?.file ? ['-stream_loop', '-1', '-i', musicOverride.file] : ['-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo'];
   const hasSfx = Boolean(motionSfxFile && fs.existsSync(motionSfxFile));
-  const filter = buildShortConcatFilter({ segmentCount: segFiles.length, total, musicVolume: brand.musicVolume, duck: brand.musicDucking === true, musicFadeOut: brand.musicFadeOut, hasSfx });
+  const filter = buildShortConcatFilter({ segmentCount: segFiles.length, total, musicVolume: brand.musicVolume, duck: brand.musicDucking === true, musicFadeIn: brand.musicFadeIn, musicFadeOut: brand.musicFadeOut, hasSfx });
   const outFile = `${POOL_DIR}/yt-script-short-${page.id}.tmp.mp4`;
   runFfmpeg(['-y', ...segFiles.map((f) => ['-i', f]).flat(), ...musicArgs, ...(hasSfx ? ['-i', motionSfxFile] : []),
     '-filter_complex', filter, '-map', '[v]', '-map', '[aout]',
@@ -1827,7 +1905,7 @@ export async function renderYouTubeScriptShort(page, script, musicOverride = nul
       const igTotal = Math.min(60, Math.round(ig.cum * 10) / 10);
       const igOut = `${POOL_DIR}/yt-script-short-${page.id}.ig.tmp.mp4`;
       runFfmpeg(['-y', ...ig.segs.map((f) => ['-i', f]).flat(), ...musicArgs, ...(hasSfx ? ['-i', motionSfxFile] : []),
-        '-filter_complex', buildShortConcatFilter({ segmentCount: ig.segs.length, total: igTotal, musicVolume: brand.musicVolume, duck: brand.musicDucking === true, hasSfx }),
+        '-filter_complex', buildShortConcatFilter({ segmentCount: ig.segs.length, total: igTotal, musicVolume: brand.musicVolume, duck: brand.musicDucking === true, musicFadeIn: brand.musicFadeIn, hasSfx }),
         '-map', '[v]', '-map', '[aout]',
         '-t', String(igTotal), '-r', '30', '-fps_mode', 'cfr', '-pix_fmt', 'yuv420p',
         '-c:v', 'libx264', '-preset', 'medium', '-crf', '20',

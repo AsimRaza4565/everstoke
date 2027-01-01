@@ -34,6 +34,8 @@ test('compareTranscript: numbers, names, acronyms, hyphens, apostrophes and join
     ['Tauri 2.13 adds a pacman target that writes PKGBUILD files.', 'Tauri two point thirteen adds a Pac-Man target that writes package build files'],
     ['Use the web socket API.', 'Use the websocket API.'],
     ['GTK 0.19 fixes glib’s bug.', 'GTK zero point nineteen fixes glibs bug.'],
+    ['Marlin-4B just hit 114.9 tok/s on an M4 Max.', 'Marlin 4B just hit 114.9 tokens per second on an M4 Max.'],
+    ['CI/CD uploads hit 500 MB/s and 1200 req/s.', 'CI CD uploads hit 500 megabytes per second and 1200 requests per second.'],
   ];
   for (const [s, t] of cases) assert.deepEqual(compareTranscript(s, t), { ok: true, missing: [] }, t);
 });
