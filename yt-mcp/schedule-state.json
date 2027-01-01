@@ -1024,10 +1024,10 @@
       "comment": "Agar Shah Ismail ke paas bhi barood hota, to kya 1514 ki jung ka natija badal sakta tha? Apni raye niche likhen."
     },
     "uploadsToday": {
-      "date": "2026-12-30",
+      "date": "2026-12-31",
       "count": 1
     },
-    "lastRunDate": "2026-12-31",
+    "lastRunDate": "2027-01-01",
     "healedDate": "2026-12-06",
     "healedCount": 1,
     "usedTrendSeeds": [
@@ -1047,13 +1047,14 @@
       "Pakistan Aur Bharat Dushman Kyun Banay? 😱",
       "حضرت عیسیٰ علیہ السلام کی معجزاتی زندگی! 😮 | پیدائش سے آسمانوں تک اٹھائے جانے کا حیرت انگیز واقعہ",
       "Aurangzeb &amp; Hindu Temples: What Does History Really Say?##aurangzeb #mughalempire #history",
-      "power of islam 🗿🗿"
+      "power of islam 🗿🗿",
+      "The Lost Muslim Civilization of Spain | ইতিহাসের এক বিস্মৃত অধ্যায়"
     ],
     "cooldownSeeds": [],
     "todayTopics": [
       {
-        "at": "2026-12-31",
-        "topic": "power of islam 🗿🗿"
+        "at": "2027-01-01",
+        "topic": "The Lost Muslim Civilization of Spain | ইতিহাসের এক বিস্মৃত অধ্যায়"
       }
     ],
     "titleHistory": [
@@ -1176,13 +1177,17 @@
       {
         "t": "Talas Ki Jang 751",
         "at": "2026-12-31T15:00:00Z"
+      },
+      {
+        "t": "Europe Ka Khoya Hua Shehar",
+        "at": "2027-01-01T15:00:00Z"
       }
     ],
     "lastVideos": [
       {
-        "videoId": "zEfyRRtFNRQ",
-        "publishAt": "2026-12-31T15:00:00Z",
-        "title": "Talas Ki Jang 751",
+        "videoId": "1a8C95yRhDI",
+        "publishAt": "2027-01-01T15:00:00Z",
+        "title": "Europe Ka Khoya Hua Shehar",
         "comment": "Is kahani ka kaun sa lamha aapko sab se hairat angez laga? Agli kahani kis par ho, comment mein batayein 👇"
       }
     ],
@@ -1367,6 +1372,17 @@
           "islamic history"
         ],
         "at": "2026-12-31T15:00:00Z"
+      },
+      {
+        "t": "Europe Ka Khoya Hua Shehar",
+        "subject": "medieval islamic spain ruins",
+        "tags": [
+          "madinat al-zahra",
+          "al-andalus history",
+          "lost city",
+          "spain muslim history"
+        ],
+        "at": "2027-01-01T15:00:00Z"
       }
     ]
   },
