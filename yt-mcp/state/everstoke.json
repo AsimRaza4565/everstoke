@@ -1,11 +1,10 @@
 {
   "uploadsToday": {
-    "date": "2026-12-30",
-    "count": 3
+    "date": "2026-12-31",
+    "count": 1
   },
-  "lastRunDate": "2026-12-31",
+  "lastRunDate": "2027-01-01",
   "usedTrendSeeds": [
-    "Do These Things Every Morning for a Blessed Home! #shorts #diwali #karthikamasam #devotional #yt",
     "1/6 500 push-ups sessions #endurance #spartan #24hourschallenge #pushups #discipline #dohardthings",
     "ஆடம்பரத்தால் பாதாளத்தில் விழுந்த KINGFISHER Airlines! 😱 | Kingfisher Airlines Failure Story Tamil",
     "दुनिया का सबसे बड़ा मोबाइल ब्रांड कैसे डूब गया? | Nokia Failure Story #Nokia #RiseAndFallOfNokia",
@@ -44,7 +43,8 @@
     "Marcus Aurelius quote",
     "Marcus Aurelius on Why There Are No Alternatives in the Ring",
     "❄️ Morning Ritual in the Freezing Cold",
-    "You Shouldn't Avoid Hard Things To Improve #shorts"
+    "You Shouldn't Avoid Hard Things To Improve #shorts",
+    "Deep Focus vs Constant Distraction #motivasonal #stickman #self improvement"
   ],
   "cooldownSeeds": [
     "#Stoicism#StoicQuotes #SelfRespect#Mentaliy #Philosophy#InnerPeace #Discipline#Wisdom #StoicMindset",
@@ -62,8 +62,8 @@
   ],
   "todayTopics": [
     {
-      "at": "2026-12-31",
-      "topic": "override:everstoke"
+      "at": "2027-01-01",
+      "topic": "Deep Focus vs Constant Distraction #motivasonal #stickman #self improvement"
     }
   ],
   "titleHistory": [
@@ -274,13 +274,17 @@
     {
       "t": "How Epictetus Smiled While His Leg Broke",
       "at": "2026-12-31T22:35:00Z"
+    },
+    {
+      "t": "How Musashi Fought Death In A Cave",
+      "at": "2027-01-01T22:35:00Z"
     }
   ],
   "lastVideos": [
     {
-      "videoId": "jS55lJHWrq4",
-      "publishAt": "2026-12-31T22:35:00Z",
-      "title": "How Epictetus Smiled While His Leg Broke",
+      "videoId": "sL-oa43DKK0",
+      "publishAt": "2027-01-01T22:35:00Z",
+      "title": "How Musashi Fought Death In A Cave",
       "comment": "What would you have done in their place? 👇"
     }
   ],
@@ -314,23 +318,6 @@
   "pausedUntil": "2026-12-11",
   "shortsLog": [
     {
-      "videoId": "OClwq3_rIRc",
-      "title": "Samurai's Code | Discipline & Stoicism",
-      "hook": "",
-      "subNiche": "",
-      "seed": "",
-      "beats": 0,
-      "words": 0,
-      "seconds": 38,
-      "at": "2026-11-25T22:35:34Z",
-      "views": 5,
-      "engagedViews": 1,
-      "avgSec": 256,
-      "avgPct": 673.9,
-      "subsGained": 0,
-      "stayPct": 20
-    },
-    {
       "videoId": "vIZxrdvDFY8",
       "title": "Marcus' Rebirth Code | Discipline & Stoicism",
       "hook": "",
@@ -340,12 +327,12 @@
       "words": 0,
       "seconds": 38,
       "at": "2026-11-26T22:35:28Z",
-      "views": 4,
-      "engagedViews": 3,
-      "avgSec": 29,
-      "avgPct": 77.1,
+      "views": 3,
+      "engagedViews": 2,
+      "avgSec": 35,
+      "avgPct": 94.5,
       "subsGained": 0,
-      "stayPct": 75
+      "stayPct": 66.7
     },
     {
       "videoId": "8PtbZQzQ0do",
@@ -408,12 +395,12 @@
       "words": 0,
       "seconds": 44,
       "at": "2026-12-01T22:35:37Z",
-      "views": 14,
-      "engagedViews": 3,
-      "avgSec": 77,
-      "avgPct": 175.2,
+      "views": 4,
+      "engagedViews": 0,
+      "avgSec": 0,
+      "avgPct": 0,
       "subsGained": 0,
-      "stayPct": 21.4
+      "stayPct": 0
     },
     {
       "videoId": "BXbAcLPF1FU",
@@ -425,12 +412,12 @@
       "words": 0,
       "seconds": 38,
       "at": "2026-12-02T22:35:39Z",
-      "views": 27,
-      "engagedViews": 9,
-      "avgSec": 19,
-      "avgPct": 51.9,
+      "views": 2,
+      "engagedViews": 1,
+      "avgSec": 6,
+      "avgPct": 17.7,
       "subsGained": 0,
-      "stayPct": 33.3
+      "stayPct": 50
     },
     {
       "videoId": "94K7e0F4lcU",
@@ -442,12 +429,12 @@
       "words": 0,
       "seconds": 43,
       "at": "2026-12-03T22:35:10Z",
-      "views": 30,
-      "engagedViews": 8,
-      "avgSec": 23,
-      "avgPct": 53.6,
+      "views": 6,
+      "engagedViews": 2,
+      "avgSec": 8,
+      "avgPct": 19.9,
       "subsGained": 0,
-      "stayPct": 26.7
+      "stayPct": 33.3
     },
     {
       "videoId": "du_tYv4PgfU",
@@ -718,12 +705,12 @@
       "words": 62,
       "seconds": 20,
       "at": "2026-12-26T22:35:00Z",
-      "views": 124,
-      "engagedViews": 23,
-      "avgSec": 114,
-      "avgPct": 543.3,
+      "views": 127,
+      "engagedViews": 24,
+      "avgSec": 109,
+      "avgPct": 522.3,
       "subsGained": 0,
-      "stayPct": 18.5
+      "stayPct": 18.9
     },
     {
       "videoId": "p8FpD-Et2tU",
@@ -736,12 +723,12 @@
       "words": 59,
       "seconds": 20.1,
       "at": "2026-12-28T22:35:00Z",
-      "views": 59,
-      "engagedViews": 16,
-      "avgSec": 14,
-      "avgPct": 66.7,
+      "views": 62,
+      "engagedViews": 18,
+      "avgSec": 13,
+      "avgPct": 63.2,
       "subsGained": 0,
-      "stayPct": 27.1
+      "stayPct": 29
     },
     {
       "videoId": "1Ppha2eYagI",
@@ -765,7 +752,13 @@
       "beats": 6,
       "words": 84,
       "seconds": 34.9,
-      "at": "2026-12-29T22:35:00Z"
+      "at": "2026-12-29T22:35:00Z",
+      "views": 110,
+      "engagedViews": 34,
+      "avgSec": 23,
+      "avgPct": 66.5,
+      "subsGained": 0,
+      "stayPct": 30.9
     },
     {
       "videoId": "2v5ErfRGLz8",
@@ -802,14 +795,26 @@
       "words": 76,
       "seconds": 32.1,
       "at": "2026-12-31T22:35:00Z"
+    },
+    {
+      "videoId": "sL-oa43DKK0",
+      "title": "How Musashi Fought Death In A Cave",
+      "figure": "Miyamoto Musashi",
+      "hook": "Musashi spent his final weeks fighting death with a brush.",
+      "subNiche": "samurai & warrior ethos",
+      "seed": "Deep Focus vs Constant Distraction #motivasonal #stickman #self improvement",
+      "beats": 6,
+      "words": 85,
+      "seconds": 35.2,
+      "at": "2027-01-01T22:35:00Z"
     }
   ],
   "retentionSummary": {
     "version": 2,
-    "at": 1798679322195,
-    "analyzedCount": 7,
-    "avgStayPct": 27.4,
-    "avgWatchPct": 133.4,
+    "at": 1798765738996,
+    "analyzedCount": 8,
+    "avgStayPct": 28.1,
+    "avgWatchPct": 122,
     "winners": [
       {
         "videoId": "exXI1AMCv5c",
@@ -818,10 +823,10 @@
         "subNiche": "rise after failure stories",
         "seed": "🌅 Keep Rising: Finding Hope After Failure",
         "seconds": 20,
-        "views": 124,
-        "stayPct": 18.5,
-        "avgPct": 543.3,
-        "score": 55.1
+        "views": 127,
+        "stayPct": 18.9,
+        "avgPct": 522.3,
+        "score": 55.3
       },
       {
         "videoId": "0EfY4E8LuXI",
@@ -862,23 +867,23 @@
         "score": 42.9
       },
       {
-        "videoId": "p8FpD-Et2tU",
-        "title": "Why Diogenes Hugged Snow-Covered Statues",
-        "hook": "Your obsession with comfort is a fake friend.",
-        "subNiche": "stoic discipline & marcus aurelius",
-        "seed": "When Discipline Becomes Obsession",
-        "seconds": 20.1,
-        "views": 59,
-        "stayPct": 27.1,
-        "avgPct": 66.7,
-        "score": 42.9
+        "videoId": "vTfuIkl17Cw",
+        "title": "Why Was Seneca Exiled To A Remote Island?",
+        "hook": "You cannot stop a mind trapped on a rock.",
+        "subNiche": "dopamine detox & deep focus",
+        "seed": "✒️ Rising After Failure: A Student's Resilience",
+        "seconds": 18.2,
+        "views": 84,
+        "stayPct": 27.4,
+        "avgPct": 67.4,
+        "score": 43.4
       }
     ],
     "weakMiddles": [],
     "weakSeeds": [
       "A Boss Rides. A Leader Pulls. 💎 #motivation #discipline #animation",
       "He Lost Everything, Yet Never Stopped Smiling 👑 | Marcus Aurelius #shorts #stoicism #mindset",
-      "When Discipline Becomes Obsession"
+      "✒️ Rising After Failure: A Student's Resilience"
     ],
     "subNicheScores": {
       "mental toughness & hard things": {
@@ -901,18 +906,24 @@
       },
       "rise after failure stories": {
         "count": 2,
-        "avgScore": 49,
-        "avgStayPct": 22.4,
-        "avgWatchPct": 305.7
+        "avgScore": 49.1,
+        "avgStayPct": 22.5,
+        "avgWatchPct": 295.2
       },
       "stoic discipline & marcus aurelius": {
         "count": 1,
-        "avgScore": 42.9,
-        "avgStayPct": 27.1,
-        "avgWatchPct": 66.7
+        "avgScore": 42.7,
+        "avgStayPct": 29,
+        "avgWatchPct": 63.2
+      },
+      "morning discipline rituals": {
+        "count": 1,
+        "avgScore": 45.1,
+        "avgStayPct": 30.9,
+        "avgWatchPct": 66.5
       }
     },
-    "lengthInsight": null
+    "lengthInsight": "balanced"
   },
   "docTitleHistory": [
     "Why Zeno Believed Obsession Is the Only Cure for Mediocrity",
@@ -986,6 +997,11 @@
       "t": "How Epictetus Smiled While His Leg Broke",
       "subject": "Epictetus",
       "at": "2026-12-31T22:35:00Z"
+    },
+    {
+      "t": "How Musashi Fought Death In A Cave",
+      "subject": "Miyamoto Musashi",
+      "at": "2027-01-01T22:35:00Z"
     }
   ]
 }
