@@ -1,9 +1,9 @@
 {
   "uploadsToday": {
-    "date": "2026-12-30",
+    "date": "2026-12-31",
     "count": 1
   },
-  "lastRunDate": "2026-12-31",
+  "lastRunDate": "2027-01-01",
   "pausedUntil": "2026-12-10",
   "healedDate": "2026-12-08",
   "healedCount": 1,
@@ -22,13 +22,14 @@
     "dd:uTUSjZDgB",
     "dd:kYB9JC1N2",
     "dd:7x6mlLA1q",
-    "dd:17qtt2n60"
+    "dd:17qtt2n60",
+    "How Behringer Just Changed the Synth Market Forever (2027 New Releases)"
   ],
   "cooldownSeeds": [],
   "todayTopics": [
     {
-      "at": "2026-12-31",
-      "topic": "dd:17qtt2n60"
+      "at": "2027-01-01",
+      "topic": "How Behringer Just Changed the Synth Market Forever (2027 New Releases)"
     }
   ],
   "titleHistory": [
@@ -91,13 +92,17 @@
     {
       "t": "Marlin-4b Beats Mistral 24b?",
       "at": "2026-12-31T13:00:00Z"
+    },
+    {
+      "t": "Photocraft Changed The Engine Forever",
+      "at": "2027-01-01T13:00:00Z"
     }
   ],
   "lastVideos": [
     {
-      "videoId": "qtFxctSUFOc",
-      "publishAt": "2026-12-31T13:00:00Z",
-      "title": "Marlin-4b Beats Mistral 24b?",
+      "videoId": "pPgi6Qdnc-o",
+      "publishAt": "2027-01-01T13:00:00Z",
+      "title": "Photocraft Changed The Engine Forever",
       "comment": "Will this change how you work?"
     }
   ],
@@ -143,6 +148,11 @@
         "ai-inference"
       ],
       "at": "2026-12-31T13:00:00Z"
+    },
+    {
+      "t": "Photocraft Changed The Engine Forever",
+      "subject": "PHOTOCRAFT 1.0",
+      "at": "2027-01-01T13:00:00Z"
     }
   ]
 }
