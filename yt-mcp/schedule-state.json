@@ -1034,10 +1034,10 @@
       "comment": "Agar Shah Ismail ke paas bhi barood hota, to kya 1514 ki jung ka natija badal sakta tha? Apni raye niche likhen."
     },
     "uploadsToday": {
-      "date": "2026-12-31",
+      "date": "2027-01-01",
       "count": 1
     },
-    "lastRunDate": "2027-01-01",
+    "lastRunDate": "2027-01-02",
     "healedDate": "2026-12-06",
     "healedCount": 1,
     "usedTrendSeeds": [
@@ -1058,13 +1058,14 @@
       "حضرت عیسیٰ علیہ السلام کی معجزاتی زندگی! 😮 | پیدائش سے آسمانوں تک اٹھائے جانے کا حیرت انگیز واقعہ",
       "Aurangzeb &amp; Hindu Temples: What Does History Really Say?##aurangzeb #mughalempire #history",
       "power of islam 🗿🗿",
-      "The Lost Muslim Civilization of Spain | ইতিহাসের এক বিস্মৃত অধ্যায়"
+      "The Lost Muslim Civilization of Spain | ইতিহাসের এক বিস্মৃত অধ্যায়",
+      "How to win a war when you're outnumbered #strategy #history #lessons"
     ],
     "cooldownSeeds": [],
     "todayTopics": [
       {
-        "at": "2027-01-01",
-        "topic": "The Lost Muslim Civilization of Spain | ইতিহাসের এক বিস্মৃত অধ্যায়"
+        "at": "2027-01-02",
+        "topic": "How to win a war when you're outnumbered #strategy #history #lessons"
       }
     ],
     "titleHistory": [
@@ -1191,13 +1192,17 @@
       {
         "t": "Europe Ka Khoya Hua Shehar",
         "at": "2027-01-01T15:00:00Z"
+      },
+      {
+        "t": "2000 Vs 5000: Osman Ghazi Ki Jeet",
+        "at": "2027-01-02T15:00:00Z"
       }
     ],
     "lastVideos": [
       {
-        "videoId": "1a8C95yRhDI",
-        "publishAt": "2027-01-01T15:00:00Z",
-        "title": "Europe Ka Khoya Hua Shehar",
+        "videoId": "K2ZfAqNM9cM",
+        "publishAt": "2027-01-02T15:00:00Z",
+        "title": "2000 Vs 5000: Osman Ghazi Ki Jeet",
         "comment": "Is kahani ka kaun sa lamha aapko sab se hairat angez laga? Agli kahani kis par ho, comment mein batayein 👇"
       }
     ],
@@ -1393,6 +1398,17 @@
           "spain muslim history"
         ],
         "at": "2027-01-01T15:00:00Z"
+      },
+      {
+        "t": "2000 Vs 5000: Osman Ghazi Ki Jeet",
+        "subject": "medieval ottoman cavalry battle",
+        "tags": [
+          "ottoman empire",
+          "osman ghazi",
+          "battle of bapheus",
+          "military strategy"
+        ],
+        "at": "2027-01-02T15:00:00Z"
       }
     ]
   },
