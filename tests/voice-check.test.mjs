@@ -3,7 +3,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { resolveBinary } from '../lib/ffmpeg.mjs';
 import { compareTranscript, findRepeatedWordSpan, speechTokens } from '../lib/voice-check.mjs';
+
+const FF = resolveBinary('ffmpeg');
+const NO_FF = spawnSync(FF, ['-version']).error ? 'needs ffmpeg (not installed on this machine)' : false;
 
 process.env.PIXABAY_API_KEY ||= 'test-key';
 const { narrateGeminiStory } = await import('../youtube-engine.mjs');
@@ -108,7 +113,7 @@ test('findRepeatedWordSpan catches zEfyRRtFNRQ-style repeated Urdu closing even 
   assert.equal(findRepeatedWordSpan(script, makeWords(c1, 31.0)), null);
 });
 
-test('narrateGeminiStory (groq-ur): retakes once when Urdu closing repeats and skips duplicate cleanly', async () => {
+test('narrateGeminiStory (groq-ur): retakes once when Urdu closing repeats and skips duplicate cleanly', { skip: NO_FF }, async () => {
   const urSections = [
     { text: 'طلاس کی جنگ نے وسطی ایشیا میں عباسی اثر بڑھایا۔' },
     { text: 'یہ ایک اہم تاریخی واقعہ تھا۔' },
