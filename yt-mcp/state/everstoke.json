@@ -1,11 +1,10 @@
 {
   "uploadsToday": {
-    "date": "2026-12-31",
+    "date": "2027-01-01",
     "count": 1
   },
-  "lastRunDate": "2027-01-01",
+  "lastRunDate": "2027-01-02",
   "usedTrendSeeds": [
-    "1/6 500 push-ups sessions #endurance #spartan #24hourschallenge #pushups #discipline #dohardthings",
     "ஆடம்பரத்தால் பாதாளத்தில் விழுந்த KINGFISHER Airlines! 😱 | Kingfisher Airlines Failure Story Tamil",
     "दुनिया का सबसे बड़ा मोबाइल ब्रांड कैसे डूब गया? | Nokia Failure Story #Nokia #RiseAndFallOfNokia",
     "Salute to Indian Army 🇮🇳 | Humanity Is Everything ❤️ #humanity #motivation #indianarmy #army #shorts",
@@ -44,7 +43,8 @@
     "Marcus Aurelius on Why There Are No Alternatives in the Ring",
     "❄️ Morning Ritual in the Freezing Cold",
     "You Shouldn't Avoid Hard Things To Improve #shorts",
-    "Deep Focus vs Constant Distraction #motivasonal #stickman #self improvement"
+    "Deep Focus vs Constant Distraction #motivasonal #stickman #self improvement",
+    "How to Rise After Failure | Never Give Up for Students"
   ],
   "cooldownSeeds": [
     "#Stoicism#StoicQuotes #SelfRespect#Mentaliy #Philosophy#InnerPeace #Discipline#Wisdom #StoicMindset",
@@ -62,8 +62,8 @@
   ],
   "todayTopics": [
     {
-      "at": "2027-01-01",
-      "topic": "Deep Focus vs Constant Distraction #motivasonal #stickman #self improvement"
+      "at": "2027-01-02",
+      "topic": "How to Rise After Failure | Never Give Up for Students"
     }
   ],
   "titleHistory": [
@@ -278,13 +278,17 @@
     {
       "t": "How Musashi Fought Death In A Cave",
       "at": "2027-01-01T22:35:00Z"
+    },
+    {
+      "t": "How Theodore Roosevelt Rose After Total Failure",
+      "at": "2027-01-02T22:35:00Z"
     }
   ],
   "lastVideos": [
     {
-      "videoId": "sL-oa43DKK0",
-      "publishAt": "2027-01-01T22:35:00Z",
-      "title": "How Musashi Fought Death In A Cave",
+      "videoId": "-itsVb6Mh5Q",
+      "publishAt": "2027-01-02T22:35:00Z",
+      "title": "How Theodore Roosevelt Rose After Total Failure",
       "comment": "What would you have done in their place? 👇"
     }
   ],
@@ -317,23 +321,6 @@
   },
   "pausedUntil": "2026-12-11",
   "shortsLog": [
-    {
-      "videoId": "vIZxrdvDFY8",
-      "title": "Marcus' Rebirth Code | Discipline & Stoicism",
-      "hook": "",
-      "subNiche": "",
-      "seed": "",
-      "beats": 0,
-      "words": 0,
-      "seconds": 38,
-      "at": "2026-11-26T22:35:28Z",
-      "views": 3,
-      "engagedViews": 2,
-      "avgSec": 35,
-      "avgPct": 94.5,
-      "subsGained": 0,
-      "stayPct": 66.7
-    },
     {
       "videoId": "8PtbZQzQ0do",
       "title": "Marcus' Weakness Killer | Discipline & Stoicism",
@@ -429,12 +416,12 @@
       "words": 0,
       "seconds": 43,
       "at": "2026-12-03T22:35:10Z",
-      "views": 6,
-      "engagedViews": 2,
-      "avgSec": 8,
-      "avgPct": 19.9,
+      "views": 5,
+      "engagedViews": 1,
+      "avgSec": 11,
+      "avgPct": 25.8,
       "subsGained": 0,
-      "stayPct": 33.3
+      "stayPct": 20
     },
     {
       "videoId": "du_tYv4PgfU",
@@ -446,12 +433,12 @@
       "words": 0,
       "seconds": 39,
       "at": "2026-12-04T22:35:12Z",
-      "views": 70,
-      "engagedViews": 20,
-      "avgSec": 52,
-      "avgPct": 134.9,
+      "views": 6,
+      "engagedViews": 2,
+      "avgSec": 20,
+      "avgPct": 51.6,
       "subsGained": 0,
-      "stayPct": 28.6
+      "stayPct": 33.3
     },
     {
       "videoId": "6oMtmlLHqgY",
@@ -705,12 +692,12 @@
       "words": 62,
       "seconds": 20,
       "at": "2026-12-26T22:35:00Z",
-      "views": 127,
+      "views": 128,
       "engagedViews": 24,
       "avgSec": 109,
       "avgPct": 522.3,
       "subsGained": 0,
-      "stayPct": 18.9
+      "stayPct": 18.8
     },
     {
       "videoId": "p8FpD-Et2tU",
@@ -723,12 +710,12 @@
       "words": 59,
       "seconds": 20.1,
       "at": "2026-12-28T22:35:00Z",
-      "views": 62,
-      "engagedViews": 18,
-      "avgSec": 13,
-      "avgPct": 63.2,
+      "views": 63,
+      "engagedViews": 19,
+      "avgSec": 12,
+      "avgPct": 61.3,
       "subsGained": 0,
-      "stayPct": 29
+      "stayPct": 30.2
     },
     {
       "videoId": "1Ppha2eYagI",
@@ -753,12 +740,12 @@
       "words": 84,
       "seconds": 34.9,
       "at": "2026-12-29T22:35:00Z",
-      "views": 110,
-      "engagedViews": 34,
-      "avgSec": 23,
-      "avgPct": 66.5,
+      "views": 145,
+      "engagedViews": 52,
+      "avgSec": 20,
+      "avgPct": 57.6,
       "subsGained": 0,
-      "stayPct": 30.9
+      "stayPct": 35.9
     },
     {
       "videoId": "2v5ErfRGLz8",
@@ -770,7 +757,13 @@
       "beats": 6,
       "words": 78,
       "seconds": 38.4,
-      "at": "2026-12-30T22:35:00Z"
+      "at": "2026-12-30T22:35:00Z",
+      "views": 160,
+      "engagedViews": 56,
+      "avgSec": 25,
+      "avgPct": 66.1,
+      "subsGained": 0,
+      "stayPct": 35
     },
     {
       "videoId": "P0gntj7iUtk",
@@ -807,14 +800,26 @@
       "words": 85,
       "seconds": 35.2,
       "at": "2027-01-01T22:35:00Z"
+    },
+    {
+      "videoId": "-itsVb6Mh5Q",
+      "title": "How Theodore Roosevelt Rose After Total Failure",
+      "figure": "Theodore Roosevelt",
+      "hook": "Roosevelt drew a black cross in his diary today.",
+      "subNiche": "rise after failure stories",
+      "seed": "How to Rise After Failure | Never Give Up for Students",
+      "beats": 6,
+      "words": 74,
+      "seconds": 30.7,
+      "at": "2027-01-02T22:35:00Z"
     }
   ],
   "retentionSummary": {
     "version": 2,
-    "at": 1798765738996,
-    "analyzedCount": 8,
-    "avgStayPct": 28.1,
-    "avgWatchPct": 122,
+    "at": 1798852112309,
+    "analyzedCount": 9,
+    "avgStayPct": 29.5,
+    "avgWatchPct": 114.6,
     "winners": [
       {
         "videoId": "exXI1AMCv5c",
@@ -823,8 +828,8 @@
         "subNiche": "rise after failure stories",
         "seed": "🌅 Keep Rising: Finding Hope After Failure",
         "seconds": 20,
-        "views": 127,
-        "stayPct": 18.9,
+        "views": 128,
+        "stayPct": 18.8,
         "avgPct": 522.3,
         "score": 55.3
       },
@@ -887,10 +892,10 @@
     ],
     "subNicheScores": {
       "mental toughness & hard things": {
-        "count": 2,
-        "avgScore": 44.9,
-        "avgStayPct": 34.1,
-        "avgWatchPct": 61.1
+        "count": 3,
+        "avgScore": 45.7,
+        "avgStayPct": 34.4,
+        "avgWatchPct": 62.8
       },
       "dopamine detox & deep focus": {
         "count": 1,
@@ -912,15 +917,15 @@
       },
       "stoic discipline & marcus aurelius": {
         "count": 1,
-        "avgScore": 42.7,
-        "avgStayPct": 29,
-        "avgWatchPct": 63.2
+        "avgScore": 42.6,
+        "avgStayPct": 30.2,
+        "avgWatchPct": 61.3
       },
       "morning discipline rituals": {
         "count": 1,
-        "avgScore": 45.1,
-        "avgStayPct": 30.9,
-        "avgWatchPct": 66.5
+        "avgScore": 44.6,
+        "avgStayPct": 35.9,
+        "avgWatchPct": 57.6
       }
     },
     "lengthInsight": "balanced"
@@ -1002,6 +1007,11 @@
       "t": "How Musashi Fought Death In A Cave",
       "subject": "Miyamoto Musashi",
       "at": "2027-01-01T22:35:00Z"
+    },
+    {
+      "t": "How Theodore Roosevelt Rose After Total Failure",
+      "subject": "Theodore Roosevelt",
+      "at": "2027-01-02T22:35:00Z"
     }
   ]
 }
