@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { compareTranscript, speechTokens } from '../lib/voice-check.mjs';
+import { compareTranscript, findRepeatedWordSpan, speechTokens } from '../lib/voice-check.mjs';
 
 process.env.PIXABAY_API_KEY ||= 'test-key';
 const { narrateGeminiStory } = await import('../youtube-engine.mjs');
@@ -85,4 +85,71 @@ test('a kit without ttsVerify makes one take and never transcribes', async () =>
   );
   assert.equal(calls.length, 1);
   assert.equal(heard, 0);
+});
+
+test('findRepeatedWordSpan catches zEfyRRtFNRQ-style repeated Urdu closing even with Whisper spelling drift', () => {
+  const script = 'طلاس کی اس جنگ نے وسطی ایشیا میں عباسی اثر و رسوخ بڑھایا۔';
+  const makeWords = (arr, start, step = 0.4) => arr.map((w, i) => ({
+    w,
+    s: Math.round((start + i * step) * 100) / 100,
+    e: Math.round((start + i * step + step - 0.05) * 100) / 100,
+  }));
+  const c1 = 'طلاس کی اس جنگ نے وسطی ایشیا میں عباسی اثر و رسوخ بڑھایا۔'.split(' ');
+  // Simulate Whisper drift on copy 2: "تلاش" (2 edits from "طلاس") + "پڑھایا" (1 edit from "بڑھایا")
+  const c2 = 'تلاش کی اس جنگ نے وسطی ایشیا میں عباسی اثر و رسوخ پڑھایا۔'.split(' ');
+  const heard = [...makeWords(c1, 31.0), ...makeWords(c2, 36.6)];
+  const rep = findRepeatedWordSpan(script, heard);
+  assert.ok(rep, 'must detect repeated Urdu closing');
+  assert.equal(rep.isTrailing, true);
+  assert.equal(rep.dupStartIdx, c1.length, 'must cut before fuzzy-matched opener تلاش');
+  assert.ok(rep.trimAt > 36.1 && rep.trimAt < 36.6, `trimAt=${rep.trimAt}`);
+
+  // Clean take returns null
+  assert.equal(findRepeatedWordSpan(script, makeWords(c1, 31.0)), null);
+});
+
+test('narrateGeminiStory (groq-ur): retakes once when Urdu closing repeats and skips duplicate cleanly', async () => {
+  const urSections = [
+    { text: 'طلاس کی جنگ نے وسطی ایشیا میں عباسی اثر بڑھایا۔' },
+    { text: 'یہ ایک اہم تاریخی واقعہ تھا۔' },
+  ];
+  const makeWav = (file, sec = 6) => {
+    const sr = 16000;
+    const samples = sr * sec;
+    const buf = Buffer.alloc(44 + samples * 2);
+    buf.write('RIFF', 0);
+    buf.writeUInt32LE(36 + samples * 2, 4);
+    buf.write('WAVE', 8);
+    buf.write('fmt ', 12);
+    buf.writeUInt32LE(16, 16);
+    buf.writeUInt16LE(1, 20);
+    buf.writeUInt16LE(1, 22);
+    buf.writeUInt32LE(sr, 24);
+    buf.writeUInt32LE(sr * 2, 28);
+    buf.writeUInt16LE(2, 32);
+    buf.writeUInt16LE(16, 34);
+    buf.write('data', 36);
+    buf.writeUInt32LE(samples * 2, 40);
+    fs.mkdirSync('pixabay-pool', { recursive: true });
+    fs.writeFileSync(file, buf);
+    return sec;
+  };
+  let synthCalls = 0;
+  let alignCalls = 0;
+  const dupWords = [
+    'طلاس', 'کی', 'جنگ', 'نے', 'وسطی', 'ایشیا', 'میں', 'عباسی', 'اثر', 'بڑھایا',
+    'یہ', 'ایک', 'اہم', 'تاریخی', 'واقعہ', 'تھا',
+    'یہ', 'ایک', 'اہم', 'تاریخی', 'واقعہ', 'تھا',
+  ].map((w, i) => ({ w, s: i * 0.3, e: i * 0.3 + 0.25 }));
+  const cleanWords = dupWords.slice(0, 16);
+
+  const parts = await narrateGeminiStory(urSections, 'ur-dedup-test', { voice: 'hi-in-tutor-1', captionAlign: 'groq-ur' }, {
+    synth: async (_text, { outFile }) => ({ file: outFile, duration: makeWav(outFile, ++synthCalls === 1 ? 7 : 5) }),
+    align: async () => (++alignCalls === 1 ? dupWords : cleanWords),
+  });
+  assert.equal(synthCalls, 2, 'one retake on repeated closing');
+  assert.equal(alignCalls, 2);
+  assert.equal(parts.length, 2);
+  assert.ok(Math.abs(parts[0].duration + parts[1].duration - 5) < 0.05, 'uses clean 5s retake');
+  for (const p of parts) fs.rmSync(p.file, { force: true });
 });

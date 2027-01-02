@@ -29,7 +29,7 @@ import { buildUrduShortsPrompt, buildUrduReviewPrompt, validUrduScript, validUrd
 import { writeUrduHighlightOverlay, DEFAULT_URDU_HIGHLIGHT } from './lib/urdu-captions.mjs';
 import { geminiJson, DEFAULT_URDU_MODELS } from './lib/gemini-text.mjs';
 import { synthesizeSpeech, wavDurationSec } from './lib/gemini-tts.mjs';
-import { compareTranscript, transcribeAudio } from './lib/voice-check.mjs';
+import { compareTranscript, findRepeatedWordSpan, transcribeAudio } from './lib/voice-check.mjs';
 import { parseSilenceDetect, expectedBoundaries, pickSectionCuts, speechWordTimings, wavLevelDb, quietSections } from './lib/voice-split.mjs';
 import { planSectionTightening } from './lib/tight-pacing.mjs';
 // 12-09 Everstoke story Shorts (kit script.storyKind 'moment') + per-line footage (kit brollMode 'per-line')
@@ -280,14 +280,64 @@ export async function narrateGeminiStory(sections, tag, brand, { synth = synthes
     if (take === attempts) { fs.rmSync(full, { force: true }); throw new Error(`voice take does not match the script (${check.missing.slice(0, 4).join(', ')})`); }
   }
   const sdPre = spawnSync(FF, ['-hide_banner', '-nostats', '-i', full, '-af', 'silencedetect=noise=-35dB:d=0.14', '-f', 'null', '-'], { encoding: 'utf8' });
-  const rawSilences = parseSilenceDetect(sdPre.stderr);
+  let rawSilences = parseSilenceDetect(sdPre.stderr);
   // 12-10 REAL WORD TIMES + PACE (kit captionAlign 'whisper' | 'groq-ur').
   const sectionWords = sections.map((s) => String(s.cap || s.text).split(/\s+/).filter(Boolean));
   let wordTimes = null;
   if (brand.captionAlign === 'whisper' || brand.captionAlign === 'groq-ur') {
     const isUr = brand.captionAlign === 'groq-ur';
     const alignFn = align || (isUr ? groqUrduWords : whisperWords);
-    const heard = await alignFn(full);
+    let heard = await alignFn(full);
+    // 2027-01-02 (Ankahi only): reuse the existing groqUrduWords transcript to
+    // catch Gemini TTS hallucinating a repeated closing sentence (zEfyRRtFNRQ).
+    // Zero extra API calls on clean takes; on a repeat, retake once and trim
+    // any trailing duplicate as fallback so a repeated ending never uploads.
+    if (isUr && heard) {
+      let rep = findRepeatedWordSpan(story, heard);
+      if (rep) {
+        console.log(`      [voice] take 1 repeated phrase ("${rep.phrase}") — retaking`);
+        const retryFile = full.replace(/\.wav$/i, '') + '-retry.wav';
+        try {
+          const retry = await synth(story, { voice: brand.voice, style: brand.ttsStyle || '', outFile: retryFile });
+          if (retry?.duration > 0) {
+            const retryHeard = await alignFn(retryFile);
+            const retryRep = retryHeard ? findRepeatedWordSpan(story, retryHeard) : null;
+            if (retryHeard && !retryRep) {
+              fs.renameSync(retryFile, full);
+              duration = retry.duration;
+              heard = retryHeard;
+              rep = null;
+              console.log('      [voice] take 2 clean — duplicate removed');
+            } else if (retryHeard && retryRep?.trimAt) {
+              fs.renameSync(retryFile, full);
+              duration = retry.duration;
+              heard = retryHeard;
+              rep = retryRep;
+            } else if (!retryHeard && !rep.trimAt) {
+              fs.renameSync(retryFile, full);
+              duration = retry.duration;
+              heard = null;
+              rep = null;
+            } else {
+              fs.rmSync(retryFile, { force: true });
+            }
+          }
+        } catch (e) {
+          fs.rmSync(retryFile, { force: true });
+          console.log(`      [voice] retake unavailable (${String(e?.message || e).slice(0, 80)}) — using take 1`);
+        }
+        if (rep && rep.trimAt && rep.trimAt < duration - 0.1) {
+          const trimmed = full.replace(/\.wav$/i, '') + '-dedup.wav';
+          runFfmpeg(['-y', '-i', full, '-af', `atrim=0:${rep.trimAt},asetpts=N/SR/TB,afade=t=out:st=${Math.max(0, rep.trimAt - 0.06).toFixed(3)}:d=0.06`, '-c:a', 'pcm_s16le', trimmed]);
+          fs.renameSync(trimmed, full);
+          duration = rep.trimAt;
+          heard = heard.slice(0, rep.dupStartIdx);
+          console.log(`      [voice] trimmed repeated closing ("${rep.phrase}") at ${rep.trimAt.toFixed(2)}s`);
+        }
+        const sdRe = spawnSync(FF, ['-hide_banner', '-nostats', '-i', full, '-af', 'silencedetect=noise=-35dB:d=0.14', '-f', 'null', '-'], { encoding: 'utf8' });
+        rawSilences = parseSilenceDetect(sdRe.stderr);
+      }
+    }
     const all = sectionWords.flat();
     wordTimes = heard ? alignWords(all, heard, { start: 0, end: duration, minMatch: isUr ? 0.45 : 0.6 }) : null;
     if (wordTimes && isUr && rawSilences.length) wordTimes = snapWordsToSpeech(wordTimes, rawSilences);
